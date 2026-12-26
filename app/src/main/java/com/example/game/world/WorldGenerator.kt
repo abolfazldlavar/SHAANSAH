@@ -420,7 +420,8 @@ object WorldGenerator {
                 id = 1_000 + index, kind = kind, profession = profession,
                 x = px, y = py, targetX = px, targetY = py,
                 health = 75 + rng.nextInt(26), happiness = 45 + rng.nextInt(36),
-                moveTimer = rng.nextFloat() * 3f
+                moveTimer = rng.nextFloat() * 3f,
+                theftCooldown = if (profession == CivilianProfession.THIEF) 35f + rng.nextFloat() * 30f else 0f
             ))
         }
         val cityIncidents = mutableListOf<CityIncident>()
