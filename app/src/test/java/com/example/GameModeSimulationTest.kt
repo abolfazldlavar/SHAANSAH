@@ -219,6 +219,21 @@ class GameModeSimulationTest {
     }
 
     @Test
+    fun castleUpgradeRequiresGoldInAdditionToResources() {
+        val simulation = GameSimulation()
+        simulation.resources = ResourcePool(wood = 100000, stone = 100000, iron = 100000, food = 100000)
+        simulation.world.buildings.removeAll { it.faction == Faction.PLAYER && it.type != BuildingType.PALACE }
+        val palaceIndex = simulation.world.buildings.indexOfFirst { it.faction == Faction.PLAYER && it.type == BuildingType.PALACE }
+        val palace = simulation.world.buildings[palaceIndex].copy(level = 19)
+        simulation.world.buildings[palaceIndex] = palace
+        simulation.selectedBuildingId = palace.id
+        val coinsBefore = simulation.goldCoins
+        assertFalse(simulation.upgradeSelectedBuilding())
+        assertEquals(coinsBefore, simulation.goldCoins)
+        assertEquals(19, simulation.playerPalaceLevel())
+    }
+
+    @Test
     fun goldIsEarnedDailyAndVerifiedStorePurchasesAreIdempotentAcrossSaves() {
         val simulation = GameSimulation()
         val goldAtStart = simulation.goldCoins
