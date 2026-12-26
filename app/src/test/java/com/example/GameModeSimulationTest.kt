@@ -160,8 +160,15 @@ class GameModeSimulationTest {
             )
         )
         val palace = simulation.playerPalace() ?: throw AssertionError("Player palace missing")
+        val resourcesBeforePalaceUpgrade = simulation.resources
+        val palaceCost = BuildingType.PALACE.upgradeCost(1)
+        val palaceReward = simulation.castleUpgradeReward(2)
         simulation.selectedBuildingId = palace.id
         assertTrue(simulation.upgradeSelectedBuilding())
+        assertEquals(resourcesBeforePalaceUpgrade.wood - palaceCost.wood + palaceReward.wood, simulation.resources.wood)
+        assertEquals(resourcesBeforePalaceUpgrade.stone - palaceCost.stone + palaceReward.stone, simulation.resources.stone)
+        assertEquals(resourcesBeforePalaceUpgrade.iron - palaceCost.iron + palaceReward.iron, simulation.resources.iron)
+        assertEquals(resourcesBeforePalaceUpgrade.food - palaceCost.food + palaceReward.food, simulation.resources.food)
         assertEquals(2, simulation.playerPalaceLevel())
         assertEquals(1, simulation.castleUpgradeBlockedBuildings())
 
@@ -200,6 +207,11 @@ class GameModeSimulationTest {
         assertEquals(550, reward.stone)
         assertEquals(200, reward.iron)
         assertEquals(1020, reward.food)
+
+        simulation.world.buildings.add(levelTwenty)
+        val restored = GameSimulation()
+        assertTrue(GameStateSerializer.deserializeInto(GameStateSerializer.serialize(simulation), restored))
+        assertEquals(20, restored.world.buildings.first { it.id == 92001 }.level)
     }
 
     @Test
