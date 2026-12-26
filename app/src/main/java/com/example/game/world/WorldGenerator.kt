@@ -5,6 +5,10 @@ import com.example.game.model.BuildingType
 import com.example.game.model.Faction
 import com.example.game.model.HistoricalEra
 import com.example.game.model.NeutralVillage
+import com.example.game.model.NaturalFeature
+import com.example.game.model.NaturalFeatureType
+import com.example.game.model.MineralDeposit
+import com.example.game.model.DepositType
 import com.example.game.model.OrderType
 import com.example.game.model.ResourceNode
 import com.example.game.model.ResourceType
@@ -30,7 +34,9 @@ class GeneratedWorld(
     val buildings: MutableList<Building>,
     val units: MutableList<Unit>,
     val villages: MutableList<NeutralVillage>,
-    val animals: MutableList<WildAnimal>
+    val animals: MutableList<WildAnimal>,
+    val naturalFeatures: MutableList<NaturalFeature>,
+    val mineralDeposits: MutableList<MineralDeposit>
 ) {
     fun tileAt(x: Int, y: Int): TileType {
         if (x < 0 || y < 0 || x >= width || y >= height) return TileType.MOUNTAIN
@@ -202,6 +208,56 @@ object WorldGenerator {
             }
         }
 
+        // 5b. Living natural scenery and finite mineral deposits.
+        // Generated from the map seed, so old saves can rebuild the same static world.
+        val naturalFeatures = mutableListOf<NaturalFeature>()
+        var featureId = 1
+        for (y in 4 until WORLD_SIZE - 4) {
+            for (x in 4 until WORLD_SIZE - 4) {
+                val tile = tiles[y * WORLD_SIZE + x]
+                val roll = rng.nextFloat()
+                val feature = when {
+                    tile == TileType.FOREST_GROUND && roll < 0.19f ->
+                        if (rng.nextBoolean()) NaturalFeatureType.TREE_OAK else NaturalFeatureType.TREE_CEDAR
+                    tile == TileType.OASIS_GRASS && roll < 0.24f -> NaturalFeatureType.DATE_PALM
+                    tile == TileType.GRASS && roll < 0.035f -> NaturalFeatureType.FRUIT_BUSH
+                    tile == TileType.PLAINS && roll < 0.018f -> NaturalFeatureType.BERRY_BUSH
+                    tile == TileType.WATER && roll < 0.10f -> NaturalFeatureType.LAKE_REEDS
+                    tile == TileType.DESERT && roll < 0.012f -> NaturalFeatureType.WILD_FLOWERS
+                    tile == TileType.MOUNTAIN && roll < 0.10f -> NaturalFeatureType.ROCK_CLUSTER
+                    else -> null
+                }
+                if (feature != null && (x to y) !in occupied) {
+                    naturalFeatures.add(NaturalFeature(featureId++, feature, x, y, rng.nextInt(3),
+                        harvestAmount = if (feature == NaturalFeatureType.FRUIT_BUSH || feature == NaturalFeatureType.BERRY_BUSH) 18 else 0,
+                        regrowthDays = if (feature == NaturalFeatureType.FRUIT_BUSH || feature == NaturalFeatureType.BERRY_BUSH) 2 else 0))
+                }
+            }
+        }
+
+        val mineralDeposits = mutableListOf<MineralDeposit>()
+        var depositId = 1
+        val depositCandidates = (4 until WORLD_SIZE - 4).flatMap { y ->
+            (4 until WORLD_SIZE - 4).map { x -> x to y }
+        }.shuffled(rng)
+        for ((x, y) in depositCandidates) {
+            if (mineralDeposits.size >= 34) break
+            if (nodes.any { hypot((it.tileX - x).toFloat(), (it.tileY - y).toFloat()) < 2.5f }) continue
+            if (naturalFeatures.any { it.tileX == x && it.tileY == y }) continue
+            val tile = tiles[y * WORLD_SIZE + x]
+            val type = when {
+                tile == TileType.MOUNTAIN && rng.nextFloat() < 0.32f -> DepositType.STONE_QUARRY
+                tile == TileType.MOUNTAIN && rng.nextFloat() < 0.28f -> DepositType.IRON_ORE
+                tile == TileType.DESERT && rng.nextFloat() < 0.10f -> DepositType.NATURAL_BITUMEN
+                tile == TileType.SAND_DUNE && rng.nextFloat() < 0.07f -> DepositType.GOLD_ORE
+                tile == TileType.PLAINS && rng.nextFloat() < 0.025f -> DepositType.SALT
+                tile == TileType.GRASS && rng.nextFloat() < 0.018f -> DepositType.CLAY
+                else -> null
+            }
+            if (type != null) mineralDeposits.add(MineralDeposit(depositId++, type, x, y,
+                remainingYield = 700 + rng.nextInt(900), maxYield = 1600, quality = 1 + rng.nextInt(3)))
+        }
+
         // 6. Ancient neutral villages across open world (capturable!)
         val villages = mutableListOf(
             NeutralVillage(1, "شوش باستان", 32, 34, Faction.NEUTRAL),
@@ -282,7 +338,9 @@ object WorldGenerator {
             buildings = buildings,
             units = units,
             villages = villages,
-            animals = animals
+            animals = animals,
+            naturalFeatures = naturalFeatures,
+            mineralDeposits = mineralDeposits
         )
     }
 
