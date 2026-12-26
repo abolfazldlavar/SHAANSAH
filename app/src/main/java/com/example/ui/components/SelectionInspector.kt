@@ -119,6 +119,20 @@ fun SelectionInspector(
                     fontSize = 10.sp,
                     color = ParchmentText
                 )
+                if (building.type == BuildingType.PALACE && building.isConstructed && building.level < 3) {
+                    Text(
+                        text = if (hud.castleUpgradeBlockedBuildings == 0) "تمام ساختمان‌ها هم‌سطح‌اند؛ قلعه آماده ارتقاست."
+                        else "برای ارتقای قلعه، ${hud.castleUpgradeBlockedBuildings} ساختمان را به سطح ${building.level} برسانید.",
+                        fontSize = 9.sp,
+                        color = if (hud.castleUpgradeBlockedBuildings == 0) OliveValid else RubyDanger
+                    )
+                } else if (building.isConstructed && building.level < 3 && building.level >= hud.palaceLevel) {
+                    Text(
+                        text = "برای ارتقای این بنا، ابتدا قلعه را به سطح ${building.level + 1} برسانید.",
+                        fontSize = 9.sp,
+                        color = RubyDanger
+                    )
+                }
             }
             Spacer(Modifier.width(6.dp))
 
@@ -140,10 +154,11 @@ fun SelectionInspector(
                 if (building.canUpgrade) {
                     IconButton(
                         onClick = onUpgrade,
+                        enabled = hud.selectedBuildingCanUpgrade,
                         modifier = Modifier.testTag("upgrade_building_btn")
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Rounded.ArrowUpward, contentDescription = "ارتقا", tint = PersianGold, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.ArrowUpward, contentDescription = "ارتقا", tint = if (hud.selectedBuildingCanUpgrade) PersianGold else SandstoneMuted, modifier = Modifier.size(20.dp))
                             Text("${upgCost.wood}چ", fontSize = 8.sp, color = PersianGold)
                         }
                     }
