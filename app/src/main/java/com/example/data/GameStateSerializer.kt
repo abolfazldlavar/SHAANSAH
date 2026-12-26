@@ -107,6 +107,7 @@ object GameStateSerializer {
                 put("tn", u.targetNodeId)
                 put("gb", u.guardBuildingId)
                 put("appearance", u.appearanceId)
+                put("animalTarget", u.targetAnimalId)
             })
         }
         root.put("units", uArr)
@@ -139,6 +140,22 @@ object GameStateSerializer {
             })
         }
         root.put("villages", vArr)
+
+        // Wildlife state, including health, taming ownership and food-production timers.
+        val aArr = JSONArray()
+        sim.world.animals.forEach { a ->
+            aArr.put(JSONObject().apply {
+                put("id", a.id); put("kind", a.kind)
+                put("x", a.x.toDouble()); put("y", a.y.toDouble())
+                put("tx", a.targetX.toDouble()); put("ty", a.targetY.toDouble())
+                put("wait", a.waitTimer.toDouble()); put("left", a.facingLeft)
+                put("phase", a.animPhase.toDouble()); put("hp", a.hp.toDouble())
+                put("mhp", a.maxHp.toDouble()); put("tamed", a.isTamed)
+                put("owner", a.ownerFaction.name); put("atk", a.attackTimer.toDouble())
+                put("yield", a.yieldTimer.toDouble())
+            })
+        }
+        root.put("animals", aArr)
 
         return root.toString()
     }
@@ -207,7 +224,8 @@ object GameStateSerializer {
                         carryAmount = o.optInt("ca", 0),
                         targetNodeId = o.optInt("tn", -1),
                         guardBuildingId = o.optInt("gb", -1),
-                        appearanceId = o.optInt("appearance", -1)
+                        appearanceId = o.optInt("appearance", -1),
+                        targetAnimalId = o.optInt("animalTarget", -1)
                     )
                 )
             }
@@ -228,6 +246,30 @@ object GameStateSerializer {
                         variant = o.optInt("v", 0)
                     )
                 )
+            }
+
+            // Restore wildlife; older saves without this array keep their generated wildlife.
+            val aArr = root.optJSONArray("animals")
+            if (aArr != null) {
+                world.animals.clear()
+                for (i in 0 until aArr.length()) {
+                    val o = aArr.getJSONObject(i)
+                    world.animals.add(com.example.game.model.WildAnimal(
+                        id = o.getInt("id"), kind = o.getInt("kind"),
+                        x = o.getDouble("x").toFloat(), y = o.getDouble("y").toFloat(),
+                        targetX = o.optDouble("tx", o.getDouble("x")).toFloat(),
+                        targetY = o.optDouble("ty", o.getDouble("y")).toFloat(),
+                        waitTimer = o.optDouble("wait", 0.0).toFloat(),
+                        facingLeft = o.optBoolean("left", false),
+                        animPhase = o.optDouble("phase", 0.0).toFloat(),
+                        hp = o.optDouble("hp", 36.0).toFloat(),
+                        maxHp = o.optDouble("mhp", 36.0).toFloat(),
+                        isTamed = o.optBoolean("tamed", false),
+                        ownerFaction = runCatching { Faction.valueOf(o.optString("owner", "NEUTRAL")) }.getOrDefault(Faction.NEUTRAL),
+                        attackTimer = o.optDouble("atk", 0.0).toFloat(),
+                        yieldTimer = o.optDouble("yield", 0.0).toFloat()
+                    ))
+                }
             }
 
             // Restore villages
