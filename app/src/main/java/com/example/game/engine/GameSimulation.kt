@@ -2034,6 +2034,7 @@ class GameSimulation(
             timeOfDay = timeOfDay,
             isPaused = isPaused,
             placementBuilding = placementBuilding,
+            placementCityBuilding = placementCityBuilding,
             activeOrderMode = activeOrderMode,
             selectedBuilding = selectedB,
             selectedUnits = selectedU,
