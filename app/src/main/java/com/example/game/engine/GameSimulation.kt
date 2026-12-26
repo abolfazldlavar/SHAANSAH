@@ -541,7 +541,8 @@ class GameSimulation(
                     targetX = targetFriendlyBuilding.centerX + cos(ang) * 2.2f,
                     targetY = targetFriendlyBuilding.centerY + sin(ang) * 2.2f,
                     targetUnitId = -1,
-                    targetBuildingId = -1
+                    targetBuildingId = -1,
+                    targetAnimalId = -1
                 )
             } else {
                 world.units[listIndex] = u.copy(
@@ -550,6 +551,7 @@ class GameSimulation(
                     targetY = oy,
                     targetUnitId = targetEnemyUnit?.id ?: -1,
                     targetBuildingId = targetEnemyBuilding?.id ?: -1,
+                    targetAnimalId = -1,
                     workerState = if (u.type == UnitType.WORKER) WorkerState.IDLE else u.workerState
                 )
             }
