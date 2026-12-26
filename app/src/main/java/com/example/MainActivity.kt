@@ -27,6 +27,7 @@ import com.example.ui.screens.GameScreen
 import com.example.ui.screens.GameModeSelectScreen
 import com.example.ui.screens.SaveLoadDialog
 import com.example.ui.screens.SettingsDialog
+import com.example.data.GooglePlayStoreClient
 import com.example.ui.screens.TitleScreen
 import com.example.ui.theme.ShaansahTheme
 import com.example.viewmodel.AppScreen
@@ -34,10 +35,15 @@ import com.example.viewmodel.GameViewModel
 
 class MainActivity : ComponentActivity() {
     private val viewModel: GameViewModel by viewModels()
+    private lateinit var storeClient: GooglePlayStoreClient
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        storeClient = GooglePlayStoreClient(this) { grant ->
+            runOnUiThread { viewModel.applyStoreGrant(grant) }
+        }
+        storeClient.connect()
         setContent {
             ShaansahTheme {
                 val screen by viewModel.currentScreen.collectAsStateWithLifecycle()
@@ -75,7 +81,7 @@ class MainActivity : ComponentActivity() {
                         onBack = { viewModel.backToTitle() },
                         language = settings.language
                     )
-                    AppScreen.PLAYING -> GameScreen(viewModel = viewModel)
+                    AppScreen.PLAYING -> GameScreen(viewModel = viewModel, storeClient = storeClient)
                 }
 
                 if (showSave) {
@@ -135,6 +141,11 @@ class MainActivity : ComponentActivity() {
                 onStatus("ورود گوگل انجام نشد: ${error.localizedMessage ?: "خطای ناشناخته"}")
             }
         }
+    }
+
+    override fun onDestroy() {
+        if (::storeClient.isInitialized) storeClient.close()
+        super.onDestroy()
     }
 
     override fun onPause() {
