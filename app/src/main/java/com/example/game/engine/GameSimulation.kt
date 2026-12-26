@@ -268,7 +268,7 @@ class GameSimulation(
         if (building == null || building.faction != Faction.PLAYER || !building.isConstructed || building.level >= 3) return false
         val palace = playerPalace() ?: return false
         return if (building.type == BuildingType.PALACE) {
-            building.level == palace.level && castleUpgradeBlockedBuildings() == 0
+            building.id == palace.id && building.level == palace.level && castleUpgradeBlockedBuildings() == 0
         } else {
             building.level < palace.level
         }
@@ -302,6 +302,11 @@ class GameSimulation(
     }
 
     fun placeBuilding(type: BuildingType, tileX: Int, tileY: Int): Boolean {
+        if (type == BuildingType.PALACE && playerPalace() != null) {
+            showStatus("قلعه اصلی قلمرو از قبل ساخته شده است.")
+            onSoundEvent?.invoke(SoundEvent.ERROR)
+            return false
+        }
         if (!isBuildingUnlocked(type)) {
             showStatus("برای ساخت ${type.eraDisplayLabel(era)} ابتدا قلعه را به سطح ${type.requiredCastleLevel} ارتقا دهید.")
             onSoundEvent?.invoke(SoundEvent.ERROR)
