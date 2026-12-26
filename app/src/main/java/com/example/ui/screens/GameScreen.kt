@@ -100,6 +100,7 @@ fun GameScreen(viewModel: GameViewModel, storeClient: IranMarketStoreClient) {
     BackHandler {
         when {
             hud.placementBuilding != null -> viewModel.selectPlacementBuilding(null)
+            hud.placementCityBuilding != null -> viewModel.selectCityBuildingPlacement(null)
             activeTab != BottomPanelTab.NONE -> activeTab = BottomPanelTab.NONE
             else -> viewModel.backToTitle()
         }
@@ -222,7 +223,30 @@ fun GameScreen(viewModel: GameViewModel, storeClient: IranMarketStoreClient) {
 
                 // Placement mode hint pill
                 val placing = hud.placementBuilding
-                if (placing != null) {
+                if (hud.placementCityBuilding != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(ObsidianPanel.copy(alpha = 0.90f))
+                            .border(1.5.dp, TurquoiseLight, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "برای ساخت «${hud.placementCityBuilding.labelFa}» زمین خالی را لمس کنید",
+                            fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TurquoiseLight
+                        )
+                        Row(
+                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(BronzeSurface)
+                                .clickable { viewModel.selectCityBuildingPlacement(null) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Close, contentDescription = "لغو", tint = ParchmentText, modifier = Modifier.size(16.dp))
+                            Text("لغو", fontSize = 11.sp, color = ParchmentText)
+                        }
+                    }
+                } else if (placing != null) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -304,6 +328,10 @@ fun GameScreen(viewModel: GameViewModel, storeClient: IranMarketStoreClient) {
                         sprites = viewModel.sprites,
                         onSelectBuilding = { type ->
                             viewModel.selectPlacementBuilding(type)
+                            activeTab = BottomPanelTab.NONE
+                        },
+                        onSelectCityBuilding = { type ->
+                            viewModel.selectCityBuildingPlacement(type)
                             activeTab = BottomPanelTab.NONE
                         },
                         onClose = { activeTab = BottomPanelTab.NONE }
