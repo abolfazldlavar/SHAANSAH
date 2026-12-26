@@ -86,7 +86,7 @@ fun StoreDialog(
                         Text(
                             if (blocked) {
                                 if (offer.productId.contains("army")) "ظرفیت جمعیت کافی نیست" else "زرادخانه به حداکثر سطح رسیده است"
-                            } else "${offer.goldCost} سکه طلا",
+                            } else if (!offer.available) "سکه کافی نیست" else "${offer.goldCost} سکه طلا",
                             color = if (blocked) RubyDanger else PersianGold,
                             fontWeight = FontWeight.Bold, fontSize = 11.sp
                         )
