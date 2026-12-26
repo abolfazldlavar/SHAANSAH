@@ -1752,6 +1752,7 @@ class GameSimulation(
             speedMultiplier = speedMultiplier,
             activeAlertFa = alertFa,
             palaceLevel = playerPalaceLevel(),
+            hasMainPalace = playerPalace() != null,
             selectedBuildingCanUpgrade = canUpgradeBuilding(selectedB),
             castleUpgradeBlockedBuildings = castleUpgradeBlockedBuildings()
         )
