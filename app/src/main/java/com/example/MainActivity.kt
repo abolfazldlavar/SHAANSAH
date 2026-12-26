@@ -1,6 +1,22 @@
 package com.example
 
 import android.os.Bundle
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.lifecycleScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -30,6 +46,10 @@ class MainActivity : ComponentActivity() {
                 val showSave by viewModel.showSaveDialog.collectAsStateWithLifecycle()
                 val showSettings by viewModel.showSettingsDialog.collectAsStateWithLifecycle()
                 val settings by viewModel.settings.collectAsStateWithLifecycle()
+                var googleAccountStatus by remember { mutableStateOf("حساب گوگل متصل نیست") }
+                LaunchedEffect(settings.language) {
+                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(settings.language))
+                }
 
                 when (screen) {
                     AppScreen.TITLE -> TitleScreen(
@@ -65,9 +85,46 @@ class MainActivity : ComponentActivity() {
                     SettingsDialog(
                         settings = settings,
                         onUpdate = { transform -> viewModel.updateSettings(transform) },
+                        googleAccountStatus = googleAccountStatus,
+                        onGoogleSignIn = { beginGoogleSignIn { googleAccountStatus = it } },
                         onDismiss = { viewModel.closeSettingsDialog() }
                     )
                 }
+            }
+        }
+    }
+
+    private fun beginGoogleSignIn(onStatus: (String) -> Unit) {
+        lifecycleScope.launch {
+            try {
+                if (FirebaseApp.getApps(this@MainActivity).isEmpty()) {
+                    onStatus("ابتدا فایل پیکربندی Firebase را به پروژه اضافه کنید.")
+                    return@launch
+                }
+                val webClientId = getString(R.string.default_web_client_id)
+                if (webClientId.isBlank() || webClientId.startsWith("YOUR_")) {
+                    onStatus("شناسه OAuth وب در Firebase تنظیم نشده است.")
+                    return@launch
+                }
+                val googleOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(webClientId)
+                    .setAutoSelectEnabled(false)
+                    .build()
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(googleOption)
+                    .build()
+                val credential = CredentialManager.create(this@MainActivity)
+                    .getCredential(this@MainActivity, request).credential
+                val googleCredential = GoogleIdTokenCredential.createFrom(credential.data)
+                val firebaseCredential = GoogleAuthProvider.getCredential(googleCredential.idToken, null)
+                onStatus("در حال اتصال حساب گوگل…")
+                FirebaseAuth.getInstance().signInWithCredential(firebaseCredential)
+                    .addOnCompleteListener(this@MainActivity) { task ->
+                        onStatus(if (task.isSuccessful) "حساب گوگل با موفقیت متصل شد." else "اتصال ناموفق بود: ${task.exception?.localizedMessage ?: "خطای ناشناخته"}")
+                    }
+            } catch (error: Throwable) {
+                onStatus("ورود گوگل انجام نشد: ${error.localizedMessage ?: "خطای ناشناخته"}")
             }
         }
     }
