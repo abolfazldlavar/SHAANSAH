@@ -354,7 +354,7 @@ fun GameCanvasView(
                 c.restore()
 
                 // Gold pixel crown makes the enemy lord readable at normal RTS zoom.
-                if (u.guardBuildingId == GameSimulation.ENEMY_LORD_MARKER) {
+                if (u.guardBuildingId == GameSimulation.ENEMY_LORD_MARKER || u.guardBuildingId == GameSimulation.PLAYER_LORD_MARKER) {
                     val crownY = sy - halfS * 1.48f - bob
                     val crownW = halfS * 0.95f
                     paintFill.color = AndroidColor.rgb(255, 202, 62)
@@ -367,7 +367,7 @@ fun GameCanvasView(
                     c.drawRect(sx - crownW, crownY + 5f, sx + crownW, crownY + 10f, paintStroke)
                     paintText.color = AndroidColor.rgb(255, 226, 145)
                     paintText.textSize = (14f * simulation.zoom).coerceIn(9f, 18f)
-                    c.drawText("شاه", sx, crownY - 5f, paintText)
+                    c.drawText(if (u.guardBuildingId == GameSimulation.PLAYER_LORD_MARKER) "شاه شما" else "شاه", sx, crownY - 5f, paintText)
                 }
 
                 // Carry resource sack badge above workers
