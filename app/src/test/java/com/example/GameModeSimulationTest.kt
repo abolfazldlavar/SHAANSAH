@@ -301,9 +301,10 @@ class GameModeSimulationTest {
         val simulation = GameSimulation()
         simulation.resources = ResourcePool(wood = 5000, stone = 5000, iron = 5000, food = 5000)
         val beforeGold = simulation.goldCoins
+        simulation.world.fog.fill(2)
         val site = (5 until 90).flatMap { y -> (5 until 90).map { x -> x to y } }
             .first { (x, y) ->
-                simulation.world.tileAt(x, y).walkable &&
+                (y until y + 2).all { ty -> (x until x + 2).all { tx -> simulation.world.tileAt(tx, ty).buildable } } &&
                     simulation.world.cityStructures.none { x < it.tileX + 2 && x + 2 > it.tileX && y < it.tileY + 2 && y + 2 > it.tileY } &&
                     simulation.world.buildings.none { x < it.tileX + it.type.footprint && x + 2 > it.tileX && y < it.tileY + it.type.footprint && y + 2 > it.tileY }
             }
