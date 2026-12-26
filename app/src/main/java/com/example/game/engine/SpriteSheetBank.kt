@@ -250,12 +250,29 @@ class SpriteSheetBank {
             px(c, p, 8, 8, 1, 3, 0xFF6E4E2E.toInt())
             dot(c, p, 10, 1, 0xFF47321C.toInt())
             dot(c, p, 11, 2, 0xFF47321C.toInt())
+        } else if (kind == 13) {
+            // Wolf: grey body, pointed muzzle, dark legs and tail.
+            px(c, p, 2, 5, 8, 4, 0xFF777D83.toInt())
+            px(c, p, 8, 3, 4, 4, 0xFF969CA1.toInt())
+            px(c, p, 10, 2, 2, 2, 0xFF565C62.toInt())
+            px(c, p, 1, 5, 3, 2, 0xFF565C62.toInt())
+            px(c, p, 3, 9, 1, 3, 0xFF3D4146.toInt())
+            px(c, p, 8, 9, 1, 3, 0xFF3D4146.toInt())
+            dot(c, p, 11, 4, 0xFF1E2022.toInt())
+        } else if (kind == 14) {
+            // Lion: tawny body and dark pixel mane.
+            px(c, p, 3, 5, 8, 4, 0xFFD49A43.toInt())
+            px(c, p, 7, 2, 5, 6, 0xFF9B552A.toInt())
+            px(c, p, 10, 3, 3, 3, 0xFFE5B75E.toInt())
+            px(c, p, 4, 9, 1, 3, 0xFF71451F.toInt())
+            px(c, p, 9, 9, 1, 3, 0xFF71451F.toInt())
+            dot(c, p, 12, 4, 0xFF2B2118.toInt())
         } else {
-            // Desert Camel
+            // Desert Camel fallback
             px(c, p, 3, 5, 8, 4, 0xFFD1A05E.toInt())
-            px(c, p, 5, 3, 4, 2, 0xFFBA8A4A.toInt()) // hump
-            px(c, p, 10, 2, 2, 5, 0xFFD1A05E.toInt()) // neck
-            px(c, p, 11, 1, 3, 2, 0xFFE0B475.toInt()) // head
+            px(c, p, 5, 3, 4, 2, 0xFFBA8A4A.toInt())
+            px(c, p, 10, 2, 2, 5, 0xFFD1A05E.toInt())
+            px(c, p, 11, 1, 3, 2, 0xFFE0B475.toInt())
             px(c, p, 3, 9, 1, 3, 0xFF7D5930.toInt())
             px(c, p, 9, 9, 1, 3, 0xFF7D5930.toInt())
         }
