@@ -551,7 +551,7 @@ fun GameCanvasView(
                 if (citizen.isDetained) {
                     paintText.color = AndroidColor.rgb(245, 100, 80)
                     paintText.textSize = (10f * simulation.zoom).coerceIn(8f, 13f)
-                    c.drawText("بازداشت", sx, sy - scale, paintText)
+                    c.drawText("بازداشت", sx, sy - spriteScale, paintText)
                 }
             }
 
