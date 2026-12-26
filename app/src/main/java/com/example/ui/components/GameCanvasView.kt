@@ -428,7 +428,8 @@ fun GameCanvasView(
                 paintBitmap.alpha = if (b.isConstructed) 255 else 155
                 val rendered = thirdPartySprites.drawMedievalFitted(
                     medievalSprite, c, sx + w / 2f, sy + h,
-                    w * 1.18f, h * 1.22f, paintBitmap
+                    w * 1.18f, h * 1.22f, paintBitmap,
+                    if (b.isConstructed) 255 else 155
                 )
                 if (!rendered) {
                     val bmp = sprites.getBuilding(b.type, b.era, b.faction)
