@@ -5,6 +5,9 @@ import com.example.game.engine.GameSimulation
 import com.example.game.model.Building
 import com.example.game.model.BuildingType
 import com.example.game.model.CharacterStyle
+import com.example.game.model.CityIncident
+import com.example.game.model.CityIncidentType
+import com.example.game.model.CivilianProfession
 import com.example.game.model.Faction
 import com.example.game.model.GameMode
 import com.example.game.model.HistoricalEra
@@ -257,6 +260,38 @@ class GameModeSimulationTest {
         assertEquals(simulation.goldCoins, restored.goldCoins)
         assertEquals(1, restored.weaponTier)
         assertFalse(restored.applyVerifiedStoreGrant(grant))
+    }
+
+
+    @Test
+    fun civicQuarterGeneratesResidentsAndServicesAndPersistsTheirState() {
+        val simulation = GameSimulation()
+        assertEquals(10, simulation.world.cityStructures.size)
+        assertTrue(simulation.world.cityCitizens.size >= 24)
+        assertTrue(simulation.world.cityCitizens.any { it.profession == CivilianProfession.THIEF })
+        assertTrue(simulation.world.cityCitizens.any { it.kind.name == "WOMAN" })
+        assertTrue(simulation.world.cityCitizens.any { it.kind.name == "CHILD" })
+
+        val thief = simulation.world.cityCitizens.first { it.profession == CivilianProfession.THIEF }
+        simulation.world.cityIncidents.add(CityIncident(
+            id = 88001, type = CityIncidentType.THEFT, x = thief.x, y = thief.y,
+            targetCitizenId = thief.id
+        ))
+        simulation.world.cityIncidents.add(CityIncident(
+            id = 88002, type = CityIncidentType.FIRE, x = 30f, y = 74f
+        ))
+        simulation.step(0.08f)
+
+        assertTrue(simulation.world.cityIncidents.first { it.id == 88001 }.isResolved)
+        assertTrue(simulation.world.cityIncidents.first { it.id == 88002 }.isResolved)
+        assertTrue(simulation.world.cityCitizens.first { it.id == thief.id }.isDetained)
+
+        val restored = GameSimulation()
+        assertTrue(GameStateSerializer.deserializeInto(GameStateSerializer.serialize(simulation), restored))
+        assertEquals(simulation.world.cityStructures.size, restored.world.cityStructures.size)
+        assertEquals(simulation.world.cityCitizens.size, restored.world.cityCitizens.size)
+        assertEquals(simulation.world.cityIncidents.size, restored.world.cityIncidents.size)
+        assertEquals(simulation.world.cityWater, restored.world.cityWater)
     }
 
     @Test
