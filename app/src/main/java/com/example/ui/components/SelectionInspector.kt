@@ -45,6 +45,7 @@ import com.example.ui.theme.ObsidianPanel
 import com.example.ui.theme.OliveValid
 import com.example.ui.theme.ParchmentText
 import com.example.ui.theme.PersianGold
+import com.example.ui.theme.RubyDanger
 import com.example.ui.theme.SandstoneMuted
 import com.example.ui.theme.TurquoiseLight
 
@@ -122,7 +123,7 @@ fun SelectionInspector(
                 if (building.type == BuildingType.PALACE && building.isConstructed && building.level < 3) {
                     Text(
                         text = if (hud.castleUpgradeBlockedBuildings == 0) "تمام ساختمان‌ها هم‌سطح‌اند؛ قلعه آماده ارتقاست."
-                        else "برای ارتقای قلعه، ${hud.castleUpgradeBlockedBuildings} ساختمان را به سطح ${building.level} برسانید.",
+                        else "ساخت‌وسازها را تکمیل و ${hud.castleUpgradeBlockedBuildings} ساختمان را به سطح ${building.level} برسانید.",
                         fontSize = 9.sp,
                         color = if (hud.castleUpgradeBlockedBuildings == 0) OliveValid else RubyDanger
                     )
