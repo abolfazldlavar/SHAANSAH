@@ -55,7 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.GooglePlayStoreClient
+import com.example.data.IranMarketStoreClient
 import com.example.ui.screens.StoreDialog
 import com.example.game.model.GameOutcome
 import com.example.ui.components.ArmyPanel
@@ -84,7 +84,7 @@ private enum class BottomPanelTab {
 }
 
 @Composable
-fun GameScreen(viewModel: GameViewModel, storeClient: GooglePlayStoreClient) {
+fun GameScreen(viewModel: GameViewModel, storeClient: IranMarketStoreClient) {
     val hud by viewModel.hudState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val saveToast by viewModel.saveToastFa.collectAsStateWithLifecycle()
