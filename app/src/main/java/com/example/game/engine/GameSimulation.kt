@@ -132,19 +132,18 @@ class GameSimulation(
         if (mode == GameMode.SANDBOX) {
             world.buildings.removeAll { it.faction == Faction.ENEMY }
             world.units.removeAll { it.faction == Faction.ENEMY }
-        } else {
-            val playerPalace = world.buildings.firstOrNull { it.faction == Faction.PLAYER && it.type == BuildingType.PALACE }
-            if (playerPalace != null) {
-                val heroType = UnitType.ARMORED
-                world.units.add(Unit(
-                    id = 999, type = heroType, faction = Faction.PLAYER,
-                    x = playerPalace.centerX + 2.2f, y = playerPalace.centerY + 1.4f,
-                    hp = heroType.maxHp * 2.5f, maxHp = heroType.maxHp * 2.5f,
-                    era = newEra, order = OrderType.DEFEND,
-                    targetX = playerPalace.centerX, targetY = playerPalace.centerY,
-                    guardBuildingId = PLAYER_LORD_MARKER, appearanceId = style.ordinal
-                ))
-            }
+        }
+        val playerPalace = world.buildings.firstOrNull { it.faction == Faction.PLAYER && it.type == BuildingType.PALACE }
+        if (playerPalace != null) {
+            val heroType = UnitType.ARMORED
+            world.units.add(Unit(
+                id = 999, type = heroType, faction = Faction.PLAYER,
+                x = playerPalace.centerX + 2.2f, y = playerPalace.centerY + 1.4f,
+                hp = heroType.maxHp * 2.5f, maxHp = heroType.maxHp * 2.5f,
+                era = newEra, order = OrderType.DEFEND,
+                targetX = playerPalace.centerX, targetY = playerPalace.centerY,
+                guardBuildingId = PLAYER_LORD_MARKER, appearanceId = style.ordinal
+            ))
         }
         cameraX = 20f
         cameraY = 74f
