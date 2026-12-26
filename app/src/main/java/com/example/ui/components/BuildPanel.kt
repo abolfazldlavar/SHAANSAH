@@ -115,7 +115,7 @@ fun BuildPanel(
 
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "سطح قلعه اصلی: ${hud.palaceLevel} از ۳",
+            text = "سطح قلعه اصلی: ${hud.palaceLevel} از ۲۰",
             style = MaterialTheme.typography.labelSmall,
             color = PersianGold
         )
