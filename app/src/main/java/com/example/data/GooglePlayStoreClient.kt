@@ -93,7 +93,7 @@ class GooglePlayStoreClient(
     }
 
     fun buy(activity: Activity, productId: String) {
-        if (FirebaseAuth.getInstance().currentUser == null) {
+        if (runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull() == null) {
             _status.value = "برای خرید و ثبت امن دارایی‌ها ابتدا با حساب Google وارد شوید."
             return
         }
@@ -144,10 +144,11 @@ class GooglePlayStoreClient(
             "purchaseToken" to purchase.purchaseToken,
             "packageName" to appContext.packageName
         )
-        FirebaseFunctions.getInstance()
-            .getHttpsCallable("verifyAndFulfillPlayPurchase")
-            .call(payload)
-            .addOnSuccessListener { result ->
+        runCatching {
+            FirebaseFunctions.getInstance().getHttpsCallable("verifyAndFulfillPlayPurchase").call(payload)
+        }.onFailure { error ->
+            _status.value = "تنظیمات Firebase کامل نیست: ${error.localizedMessage ?: "خطای اتصال"}"
+        }.getOrNull()?.addOnSuccessListener { result ->
                 val data = result.data as? Map<*, *>
                 val grantMap = data?.get("grant") as? Map<*, *>
                 if (grantMap == null) {
