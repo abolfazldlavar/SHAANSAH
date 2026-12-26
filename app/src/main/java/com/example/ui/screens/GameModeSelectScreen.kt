@@ -45,7 +45,8 @@ import com.example.ui.theme.TurquoiseLight
 @Composable
 fun GameModeSelectScreen(
     onContinue: (GameMode, CharacterStyle, Int) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    language: String = "fa"
 ) {
     var selectedMode by remember { mutableStateOf(GameMode.CONQUEST) }
     var selectedStyle by remember { mutableStateOf(CharacterStyle.PERSIAN_RED) }
@@ -58,8 +59,8 @@ fun GameModeSelectScreen(
             .verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("شیوه فرمانروایی", color = PersianGold, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text("نوع تجربه خود را انتخاب کنید", color = SandstoneMuted, fontSize = 14.sp)
+        Text(when (language) { "en" -> "Choose Your Rule"; "ar" -> "اختر أسلوب حكمك"; else -> "شیوه فرمانروایی" }, color = PersianGold, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(when (language) { "en" -> "Choose your game experience"; "ar" -> "اختر تجربة اللعب"; else -> "نوع تجربه خود را انتخاب کنید" }, color = SandstoneMuted, fontSize = 14.sp)
 
         GameMode.entries.forEach { mode ->
             val selected = selectedMode == mode
@@ -70,13 +71,23 @@ fun GameModeSelectScreen(
                     .clickable { selectedMode = mode }.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(mode.titleFa, color = if (selected) PersianGold else ParchmentText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(mode.descriptionFa, color = SandstoneMuted, fontSize = 13.sp)
+                val modeTitle = when (language) {
+                    "en" -> when (mode) { GameMode.SANDBOX -> "Sandbox"; GameMode.CONQUEST -> "Conquest"; GameMode.CAMPAIGN -> "Campaign" }
+                    "ar" -> when (mode) { GameMode.SANDBOX -> "العالم المفتوح"; GameMode.CONQUEST -> "الفتح والحرب"; GameMode.CAMPAIGN -> "الحملة القصصية" }
+                    else -> mode.titleFa
+                }
+                val modeDescription = when (language) {
+                    "en" -> when (mode) { GameMode.SANDBOX -> "Build and expand without enemies"; GameMode.CONQUEST -> "Compete with rival lords and conquer lands"; GameMode.CAMPAIGN -> "Progress through increasingly difficult missions" }
+                    "ar" -> when (mode) { GameMode.SANDBOX -> "ابنِ ووسّع إمبراطوريتك دون أعداء"; GameMode.CONQUEST -> "نافس اللوردات وافتح الأراضي"; GameMode.CAMPAIGN -> "مهام متدرجة الصعوبة" }
+                    else -> mode.descriptionFa
+                }
+                Text(modeTitle, color = if (selected) PersianGold else ParchmentText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(modeDescription, color = SandstoneMuted, fontSize = 13.sp)
             }
         }
 
         if (selectedMode == GameMode.CAMPAIGN) {
-            Text("انتخاب مرحله", color = TurquoiseLight, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(when (language) { "en" -> "Choose Stage"; "ar" -> "اختر المرحلة"; else -> "انتخاب مرحله" }, color = TurquoiseLight, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
                 (1..5).forEach { stage ->
                     val active = selectedStage == stage
@@ -90,11 +101,11 @@ fun GameModeSelectScreen(
                     ) { Text("$stage") }
                 }
             }
-            Text("هر مرحله با سپاه و فشار دشمن قوی‌تری همراه است.", color = SandstoneMuted, fontSize = 12.sp)
+            Text(when (language) { "en" -> "Each stage brings stronger armies and enemy pressure."; "ar" -> "تزداد قوة الجيوش وضغط الأعداء في كل مرحلة."; else -> "هر مرحله با سپاه و فشار دشمن قوی‌تری همراه است." }, color = SandstoneMuted, fontSize = 12.sp)
         }
 
         Spacer(Modifier.height(4.dp))
-        Text("ظاهر فرمانروا و لباس نیروها", color = TurquoiseLight, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(when (language) { "en" -> "Ruler and Army Appearance"; "ar" -> "مظهر الحاكم والجيش"; else -> "ظاهر فرمانروا و لباس نیروها" }, color = TurquoiseLight, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         CharacterStyle.entries.forEach { style ->
             val active = selectedStyle == style
             Row(
@@ -104,7 +115,11 @@ fun GameModeSelectScreen(
                     .clickable { selectedStyle = style }.padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Text(if (active) "●  " else "○  ", color = PersianGold)
-                Text(style.titleFa, color = ParchmentText, fontSize = 14.sp)
+                Text(when (language) {
+                    "en" -> when (style) { CharacterStyle.PERSIAN_RED -> "Persian Red"; CharacterStyle.ROYAL_BLUE -> "Royal Blue"; CharacterStyle.EMERALD -> "Emerald"; CharacterStyle.PURPLE -> "Purple"; CharacterStyle.GOLD -> "Golden" }
+                    "ar" -> when (style) { CharacterStyle.PERSIAN_RED -> "الأحمر الفارسي"; CharacterStyle.ROYAL_BLUE -> "الأزرق الملكي"; CharacterStyle.EMERALD -> "الزمردي"; CharacterStyle.PURPLE -> "الأرجواني"; CharacterStyle.GOLD -> "الذهبي" }
+                    else -> style.titleFa
+                }, color = ParchmentText, fontSize = 14.sp)
             }
         }
 
@@ -113,10 +128,10 @@ fun GameModeSelectScreen(
             modifier = Modifier.fillMaxWidth().height(52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = PersianGold, contentColor = ObsidianPanel)
         ) {
-            Text("ادامه و انتخاب دوره تاریخی", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(when (language) { "en" -> "Continue to Era Selection"; "ar" -> "متابعة لاختيار الحقبة"; else -> "ادامه و انتخاب دوره تاریخی" }, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         }
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-            Text("بازگشت", color = ParchmentText)
+            Text(when (language) { "en" -> "Back"; "ar" -> "رجوع"; else -> "بازگشت" }, color = ParchmentText)
         }
     }
 }
