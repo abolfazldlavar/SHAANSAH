@@ -114,6 +114,11 @@ fun BuildPanel(
         }
 
         Spacer(Modifier.height(6.dp))
+        Text(
+            text = "سطح قلعه اصلی: ${hud.palaceLevel} از ۳",
+            style = MaterialTheme.typography.labelSmall,
+            color = PersianGold
+        )
 
         // Scrollable building cards
         Row(
@@ -124,6 +129,7 @@ fun BuildPanel(
         ) {
             buildings.forEach { type ->
                 val affordable = type.cost.canAfford(hud.resources)
+                val locked = type.requiredCastleLevel > hud.palaceLevel
                 val isSelected = hud.placementBuilding == type
                 val bmp = remember(type, hud.era) { sprites.getBuilding(type, hud.era, Faction.PLAYER) }
 
@@ -134,16 +140,17 @@ fun BuildPanel(
                         .background(
                             when {
                                 isSelected -> PersianGold.copy(alpha = 0.24f)
+                                locked -> Color(0xFF171310)
                                 affordable -> BronzeSurface
                                 else -> Color(0xFF211A16)
                             }
                         )
                         .border(
                             width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) PersianGold else if (affordable) BronzeBorder else Color(0xFF3E3028),
+                            color = if (isSelected) PersianGold else if (locked) Color(0xFF55463A) else if (affordable) BronzeBorder else Color(0xFF3E3028),
                             shape = RoundedCornerShape(10.dp)
                         )
-                        .clickable { onSelectBuilding(type) }
+                        .clickable(enabled = !locked) { onSelectBuilding(type) }
                         .padding(6.dp)
                         .testTag("build_card_${type.id}"),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -158,18 +165,28 @@ fun BuildPanel(
                         text = type.eraDisplayLabel(hud.era),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (affordable) ParchmentText else SandstoneMuted,
+                        color = if (locked || !affordable) SandstoneMuted else ParchmentText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (type.cost.wood > 0) CostTag("چ${type.cost.wood}", TimberWood, hud.resources.wood >= type.cost.wood)
-                        if (type.cost.stone > 0) CostTag("س${type.cost.stone}", StoneLight, hud.resources.stone >= type.cost.stone)
-                        if (type.cost.iron > 0) CostTag("آ${type.cost.iron}", SteelIron, hud.resources.iron >= type.cost.iron)
+                    if (locked) {
+                        Text(
+                            text = "قفل: قلعه سطح ${type.requiredCastleLevel}",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = RubyDanger,
+                            maxLines = 1
+                        )
+                    } else {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (type.cost.wood > 0) CostTag("چ${type.cost.wood}", TimberWood, hud.resources.wood >= type.cost.wood)
+                            if (type.cost.stone > 0) CostTag("س${type.cost.stone}", StoneLight, hud.resources.stone >= type.cost.stone)
+                            if (type.cost.iron > 0) CostTag("آ${type.cost.iron}", SteelIron, hud.resources.iron >= type.cost.iron)
+                        }
                     }
                 }
             }
