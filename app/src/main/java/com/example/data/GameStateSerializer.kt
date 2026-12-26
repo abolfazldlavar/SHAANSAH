@@ -43,6 +43,8 @@ object GameStateSerializer {
         root.put("nextRaid", sim.nextRaidTimer.toDouble())
         root.put("lordSpawned", sim.enemyLordSpawned)
         root.put("outcome", sim.outcome.name)
+        root.put("gold", sim.goldCoins)
+        root.put("weaponTier", sim.weaponTier)
 
         // Resources
         root.put("res", JSONObject().apply {
@@ -308,7 +310,9 @@ object GameStateSerializer {
                 loadedGameMode = runCatching { GameMode.valueOf(root.optString("mode", "CONQUEST")) }.getOrDefault(GameMode.CONQUEST),
                 loadedCharacterStyle = runCatching { CharacterStyle.valueOf(root.optString("style", "PERSIAN_RED")) }.getOrDefault(CharacterStyle.PERSIAN_RED),
                 loadedCampaignStage = root.optInt("stage", 1),
-                loadedOutcome = runCatching { GameOutcome.valueOf(root.optString("outcome", "ONGOING")) }.getOrDefault(GameOutcome.ONGOING)
+                loadedOutcome = runCatching { GameOutcome.valueOf(root.optString("outcome", "ONGOING")) }.getOrDefault(GameOutcome.ONGOING),
+                loadedGoldCoins = root.optInt("gold", 650),
+                loadedWeaponTier = root.optInt("weaponTier", 0)
             )
             true
         }.getOrDefault(false)
