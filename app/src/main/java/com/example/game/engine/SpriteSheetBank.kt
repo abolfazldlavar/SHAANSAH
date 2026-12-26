@@ -573,7 +573,14 @@ class SpriteSheetBank {
             4 -> 0xFFB88A28.toInt()
             else -> if (era == HistoricalEra.ACHAEMENID) 0xFFC63939.toInt() else 0xFF1B8A91.toInt()
         }
-        val mainColor = if (faction == Faction.PLAYER) playerPalette else 0xFF5A2A66.toInt()
+        val enemyPalette = when (appearanceId.coerceIn(0, 4)) {
+            1 -> 0xFF405A91.toInt()
+            2 -> 0xFF386B52.toInt()
+            3 -> 0xFF79416F.toInt()
+            4 -> 0xFF9A742C.toInt()
+            else -> 0xFF5A2A66.toInt()
+        }
+        val mainColor = if (faction == Faction.PLAYER) playerPalette else enemyPalette
         val trimGold = if (faction == Faction.PLAYER) 0xFFE6B33E.toInt() else 0xFFFF7043.toInt()
         val skin = 0xFFD9A679.toInt()
         val steel = 0xFFD2DCE8.toInt()
