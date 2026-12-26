@@ -342,4 +342,37 @@ class GameModeSimulationTest {
         assertEquals(CharacterStyle.ROYAL_BLUE, restored.characterStyle)
         assertEquals(5, restored.campaignStage)
     }
+
+    @Test
+    fun earnedGoldMarketDeductsCoinsGrantsItemsAndPersistsReceipt() {
+        val simulation = GameSimulation()
+        simulation.resetNewGame(HistoricalEra.ACHAEMENID, seed = 12345L)
+        val beforeGold = simulation.goldCoins
+        val beforeWood = simulation.resources.wood
+        val beforeFood = simulation.resources.food
+
+        assertTrue(simulation.purchaseInGameStore(
+            goldCost = 350,
+            grant = StoreGrant(wood = 180, food = 220),
+            transactionId = "test-earned-market-1"
+        ))
+        assertEquals(beforeGold - 350, simulation.goldCoins)
+        assertEquals(beforeWood + 180, simulation.resources.wood)
+        assertEquals(beforeFood + 220, simulation.resources.food)
+        assertFalse(simulation.purchaseInGameStore(
+            goldCost = 350,
+            grant = StoreGrant(wood = 180, food = 220),
+            transactionId = "test-earned-market-1"
+        ))
+
+        val restored = GameSimulation()
+        assertTrue(GameStateSerializer.deserializeInto(GameStateSerializer.serialize(simulation), restored))
+        assertEquals(simulation.goldCoins, restored.goldCoins)
+        assertFalse(restored.purchaseInGameStore(
+            goldCost = 350,
+            grant = StoreGrant(wood = 180, food = 220),
+            transactionId = "test-earned-market-1"
+        ))
+    }
+
 }
