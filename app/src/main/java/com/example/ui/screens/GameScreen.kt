@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,11 +49,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.GooglePlayStoreClient
+import com.example.ui.screens.StoreDialog
 import com.example.game.model.GameOutcome
 import com.example.ui.components.ArmyPanel
 import com.example.ui.components.BuildPanel
@@ -79,10 +84,14 @@ private enum class BottomPanelTab {
 }
 
 @Composable
-fun GameScreen(viewModel: GameViewModel) {
+fun GameScreen(viewModel: GameViewModel, storeClient: GooglePlayStoreClient) {
     val hud by viewModel.hudState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val saveToast by viewModel.saveToastFa.collectAsStateWithLifecycle()
+    val storeOffers by storeClient.offers.collectAsStateWithLifecycle()
+    val storeStatus by storeClient.status.collectAsStateWithLifecycle()
+    val activity = LocalContext.current as? Activity
+    var showStore by remember { mutableStateOf(false) }
 
     var activeTab by remember { mutableStateOf(BottomPanelTab.NONE) }
     var joystickVel by remember { mutableStateOf(Offset.Zero) }
@@ -347,6 +356,14 @@ fun GameScreen(viewModel: GameViewModel) {
                         modifier = Modifier.weight(1f).testTag("tab_army_button")
                     )
                     DockButton(
+                        icon = Icons.Rounded.ShoppingCart,
+                        label = "بازار",
+                        active = showStore,
+                        accent = PersianGold,
+                        onClick = { showStore = true; storeClient.refresh() },
+                        modifier = Modifier.weight(0.9f).testTag("dock_store_btn")
+                    )
+                    DockButton(
                         icon = Icons.Rounded.Groups,
                         label = "لشکر (${hud.armyCount})",
                         active = false,
@@ -364,6 +381,17 @@ fun GameScreen(viewModel: GameViewModel) {
                     )
                 }
             }
+        }
+
+        if (showStore) {
+            StoreDialog(
+                offers = storeOffers,
+                status = storeStatus,
+                language = settings.language,
+                onBuy = { productId -> activity?.let { storeClient.buy(it, productId) } },
+                onRefresh = { storeClient.refresh() },
+                onDismiss = { showStore = false }
+            )
         }
 
         // Paused translucent overlay badge
