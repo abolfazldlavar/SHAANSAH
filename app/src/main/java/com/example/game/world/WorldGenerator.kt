@@ -328,8 +328,16 @@ object WorldGenerator {
             }
             val kind = when (tile) {
                 TileType.DESERT, TileType.SAND_DUNE -> if (rng.nextFloat() < 0.78f) 1 else 0
-                TileType.MOUNTAIN -> if (rng.nextFloat() < 0.72f) 4 else 2
-                TileType.FOREST_GROUND -> listOf(2, 3, 7, 10, 8).random(rng)
+                TileType.MOUNTAIN -> when {
+                    rng.nextFloat() < 0.045f -> 14 // rare lion territory
+                    rng.nextFloat() < 0.12f -> 13 // wolf pack
+                    rng.nextFloat() < 0.72f -> 4
+                    else -> 2
+                }
+                TileType.FOREST_GROUND -> when {
+                    rng.nextFloat() < 0.075f -> 13
+                    else -> listOf(2, 3, 7, 10, 8).random(rng)
+                }
                 TileType.GRASS -> if (nearWater && rng.nextFloat() < 0.22f) 12 else listOf(0, 3, 5, 6, 9, 10).random(rng)
                 else -> if (nearWater && rng.nextFloat() < 0.18f) 12 else listOf(0, 5, 6, 11).random(rng)
             }
