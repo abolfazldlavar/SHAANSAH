@@ -1,6 +1,7 @@
 package com.example.game.model
 
 data class StoreGrant(
+    val purchaseId: String = "",
     val gold: Int = 0,
     val wood: Int = 0,
     val stone: Int = 0,
