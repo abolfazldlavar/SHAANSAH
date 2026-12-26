@@ -2,6 +2,11 @@ package com.example.game.engine
 
 import android.graphics.Color
 import com.example.game.model.Building
+import com.example.game.model.CitizenKind
+import com.example.game.model.CivilianProfession
+import com.example.game.model.CityBuildingType
+import com.example.game.model.CityIncident
+import com.example.game.model.CityIncidentType
 import com.example.game.model.BuildingType
 import com.example.game.model.Faction
 import com.example.game.model.FloatingText
@@ -106,6 +111,8 @@ class GameSimulation(
     var nextEntityId: Int = 1000
     private var fogTimer: Float = 0f
     private var upkeepTimer: Float = 0f
+    private var cityIncidentTimer: Float = 22f
+    private var cityIncidentId: Int = 2000
     private var smokeTimer: Float = 0f
     private var enemyTrainTimer: Float = 14f
     var nextRaidTimer: Float = 85f
@@ -180,6 +187,8 @@ class GameSimulation(
         raidWave = 0
         enemyLordSpawned = false
         upkeepTimer = 0f
+        cityIncidentTimer = 22f
+        cityIncidentId = 2000
         fogTimer = 0f
         statusMessageFa = "به قلمرو ${newEra.titleFa} خوش آمدید! کاخ را بسازید و ارتش بیارایید."
         statusTimer = 5f
@@ -842,6 +851,27 @@ class GameSimulation(
         if (timeOfDay >= 1f) {
             timeOfDay -= 1f
             dayNumber++
+            val wellOutput = world.cityStructures.filter { it.type == CityBuildingType.WELL }.sumOf { 18 * it.level }
+            val dailyDemand = world.cityCitizens.count { !it.isDetained } * 2
+            val waterAvailable = world.cityWater.storedWater + wellOutput
+            val waterShortage = (dailyDemand - waterAvailable).coerceAtLeast(0)
+            world.cityWater = world.cityWater.copy(
+                dailyDemand = dailyDemand,
+                wellOutputPerDay = wellOutput,
+                storedWater = (waterAvailable - dailyDemand).coerceIn(0, world.cityWater.cisternCapacity.coerceAtLeast(0))
+            )
+            if (waterShortage > 0) {
+                world.cityCitizens.indices.forEach { idx ->
+                    val citizen = world.cityCitizens[idx]
+                    world.cityCitizens[idx] = citizen.copy(happiness = (citizen.happiness - 4).coerceAtLeast(0))
+                }
+                showAlert("آب شهر کم شده است! چاه یا آب‌انبار بیشتری بسازید.")
+            } else {
+                world.cityCitizens.indices.forEach { idx ->
+                    val citizen = world.cityCitizens[idx]
+                    world.cityCitizens[idx] = citizen.copy(happiness = (citizen.happiness + 1).coerceAtMost(100))
+                }
+            }
             val dailyGold = 45 + getPlayerPopulation() * 3 + world.villages.count { it.owner == Faction.PLAYER } * 35
             goldCoins += dailyGold
             showStatus("طلوع روز $dayNumber؛ $dailyGold سکه مالیات و درآمد خزانه دریافت شد.")
@@ -852,6 +882,7 @@ class GameSimulation(
         updateProjectiles(dt)
         updateVillages(dt)
         updateAnimals(dt)
+        updateCityLife(dt)
         updateEnemyAI(dt)
         updateParticlesAndText(dt)
 
@@ -898,6 +929,120 @@ class GameSimulation(
             outcome = GameOutcome.DEFEAT
             onSoundEvent?.invoke(SoundEvent.DEFEAT)
         }
+    }
+
+    /**
+     * Simulates the civic quarter: civilians wander, thieves create incidents,
+     * and staffed public services resolve crime, fire and illness.
+     */
+    private fun updateCityLife(dt: Float) {
+        val officeStaff = world.cityStructures.filter { it.type == CityBuildingType.ROYAL_OFFICE }.sumOf { it.staff * it.level }
+        val prisonCapacity = world.cityStructures.filter { it.type == CityBuildingType.PRISON }.sumOf { it.capacity * it.level }
+        val hospitalStaff = world.cityStructures.filter { it.type == CityBuildingType.HOSPITAL }.sumOf { it.staff * it.level }
+        val pharmacyExists = world.cityStructures.any { it.type == CityBuildingType.PHARMACY }
+        val fireStaff = world.cityStructures.filter { it.type == CityBuildingType.FIRE_STATION }.sumOf { it.staff * it.level }
+        val entertainment = world.cityStructures.filter {
+            it.type == CityBuildingType.AMUSEMENT_GARDEN || it.type == CityBuildingType.CIRCUS
+        }.sumOf { it.capacity * it.level }
+        val mosqueExists = world.cityStructures.any { it.type == CityBuildingType.MOSQUE }
+
+        for (i in world.cityCitizens.indices) {
+            var citizen = world.cityCitizens[i]
+            if (citizen.isDetained) continue
+            var moveTimer = citizen.moveTimer - dt
+            var x = citizen.x
+            var y = citizen.y
+            var tx = citizen.targetX
+            var ty = citizen.targetY
+            if (moveTimer <= 0f) {
+                tx = 25.5f + rng.nextFloat() * 13f
+                ty = 68.5f + rng.nextFloat() * 12f
+                moveTimer = 2.5f + rng.nextFloat() * 5f
+            }
+            val dx = tx - x
+            val dy = ty - y
+            val distance = hypot(dx, dy)
+            if (distance > 0.18f) {
+                val speed = if (citizen.kind == CitizenKind.CHILD) 1.15f else 0.8f
+                val move = (speed * dt).coerceAtMost(distance)
+                x += dx / distance * move
+                y += dy / distance * move
+            }
+            var theftCooldown = (citizen.theftCooldown - dt).coerceAtLeast(0f)
+            if (citizen.profession == CivilianProfession.THIEF && theftCooldown <= 0f &&
+                world.cityIncidents.count { !it.isResolved && it.type == CityIncidentType.THEFT } < 2
+            ) {
+                val theft = (8 + rng.nextInt(18)).coerceAtMost(goldCoins)
+                if (theft > 0) {
+                    goldCoins -= theft
+                    world.cityIncidents.add(CityIncident(
+                        id = cityIncidentId++, type = CityIncidentType.THEFT,
+                        x = x, y = y, severity = 1, targetCitizenId = citizen.id, createdAtDay = dayNumber
+                    ))
+                    showStatus("گزارش سرقت در بازار شهر! مأموران را تقویت کنید.", 3f)
+                }
+                theftCooldown = 75f + rng.nextFloat() * 50f
+            }
+            world.cityCitizens[i] = citizen.copy(
+                x = x, y = y, targetX = tx, targetY = ty, moveTimer = moveTimer,
+                theftCooldown = theftCooldown
+            )
+        }
+
+        cityIncidentTimer -= dt
+        if (cityIncidentTimer <= 0f && world.cityIncidents.count { !it.isResolved } < 5) {
+            cityIncidentTimer = 42f + rng.nextFloat() * 35f
+            val kind = when (rng.nextInt(3)) {
+                0 -> CityIncidentType.FIRE
+                1 -> CityIncidentType.ILLNESS
+                else -> CityIncidentType.WATER_SHORTAGE
+            }
+            val x = 26f + rng.nextFloat() * 11f
+            val y = 69f + rng.nextFloat() * 10f
+            world.cityIncidents.add(CityIncident(
+                id = cityIncidentId++, type = kind, x = x, y = y,
+                severity = 1 + rng.nextInt(2), createdAtDay = dayNumber
+            ))
+            showAlert("رویداد شهری: ${kind.labelFa}؛ خدمات عمومی در حال رسیدگی هستند.", 3.5f)
+        }
+
+        for (i in world.cityIncidents.indices) {
+            val incident = world.cityIncidents[i]
+            if (incident.isResolved) continue
+            val resolved = when (incident.type) {
+                CityIncidentType.THEFT, CityIncidentType.PUBLIC_DISTURBANCE ->
+                    officeStaff > 0 && prisonCapacity > world.cityCitizens.count { it.isDetained }
+                CityIncidentType.FIRE -> fireStaff > 0
+                CityIncidentType.ILLNESS -> hospitalStaff > 0 && pharmacyExists
+                CityIncidentType.WATER_SHORTAGE ->
+                    world.cityStructures.any { it.type == CityBuildingType.WELL || it.type == CityBuildingType.WATER_CISTERN }
+            }
+            if (resolved) {
+                if (incident.type == CityIncidentType.THEFT) {
+                    val citizenIndex = world.cityCitizens.indexOfFirst { it.id == incident.targetCitizenId }
+                    if (citizenIndex >= 0) {
+                        val suspect = world.cityCitizens[citizenIndex]
+                        world.cityCitizens[citizenIndex] = suspect.copy(isDetained = true)
+                    }
+                }
+                if (incident.type == CityIncidentType.ILLNESS) {
+                    val sick = world.cityCitizens.indices.firstOrNull { world.cityCitizens[it].health < 100 }
+                    if (sick != null) {
+                        val patient = world.cityCitizens[sick]
+                        world.cityCitizens[sick] = patient.copy(health = (patient.health + 18).coerceAtMost(100))
+                    }
+                }
+                world.cityIncidents[i] = incident.copy(isResolved = true)
+            }
+        }
+        if (entertainment > 0 || mosqueExists) {
+            world.cityCitizens.indices.forEach { idx ->
+                val citizen = world.cityCitizens[idx]
+                val bonus = (if (entertainment > 0) 1 else 0) + (if (mosqueExists) 1 else 0)
+                world.cityCitizens[idx] = citizen.copy(happiness = (citizen.happiness + bonus).coerceAtMost(100))
+            }
+        }
+        if (world.cityIncidents.size > 40) world.cityIncidents.removeAll { it.isResolved }
     }
 
     private fun updateBuildings(dt: Float) {
