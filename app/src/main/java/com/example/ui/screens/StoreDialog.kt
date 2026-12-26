@@ -40,6 +40,8 @@ fun StoreDialog(
     offers: List<StoreOffer>,
     status: String,
     language: String = "fa",
+    canReceiveArmy: Boolean = true,
+    weaponTier: Int = 0,
     onBuy: (String) -> Unit,
     onRefresh: () -> Unit,
     onDismiss: () -> Unit
@@ -62,11 +64,11 @@ fun StoreDialog(
             Text(title, color = PersianGold, fontWeight = FontWeight.Black, fontSize = 21.sp)
             Text(subtitle, color = SandstoneMuted, fontSize = 12.sp)
             StoreSectionTitle(if (english) "GOLD COINS" else if (arabic) "العملات الذهبية" else "سکه‌های طلا")
-            offers.filter { it.productId.contains("coins_") }.forEach { StoreOfferCard(it, language, onBuy) }
+            offers.filter { it.productId.contains("coins_") }.forEach { StoreOfferCard(it, language, canReceiveArmy, weaponTier, onBuy) }
             StoreSectionTitle(if (english) "RESOURCE CHESTS" else if (arabic) "صناديق الموارد" else "صندوقچه منابع")
-            offers.filter { it.productId.contains("resource_") }.forEach { StoreOfferCard(it, language, onBuy) }
+            offers.filter { it.productId.contains("resource_") }.forEach { StoreOfferCard(it, language, canReceiveArmy, weaponTier, onBuy) }
             StoreSectionTitle(if (english) "ARMY & WEAPONS" else if (arabic) "الجيش والأسلحة" else "ارتش و سلاح")
-            offers.filter { it.productId.contains("army") || it.productId.contains("weapon") }.forEach { StoreOfferCard(it, language, onBuy) }
+            offers.filter { it.productId.contains("army") || it.productId.contains("weapon") }.forEach { StoreOfferCard(it, language, canReceiveArmy, weaponTier, onBuy) }
             Spacer(Modifier.height(2.dp))
             Text(status, color = TurquoiseLight, fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -88,7 +90,9 @@ private fun StoreSectionTitle(text: String) {
 }
 
 @Composable
-private fun StoreOfferCard(offer: StoreOffer, language: String, onBuy: (String) -> Unit) {
+private fun StoreOfferCard(offer: StoreOffer, language: String, canReceiveArmy: Boolean, weaponTier: Int, onBuy: (String) -> Unit) {
+    val limitReached = (offer.productId.contains("army") && !canReceiveArmy) ||
+        (offer.productId.contains("weapon") && weaponTier >= 5)
     val english = language == "en"
     val arabic = language == "ar"
     val title = when (language) {
@@ -138,9 +142,10 @@ private fun StoreOfferCard(offer: StoreOffer, language: String, onBuy: (String) 
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = ParchmentText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             Text(description, color = SandstoneMuted, fontSize = 10.sp)
+            if (limitReached) Text(if (offer.productId.contains("army")) "ظرفیت جمعیت کافی نیست" else "زرادخانه به حداکثر سطح رسیده است", color = RubyDanger, fontSize = 9.sp)
             Text(offer.formattedPrice, color = if (offer.available) PersianGold else RubyDanger, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
-        Button(onClick = { onBuy(offer.productId) }, enabled = offer.available,
+        Button(onClick = { onBuy(offer.productId) }, enabled = offer.available && !limitReached,
             colors = ButtonDefaults.buttonColors(containerColor = PersianGold, contentColor = ObsidianPanel, disabledContainerColor = BronzeBorder),
             shape = RoundedCornerShape(8.dp)) {
             Text(if (english) "Buy" else if (arabic) "شراء" else "خرید", fontWeight = FontWeight.Bold, fontSize = 11.sp)
