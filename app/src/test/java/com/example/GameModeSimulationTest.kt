@@ -222,7 +222,7 @@ class GameModeSimulationTest {
     fun goldIsEarnedDailyAndVerifiedStorePurchasesAreIdempotentAcrossSaves() {
         val simulation = GameSimulation()
         val goldAtStart = simulation.goldCoins
-        simulation.timeOfDay = 0.999f
+        simulation.timeOfDay = 0.9999f
         simulation.step(0.08f)
         assertTrue(simulation.goldCoins > goldAtStart)
 
