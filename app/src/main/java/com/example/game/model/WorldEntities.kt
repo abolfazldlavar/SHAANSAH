@@ -17,7 +17,7 @@ data class Building(
     val isConstructed: Boolean get() = buildProgress >= 1f
     val centerX: Float get() = tileX + type.footprint / 2f
     val centerY: Float get() = tileY + type.footprint / 2f
-    val canUpgrade: Boolean get() = isConstructed && level < 3
+    val canUpgrade: Boolean get() = isConstructed && level < 20
 }
 
 data class Unit(
