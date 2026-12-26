@@ -146,6 +146,8 @@ data class WorldChunk(
 data class GameHudState(
     val era: HistoricalEra = HistoricalEra.ACHAEMENID,
     val resources: ResourcePool = ResourcePool(280, 180, 60, 220),
+    val goldCoins: Int = 500,
+    val weaponTier: Int = 0,
     val population: Int = 5,
     val popCap: Int = 10,
     val workerCount: Int = 3,
