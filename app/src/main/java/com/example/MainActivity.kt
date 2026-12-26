@@ -56,15 +56,18 @@ class MainActivity : ComponentActivity() {
                         onNewGame = { viewModel.openEraSelect() },
                         onContinue = { viewModel.continueLatestGame() },
                         onOpenLoad = { viewModel.openSaveDialog() },
-                        onOpenSettings = { viewModel.openSettingsDialog() }
+                        onOpenSettings = { viewModel.openSettingsDialog() },
+                        language = settings.language
                     )
                     AppScreen.MODE_SELECT -> GameModeSelectScreen(
                         onContinue = { mode, style, stage -> viewModel.confirmGameSetup(mode, style, stage) },
-                        onBack = { viewModel.backToTitle() }
+                        onBack = { viewModel.backToTitle() },
+                        language = settings.language
                     )
                     AppScreen.ERA_SELECT -> EraSelectScreen(
                         onSelectEra = { era -> viewModel.startNewGame(era) },
-                        onBack = { viewModel.backToTitle() }
+                        onBack = { viewModel.backToTitle() },
+                        language = settings.language
                     )
                     AppScreen.PLAYING -> GameScreen(viewModel = viewModel)
                 }
