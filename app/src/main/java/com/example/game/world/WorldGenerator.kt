@@ -425,7 +425,7 @@ object WorldGenerator {
         }
         val cityIncidents = mutableListOf<CityIncident>()
         val cityWater = CityWaterState(storedWater = 35, dailyDemand = cityCitizens.size * 2,
-            wellOutputPerDay = 18, cisternCapacity = 50)
+            wellOutputPerDay = 60, cisternCapacity = 50)
 
         // Remove any resource nodes overlapping initial buildings
         nodes.removeAll { n ->
