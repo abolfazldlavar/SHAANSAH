@@ -383,6 +383,13 @@ fun GameCanvasView(
                     c.drawBitmap(bmp, null, dstRect, paintBitmap)
                 }
                 c.restore()
+                if (a.isTamed && a.ownerFaction == Faction.PLAYER) {
+                    paintFill.color = AndroidColor.rgb(110, 220, 130)
+                    c.drawCircle(sx, sy + halfS * 0.55f, (3.5f * simulation.zoom).coerceIn(2f, 6f), paintFill)
+                } else if (a.kind == 13 || a.kind == 14) {
+                    paintFill.color = AndroidColor.argb(190, 220, 65, 50)
+                    c.drawCircle(sx, sy - halfS * 0.45f, (3.5f * simulation.zoom).coerceIn(2f, 6f), paintFill)
+                }
             }
 
             // 5. Buildings (depth-sorted by Y)
