@@ -326,6 +326,12 @@ enum class BuildingType(
         else -> labelFa
     }
 
+    fun goldUpgradeCost(currentLevel: Int): Int {
+        val level = currentLevel.coerceIn(1, 19)
+        val buildingMultiplier = if (this == PALACE) 2.4 else 1.0
+        return ((35 + level * 24 + level * level * 4) * buildingMultiplier).toInt()
+    }
+
     fun upgradeCost(currentLevel: Int): ResourceCost {
         val m = currentLevel.coerceIn(1, 19)
         val scale = 0.65f + (m - 1) * 0.28f
