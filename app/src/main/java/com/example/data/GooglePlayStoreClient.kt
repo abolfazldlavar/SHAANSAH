@@ -144,11 +144,13 @@ class GooglePlayStoreClient(
             "purchaseToken" to purchase.purchaseToken,
             "packageName" to appContext.packageName
         )
-        runCatching {
+        val verificationTask = runCatching {
             FirebaseFunctions.getInstance().getHttpsCallable("verifyAndFulfillPlayPurchase").call(payload)
-        }.onFailure { error ->
+        }.getOrElse { error ->
             _status.value = "تنظیمات Firebase کامل نیست: ${error.localizedMessage ?: "خطای اتصال"}"
-        }.getOrNull()?.addOnSuccessListener { result ->
+            return
+        }
+        verificationTask.addOnSuccessListener { result ->
                 val data = result.data as? Map<*, *>
                 val grantMap = data?.get("grant") as? Map<*, *>
                 if (grantMap == null) {
