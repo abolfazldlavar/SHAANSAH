@@ -26,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.example.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,38 +61,43 @@ fun SettingsDialog(
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
-                text = "تنظیمات بازی",
+                text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = PersianGold,
                 fontSize = 20.sp
             )
             Spacer(Modifier.height(12.dp))
 
-            Text("کیفیت گرافیک", color = PersianGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(stringResource(R.string.settings_graphics), color = PersianGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             val quality = GraphicsQuality.fromId(settings.graphicsQuality)
             Button(onClick = {
                 val next = GraphicsQuality.entries[(GraphicsQuality.entries.indexOf(quality) + 1) % GraphicsQuality.entries.size]
                 onUpdate { it.copy(graphicsQuality = next.id) }
             }, colors = ButtonDefaults.buttonColors(containerColor = BronzeBorder, contentColor = ParchmentText), modifier = Modifier.fillMaxWidth()) {
-                Text("${quality.labelFa}  •  لمس برای تغییر")
+                val qualityLabel = when (settings.language) {
+                    "en" -> when (quality) { GraphicsQuality.LOW -> "Low"; GraphicsQuality.MEDIUM -> "Balanced"; GraphicsQuality.HIGH -> "High"; GraphicsQuality.ULTRA -> "Ultra" }
+                    "ar" -> when (quality) { GraphicsQuality.LOW -> "اقتصادي"; GraphicsQuality.MEDIUM -> "متوازن"; GraphicsQuality.HIGH -> "عالٍ"; GraphicsQuality.ULTRA -> "فائق" }
+                    else -> quality.labelFa
+                }
+                Text("$qualityLabel  •  ${stringResource(R.string.settings_change)}")
             }
 
-            Text("زبان بازی", color = PersianGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(stringResource(R.string.settings_language), color = PersianGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             val languages = listOf("fa" to "فارسی", "en" to "English", "ar" to "العربية")
             val languageIndex = languages.indexOfFirst { it.first == settings.language }.coerceAtLeast(0)
             Button(onClick = { onUpdate { it.copy(language = languages[(languageIndex + 1) % languages.size].first) } }, colors = ButtonDefaults.buttonColors(containerColor = BronzeBorder, contentColor = ParchmentText), modifier = Modifier.fillMaxWidth()) {
-                Text("${languages[languageIndex].second}  •  لمس برای تغییر")
+                Text("${languages[languageIndex].second}  •  ${stringResource(R.string.settings_change)}")
             }
 
-            Text("حساب کاربری", color = PersianGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(stringResource(R.string.settings_account), color = PersianGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             Text(googleAccountStatus, color = SandstoneMuted, fontSize = 11.sp)
             Button(onClick = onGoogleSignIn, colors = ButtonDefaults.buttonColors(containerColor = TurquoiseLight, contentColor = ObsidianPanel), modifier = Modifier.fillMaxWidth()) {
-                Text("ورود / اتصال با حساب Google", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.settings_google_signin), fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(8.dp))
 
             SettingToggleRow(
-                title = "موسیقی سنتی ایران باستان",
+                title = stringResource(R.string.settings_music),
                 checked = settings.musicEnabled,
                 onCheckedChange = { onUpdate { s -> s.copy(musicEnabled = it) } },
                 tag = "toggle_music"
@@ -103,7 +110,7 @@ fun SettingsDialog(
             )
 
             SettingToggleRow(
-                title = "افکت‌های صوتی نبرد و ساخت‌وساز",
+                title = stringResource(R.string.settings_sfx),
                 checked = settings.sfxEnabled,
                 onCheckedChange = { onUpdate { s -> s.copy(sfxEnabled = it) } },
                 tag = "toggle_sfx"
@@ -116,7 +123,7 @@ fun SettingsDialog(
             )
 
             SettingToggleRow(
-                title = "نمایش جوی‌استیک حرکت دوربین",
+                title = stringResource(R.string.settings_joystick),
                 checked = settings.showJoystick,
                 onCheckedChange = { onUpdate { s -> s.copy(showJoystick = it) } },
                 tag = "toggle_joystick"
@@ -124,7 +131,7 @@ fun SettingsDialog(
 
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "سرعت حرکت دوربین: ${(settings.cameraSpeed * 100).toInt()}٪",
+                text = stringResource(R.string.settings_camera_speed, (settings.cameraSpeed * 100).toInt()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = SandstoneMuted
             )
@@ -144,7 +151,7 @@ fun SettingsDialog(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text("تأیید و بازگشت", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.settings_confirm), fontWeight = FontWeight.Bold)
             }
         }
     }
