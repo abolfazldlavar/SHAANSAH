@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -49,13 +48,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.IranMarketStoreClient
+import com.example.data.StoreCatalog
 import com.example.ui.screens.StoreDialog
 import com.example.game.model.GameOutcome
 import com.example.ui.components.ArmyPanel
@@ -84,13 +82,12 @@ private enum class BottomPanelTab {
 }
 
 @Composable
-fun GameScreen(viewModel: GameViewModel, storeClient: IranMarketStoreClient) {
+fun GameScreen(viewModel: GameViewModel) {
     val hud by viewModel.hudState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val saveToast by viewModel.saveToastFa.collectAsStateWithLifecycle()
-    val storeOffers by storeClient.offers.collectAsStateWithLifecycle()
-    val storeStatus by storeClient.status.collectAsStateWithLifecycle()
-    val activity = LocalContext.current as? Activity
+    val storeOffers = StoreCatalog.offers(hud.goldCoins)
+    val storeStatus = "سکه‌های خزانه از مالیات، خراج روستاها و پاداش‌های بازی به دست می‌آیند."
     var showStore by remember { mutableStateOf(false) }
 
     var activeTab by remember { mutableStateOf(BottomPanelTab.NONE) }
@@ -388,7 +385,7 @@ fun GameScreen(viewModel: GameViewModel, storeClient: IranMarketStoreClient) {
                         label = "بازار",
                         active = showStore,
                         accent = PersianGold,
-                        onClick = { showStore = true; storeClient.refresh() },
+                        onClick = { showStore = true },
                         modifier = Modifier.weight(0.9f).testTag("dock_store_btn")
                     )
                     DockButton(
@@ -418,8 +415,8 @@ fun GameScreen(viewModel: GameViewModel, storeClient: IranMarketStoreClient) {
                 language = settings.language,
                 canReceiveArmy = hud.population + 5 <= hud.popCap && hud.population + 5 <= 65,
                 weaponTier = hud.weaponTier,
-                onBuy = { productId -> activity?.let { storeClient.buy(it, productId) } },
-                onRefresh = { storeClient.refresh() },
+                goldCoins = hud.goldCoins,
+                onBuy = { productId -> viewModel.buyStoreProduct(productId) },
                 onDismiss = { showStore = false }
             )
         }
