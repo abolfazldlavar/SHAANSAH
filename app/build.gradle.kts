@@ -114,6 +114,8 @@ dependencies {
 
   // Firebase Auth + Google Credential Manager sign-in.
   implementation(libs.firebase.auth)
+  implementation(libs.firebase.functions)
+  implementation(libs.play.billing)
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)
