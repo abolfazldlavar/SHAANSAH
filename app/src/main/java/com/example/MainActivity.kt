@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.screens.EraSelectScreen
 import com.example.ui.screens.GameScreen
+import com.example.ui.screens.GameModeSelectScreen
 import com.example.ui.screens.SaveLoadDialog
 import com.example.ui.screens.SettingsDialog
 import com.example.ui.screens.TitleScreen
@@ -37,6 +38,10 @@ class MainActivity : ComponentActivity() {
                         onContinue = { viewModel.continueLatestGame() },
                         onOpenLoad = { viewModel.openSaveDialog() },
                         onOpenSettings = { viewModel.openSettingsDialog() }
+                    )
+                    AppScreen.MODE_SELECT -> GameModeSelectScreen(
+                        onContinue = { mode, style, stage -> viewModel.confirmGameSetup(mode, style, stage) },
+                        onBack = { viewModel.backToTitle() }
                     )
                     AppScreen.ERA_SELECT -> EraSelectScreen(
                         onSelectEra = { era -> viewModel.startNewGame(era) },
