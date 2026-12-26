@@ -870,7 +870,7 @@ class GameSimulation(
         if (timeOfDay >= 1f) {
             timeOfDay -= 1f
             dayNumber++
-            val wellOutput = world.cityStructures.filter { it.type == CityBuildingType.WELL }.sumOf { 18 * it.level }
+            val wellOutput = world.cityStructures.filter { it.type == CityBuildingType.WELL }.sumOf { 60 * it.level }
             val dailyDemand = world.cityCitizens.count { !it.isDetained } * 2
             val waterAvailable = world.cityWater.storedWater + wellOutput
             val waterShortage = (dailyDemand - waterAvailable).coerceAtLeast(0)
