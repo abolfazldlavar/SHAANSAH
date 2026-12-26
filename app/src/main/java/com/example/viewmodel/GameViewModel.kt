@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.GameSettings
+import com.example.game.model.StoreGrant
 import com.example.data.GameStateSerializer
 import com.example.data.SaveRepository
 import com.example.data.SaveSlotEntity
@@ -169,6 +170,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             simulation.placementBuilding = null
         }
         refreshHud()
+    }
+
+    fun applyStoreGrant(grant: StoreGrant) {
+        if (_currentScreen.value != AppScreen.PLAYING) return
+        if (simulation.applyVerifiedStoreGrant(grant)) {
+            refreshHud()
+            saveGameToSlot(0, "ذخیره خودکار پس از خرید")
+        }
     }
 
     fun trainUnit(type: UnitType) {
