@@ -53,7 +53,7 @@ fun GameCanvasView(
     var frameTick by remember { mutableLongStateOf(0L) }
     val appContext = LocalContext.current.applicationContext
     val thirdPartySprites = remember(appContext) { ThirdPartyAtlasBank(appContext) }
-    val citizenSpriteNames = remember { (1..24).map { "medievalUnit_\${it.toString().padStart(2, '0')}.png" } }
+    val citizenSpriteNames = remember { (1..24).map { "medievalUnit_${it.toString().padStart(2, '0')}.png" } }
     var viewSize by remember { mutableStateOf(IntSize(1080, 1920)) }
     var ghostTile by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
