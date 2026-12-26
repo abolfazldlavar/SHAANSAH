@@ -73,6 +73,10 @@ class GameSimulation(
 
     // Economy & Time
     var resources: ResourcePool = ResourcePool(wood = 300, stone = 200, iron = 80, food = 260)
+    var goldCoins: Int = 650
+        private set
+    var weaponTier: Int = 0
+        private set
     var enemyResources: ResourcePool = ResourcePool(wood = 200, stone = 150, iron = 80, food = 200)
     var dayNumber: Int = 1
     var timeOfDay: Float = 0.30f // pleasant morning start
@@ -153,6 +157,8 @@ class GameSimulation(
         } else {
             ResourcePool(wood = 280, stone = 250, iron = 110, food = 250)
         }
+        goldCoins = 650
+        weaponTier = 0
         enemyResources = ResourcePool(wood = 220, stone = 160, iron = 90, food = 220)
         dayNumber = 1
         timeOfDay = 0.30f
@@ -196,7 +202,9 @@ class GameSimulation(
         loadedGameMode: GameMode,
         loadedCharacterStyle: CharacterStyle,
         loadedCampaignStage: Int,
-        loadedOutcome: GameOutcome
+        loadedOutcome: GameOutcome,
+        loadedGoldCoins: Int = 650,
+        loadedWeaponTier: Int = 0
     ) {
         era = loadedEra
         world = loadedWorld
@@ -204,6 +212,8 @@ class GameSimulation(
         cameraY = camY
         zoom = loadedZoom.coerceIn(0.45f, 2.2f)
         resources = loadedResources
+        goldCoins = loadedGoldCoins.coerceAtLeast(0)
+        weaponTier = loadedWeaponTier.coerceIn(0, 5)
         enemyResources = loadedEnemyResources
         dayNumber = loadedDay
         timeOfDay = loadedTimeOfDay
@@ -387,12 +397,19 @@ class GameSimulation(
             return false
         }
         val cost = b.type.upgradeCost(b.level)
+        val goldCost = b.type.goldUpgradeCost(b.level)
+        if (goldCoins < goldCost) {
+            showStatus("سکه طلای کافی ندارید؛ هزینه این ارتقا $goldCost سکه است.")
+            onSoundEvent?.invoke(SoundEvent.ERROR)
+            return false
+        }
         if (!cost.canAfford(resources)) {
             showStatus("منابع کافی برای ارتقای ساختمان ندارید!")
             onSoundEvent?.invoke(SoundEvent.ERROR)
             return false
         }
         resources -= cost
+        goldCoins -= goldCost
         val newLevel = b.level + 1
         val newMaxHp = b.type.maxHp * (1f + 0.12f * (newLevel - 1))
         world.buildings[idx] = b.copy(
@@ -403,7 +420,9 @@ class GameSimulation(
         if (b.type == BuildingType.PALACE) {
             val reward = castleUpgradeReward(newLevel)
             resources += reward
-            showStatus("قلعه به سطح $newLevel رسید! پاداش سلطنتی: ${reward.wood} چوب، ${reward.stone} سنگ، ${reward.iron} آهن و ${reward.food} غذا.", 6f)
+            val goldReward = 150 + newLevel * 75
+            goldCoins += goldReward
+            showStatus("قلعه به سطح $newLevel رسید! پاداش سلطنتی: ${reward.wood} چوب، ${reward.stone} سنگ، ${reward.iron} آهن، ${reward.food} غذا و $goldReward سکه.", 6f)
         }
         spawnFloatingText(b.centerX, b.centerY - 0.8f, "سطح $newLevel!", Color.rgb(246, 214, 123))
         spawnParticles(b.centerX, b.centerY, 12, ParticleKind.GOLD_PLUS, Color.rgb(230, 179, 62))
@@ -781,7 +800,9 @@ class GameSimulation(
         if (timeOfDay >= 1f) {
             timeOfDay -= 1f
             dayNumber++
-            showStatus("طلوع روز $dayNumber شاهنشاهی")
+            val dailyGold = 45 + getPlayerPopulation() * 3 + world.villages.count { it.owner == Faction.PLAYER } * 35
+            goldCoins += dailyGold
+            showStatus("طلوع روز $dayNumber؛ $dailyGold سکه مالیات و درآمد خزانه دریافت شد.")
         }
 
         updateBuildings(dt)
@@ -946,7 +967,9 @@ class GameSimulation(
             }
 
             // Resolve active target for combat units
-            val atkMul = if (u.faction == Faction.PLAYER && playerBlacksmith) 1.22f else 1.0f
+            val blacksmithMultiplier = if (u.faction == Faction.PLAYER && playerBlacksmith) 1.22f else 1.0f
+            val weaponMultiplier = if (u.faction == Faction.PLAYER) 1f + weaponTier * 0.08f else 1f
+            val atkMul = blacksmithMultiplier * weaponMultiplier
             var targetUnit = if (u.targetUnitId >= 0) world.units.firstOrNull { it.id == u.targetUnitId && it.hp > 0f } else null
             var targetBldg = if (u.targetBuildingId >= 0) world.buildings.firstOrNull { it.id == u.targetBuildingId && it.hp > 0f } else null
             var targetAnimal = if (u.targetAnimalId >= 0) world.animals.firstOrNull {
@@ -1368,7 +1391,8 @@ class GameSimulation(
                 if (p >= 1f) {
                     v = v.copy(owner = Faction.PLAYER, tributeTimer = 0f)
                     resources += ResourcePool(wood = 110, stone = 80, iron = 45, food = 110)
-                    showAlert("«${v.nameFa}» فتح شد! منابع و خراج دریافت کردید.")
+                    goldCoins += 250
+                    showAlert("«${v.nameFa}» فتح شد! ۲۵۰ سکه و منابع دریافت کردید.")
                     spawnFloatingText(v.tileX + 1f, v.tileY.toFloat(), "فتح شد!", Color.rgb(246, 214, 123))
                     onSoundEvent?.invoke(SoundEvent.VILLAGE_CAPTURE)
                 }
@@ -1377,6 +1401,7 @@ class GameSimulation(
                 if (tt >= 11f) {
                     v = v.copy(tributeTimer = 0f)
                     resources += ResourcePool(wood = 12, stone = 8, iron = 4, food = 15)
+                    goldCoins += 15
                     spawnFloatingText(v.tileX + 1f, v.tileY.toFloat(), "+خراج", Color.rgb(246, 214, 123))
                 } else {
                     v = v.copy(tributeTimer = tt)
@@ -1743,6 +1768,8 @@ class GameSimulation(
         return GameHudState(
             era = era,
             resources = resources,
+            goldCoins = goldCoins,
+            weaponTier = weaponTier,
             population = workers + army,
             popCap = getPopCap(),
             workerCount = workers,
