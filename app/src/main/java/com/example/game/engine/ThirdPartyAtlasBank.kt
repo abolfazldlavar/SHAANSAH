@@ -22,6 +22,7 @@ class ThirdPartyAtlasBank(context: Context) {
 
     private val atlases = HashMap<String, Atlas>()
     private val foliageDestination = RectF()
+    private val fittedDestination = RectF()
 
     init {
         val assets = context.applicationContext.assets
@@ -152,13 +153,13 @@ class ThirdPartyAtlasBank(context: Context) {
         ).coerceAtLeast(0.01f)
         val width = source.width() * scale
         val height = source.height() * scale
-        val destination = RectF(
+        fittedDestination.set(
             centerX - width / 2f,
             baselineY - height,
             centerX + width / 2f,
             baselineY
         )
-        return draw(atlasId, spriteName, canvas, destination, paint, alpha)
+        return draw(atlasId, spriteName, canvas, fittedDestination, paint, alpha)
     }
 
     fun drawMedievalFitted(
