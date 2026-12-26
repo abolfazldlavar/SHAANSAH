@@ -14,6 +14,7 @@ import com.example.game.audio.PersianAudioEngine
 import com.example.game.engine.GameSimulation
 import com.example.game.engine.SpriteSheetBank
 import com.example.game.model.BuildingType
+import com.example.game.model.CityBuildingType
 import com.example.game.model.GameHudState
 import com.example.game.model.GameMode
 import com.example.game.model.CharacterStyle
@@ -153,7 +154,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectPlacementBuilding(type: BuildingType?) {
         simulation.placementBuilding = if (simulation.placementBuilding == type) null else type
+        simulation.placementCityBuilding = null
         if (simulation.placementBuilding != null) {
+            simulation.activeOrderMode = null
+            simulation.selectedBuildingId = -1
+        }
+        refreshHud()
+    }
+
+    fun selectCityBuildingPlacement(type: CityBuildingType?) {
+        simulation.placementCityBuilding = if (simulation.placementCityBuilding == type) null else type
+        if (simulation.placementCityBuilding != null) {
+            simulation.placementBuilding = null
             simulation.activeOrderMode = null
             simulation.selectedBuildingId = -1
         }
@@ -166,6 +178,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             simulation.selectAllArmy()
         }
         simulation.activeOrderMode = if (simulation.activeOrderMode == order) null else order
+        simulation.placementCityBuilding = null
         if (simulation.activeOrderMode != null) {
             simulation.placementBuilding = null
         }
