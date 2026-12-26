@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
                     onStatus("ابتدا فایل پیکربندی Firebase را به پروژه اضافه کنید.")
                     return@launch
                 }
-                val webClientId = getString(R.string.default_web_client_id)
+                val webClientId = getString(R.string.google_web_client_id)
                 if (webClientId.isBlank() || webClientId.startsWith("YOUR_")) {
                     onStatus("شناسه OAuth وب در Firebase تنظیم نشده است.")
                     return@launch
