@@ -100,6 +100,7 @@ class GameSimulation(
 
     // UI selection & modes
     var placementBuilding: BuildingType? = null
+    var placementCityBuilding: CityBuildingType? = null
     var activeOrderMode: OrderType? = null
     var selectedBuildingId: Int = -1
 
@@ -177,6 +178,7 @@ class GameSimulation(
         speedMultiplier = 1
         outcome = GameOutcome.ONGOING
         placementBuilding = null
+        placementCityBuilding = null
         activeOrderMode = null
         selectedBuildingId = -1
         projectiles.clear()
@@ -741,7 +743,17 @@ class GameSimulation(
     fun handleWorldTap(worldX: Float, worldY: Float) {
         if (outcome != GameOutcome.ONGOING) return
 
-        // 1. Building placement mode
+        // 1. Civic service placement mode
+        val cityPlacing = placementCityBuilding
+        if (cityPlacing != null) {
+            val tx = (worldX - 1f).toInt()
+            val ty = (worldY - 1f).toInt()
+            buildCityStructure(cityPlacing, tx, ty)
+            placementCityBuilding = null
+            return
+        }
+
+        // 2. Fort building placement mode
         val placing = placementBuilding
         if (placing != null) {
             val tx = (worldX - placing.footprint / 2f).toInt()
@@ -750,14 +762,14 @@ class GameSimulation(
             return
         }
 
-        // 2. Explicit tactical order mode
+        // 3. Explicit tactical order mode
         val orderMode = activeOrderMode
         if (orderMode != null) {
             issueOrderAt(worldX, worldY, orderMode)
             return
         }
 
-        // 3. Context action on wildlife: selected workers tame; soldiers/hunters pursue and hunt.
+        // 4. Context action on wildlife: selected workers tame; soldiers/hunters pursue and hunt.
         val selectedPlayerUnits = world.units.filter { it.faction == Faction.PLAYER && it.isSelected }
         val clickedAnimal = world.animals.firstOrNull {
             !it.isTamed && it.hp > 0f && hypot(it.x - worldX, it.y - worldY) < 1.15f
@@ -785,7 +797,7 @@ class GameSimulation(
             return
         }
 
-        // 4. Check if tapping a player unit
+        // 5. Check if tapping a player unit
         val clickedPlayerUnit = world.units.firstOrNull {
             it.faction == Faction.PLAYER && hypot(it.x - worldX, it.y - worldY) < 0.95f
         }
@@ -934,24 +946,6 @@ class GameSimulation(
 
     /** Build an additional civic service structure on clear walkable land. */
     fun buildCityStructure(type: CityBuildingType, tileX: Int, tileY: Int): Boolean {
-        val cost = when (type) {
-            CityBuildingType.ROYAL_OFFICE -> ResourceCost(wood = 55, stone = 35)
-            CityBuildingType.PRISON -> ResourceCost(wood = 65, stone = 75)
-            CityBuildingType.AMUSEMENT_GARDEN -> ResourceCost(wood = 85, stone = 35, food = 20)
-            CityBuildingType.CIRCUS -> ResourceCost(wood = 90, stone = 30, food = 25)
-            CityBuildingType.HOSPITAL -> ResourceCost(wood = 80, stone = 90, iron = 10)
-            CityBuildingType.PHARMACY -> ResourceCost(wood = 45, stone = 30, iron = 5)
-            CityBuildingType.FIRE_STATION -> ResourceCost(wood = 70, stone = 60, iron = 8)
-            CityBuildingType.WELL -> ResourceCost(wood = 25, stone = 20)
-            CityBuildingType.WATER_CISTERN -> ResourceCost(wood = 45, stone = 65)
-            CityBuildingType.MOSQUE -> ResourceCost(wood = 65, stone = 80)
-        }
-        val goldCost = when (type) {
-            CityBuildingType.AMUSEMENT_GARDEN, CityBuildingType.CIRCUS -> 55
-            CityBuildingType.HOSPITAL, CityBuildingType.FIRE_STATION -> 45
-            CityBuildingType.MOSQUE -> 35
-            else -> 20
-        }
         if (tileX !in 2 until world.width - 2 || tileY !in 2 until world.height - 2 ||
             !world.tileAt(tileX, tileY).walkable
         ) {
@@ -970,12 +964,12 @@ class GameSimulation(
             showStatus("این زمین قبلاً اشغال شده است.")
             return false
         }
-        if (goldCoins < goldCost || !cost.canAfford(resources)) {
-            showStatus("برای ساخت ${type.labelFa} منابع یا سکه کافی ندارید.")
+        if (goldCoins < type.goldCost || !type.cost.canAfford(resources)) {
+            showStatus("برای ساخت ${type.labelFa} به منابع و ${type.goldCost} سکه طلا نیاز دارید.")
             return false
         }
-        resources -= cost
-        goldCoins -= goldCost
+        resources -= type.cost
+        goldCoins -= type.goldCost
         val staff = when (type) {
             CityBuildingType.ROYAL_OFFICE, CityBuildingType.PRISON, CityBuildingType.HOSPITAL,
             CityBuildingType.FIRE_STATION -> 2
@@ -999,7 +993,7 @@ class GameSimulation(
         if (type == CityBuildingType.WATER_CISTERN) {
             world.cityWater = world.cityWater.copy(cisternCapacity = world.cityWater.cisternCapacity + capacity)
         }
-        showStatus("${type.labelFa} ساخته شد؛ هزینه: $goldCost سکه طلا.")
+        showStatus("${type.labelFa} ساخته شد؛ هزینه: ${type.goldCost} سکه طلا.")
         onSoundEvent?.invoke(SoundEvent.BUILD_DONE)
         return true
     }
