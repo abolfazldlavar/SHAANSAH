@@ -135,7 +135,9 @@ class GameModeSimulationTest {
         simulation.world.buildings[palaceIndex] = simulation.world.buildings[palaceIndex].copy(level = 2)
         assertTrue(simulation.isBuildingUnlocked(BuildingType.MILL))
         assertFalse(simulation.isBuildingUnlocked(BuildingType.BLACKSMITH))
-        simulation.world.buildings[palaceIndex] = simulation.world.buildings[palaceIndex].copy(level = 3)
+        simulation.world.buildings[palaceIndex] = simulation.world.buildings[palaceIndex].copy(level = 7)
+        assertFalse(simulation.isBuildingUnlocked(BuildingType.BLACKSMITH))
+        simulation.world.buildings[palaceIndex] = simulation.world.buildings[palaceIndex].copy(level = 8)
         assertTrue(simulation.isBuildingUnlocked(BuildingType.BLACKSMITH))
     }
 
@@ -176,6 +178,28 @@ class GameModeSimulationTest {
         assertTrue(GameStateSerializer.deserializeInto(GameStateSerializer.serialize(simulation), restored))
         assertEquals(3, restored.playerPalaceLevel())
         assertEquals(2, restored.world.buildings.first { it.id == 91000 }.level)
+    }
+
+    @Test
+    fun buildingProgressionSupportsTwentyLevelsAndScalingCostsAndRewards() {
+        val levelNineteen = Building(
+            id = 92001, type = BuildingType.HOUSE, faction = Faction.PLAYER,
+            tileX = 8, tileY = 8, hp = 100f, maxHp = 100f, level = 19
+        )
+        val levelTwenty = levelNineteen.copy(level = 20)
+        assertTrue(levelNineteen.canUpgrade)
+        assertFalse(levelTwenty.canUpgrade)
+        val earlyCost = BuildingType.HOUSE.upgradeCost(1)
+        val lateCost = BuildingType.HOUSE.upgradeCost(19)
+        assertTrue(lateCost.wood > earlyCost.wood)
+        assertTrue(lateCost.food > earlyCost.food)
+
+        val simulation = GameSimulation()
+        val reward = simulation.castleUpgradeReward(20)
+        assertEquals(650, reward.wood)
+        assertEquals(550, reward.stone)
+        assertEquals(200, reward.iron)
+        assertEquals(1020, reward.food)
     }
 
     @Test
