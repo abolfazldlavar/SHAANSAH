@@ -129,7 +129,8 @@ fun BuildPanel(
         ) {
             buildings.forEach { type ->
                 val affordable = type.cost.canAfford(hud.resources)
-                val locked = type.requiredCastleLevel > hud.palaceLevel
+                val palaceAlreadyExists = type == BuildingType.PALACE && hud.hasMainPalace
+                val locked = type.requiredCastleLevel > hud.palaceLevel || palaceAlreadyExists
                 val isSelected = hud.placementBuilding == type
                 val bmp = remember(type, hud.era) { sprites.getBuilding(type, hud.era, Faction.PLAYER) }
 
@@ -170,7 +171,9 @@ fun BuildPanel(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
-                    if (locked) {
+                    if (palaceAlreadyExists) {
+                        Text("قلعه اصلی موجود است", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = SandstoneMuted)
+                    } else if (locked) {
                         Text(
                             text = "قفل: قلعه سطح ${type.requiredCastleLevel}",
                             fontSize = 9.sp,
