@@ -1322,6 +1322,38 @@ class GameSimulation(
         for (i in world.animals.indices) {
             var a = world.animals[i]
             if (a.isTamed && a.ownerFaction == Faction.PLAYER) {
+                // A domesticated dog guards nearby livestock and player units instead of producing food.
+                if (a.kind == 8) {
+                    val predatorIndex = world.animals.indices
+                        .filter { it != i }
+                        .filter { world.animals[it].hp > 0f && !world.animals[it].isTamed }
+                        .filter { world.animals[it].kind == 7 || world.animals[it].kind == 13 || world.animals[it].kind == 14 }
+                        .minByOrNull { hypot(world.animals[it].x - a.x, world.animals[it].y - a.y) }
+                    val predator = predatorIndex?.let { world.animals[it] }
+                    if (predator != null && hypot(predator.x - a.x, predator.y - a.y) <= 6f) {
+                        val dx = predator.x - a.x
+                        val dy = predator.y - a.y
+                        val distance = hypot(dx, dy).coerceAtLeast(0.01f)
+                        val cooldown = (a.attackTimer - dt).coerceAtLeast(0f)
+                        if (distance <= 1.35f && cooldown <= 0f) {
+                            world.animals[predatorIndex!!] = predator.copy(hp = predator.hp - 14f)
+                            a = a.copy(attackTimer = 1.6f)
+                            spawnFloatingText(predator.x, predator.y - 0.35f, "−۱۴", Color.rgb(245, 120, 100))
+                        } else {
+                            a = a.copy(
+                                x = a.x + dx / distance * 2.0f * dt,
+                                y = a.y + dy / distance * 2.0f * dt,
+                                facingLeft = dx < 0f,
+                                attackTimer = cooldown
+                            )
+                        }
+                    } else {
+                        a = a.copy(attackTimer = (a.attackTimer - dt).coerceAtLeast(0f))
+                    }
+                    world.animals[i] = a.copy(targetX = a.x, targetY = a.y, animPhase = a.animPhase + dt * 3f)
+                    continue
+                }
+
                 val yield = a.yieldTimer + dt
                 if (yield >= 24f) {
                     resources = resources.copy(food = resources.food + if (a.kind == 9 || a.kind == 12) 5 else 10)
@@ -1410,6 +1442,8 @@ class GameSimulation(
                 )
             }
         }
+        // Remove predators defeated by guard dogs after the indexed update loop.
+        world.animals.removeAll { it.hp <= 0f }
     }
 
     private fun updateEnemyAI(dt: Float) {
