@@ -45,7 +45,13 @@ class MainActivity : ComponentActivity() {
                 val showSave by viewModel.showSaveDialog.collectAsStateWithLifecycle()
                 val showSettings by viewModel.showSettingsDialog.collectAsStateWithLifecycle()
                 val settings by viewModel.settings.collectAsStateWithLifecycle()
-                var googleAccountStatus by remember { mutableStateOf(getString(R.string.google_not_connected)) }
+                var googleAccountStatus by remember {
+                    mutableStateOf(
+                        if (FirebaseApp.getApps(this@MainActivity).isNotEmpty()) {
+                            FirebaseAuth.getInstance().currentUser?.email ?: getString(R.string.google_not_connected)
+                        } else getString(R.string.google_not_connected)
+                    )
+                }
                 LaunchedEffect(settings.language) {
                     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(settings.language))
                 }
@@ -123,7 +129,7 @@ class MainActivity : ComponentActivity() {
                 onStatus("در حال اتصال حساب گوگل…")
                 FirebaseAuth.getInstance().signInWithCredential(firebaseCredential)
                     .addOnCompleteListener(this@MainActivity) { task ->
-                        onStatus(if (task.isSuccessful) "حساب گوگل با موفقیت متصل شد." else "اتصال ناموفق بود: ${task.exception?.localizedMessage ?: "خطای ناشناخته"}")
+                        onStatus(if (task.isSuccessful) "متصل شد: ${task.result.user?.email ?: "حساب گوگل"}" else "اتصال ناموفق بود: ${task.exception?.localizedMessage ?: "خطای ناشناخته"}")
                     }
             } catch (error: Throwable) {
                 onStatus("ورود گوگل انجام نشد: ${error.localizedMessage ?: "خطای ناشناخته"}")
