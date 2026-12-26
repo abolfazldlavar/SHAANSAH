@@ -264,8 +264,18 @@ class GameSimulation(
         }
     }
 
+    fun castleUpgradeReward(newCastleLevel: Int): ResourcePool {
+        val level = newCastleLevel.coerceIn(2, 20)
+        return ResourcePool(
+            wood = 90 + level * 28,
+            stone = 70 + level * 24,
+            iron = 20 + level * 9,
+            food = 120 + level * 45
+        )
+    }
+
     fun canUpgradeBuilding(building: Building?): Boolean {
-        if (building == null || building.faction != Faction.PLAYER || !building.isConstructed || building.level >= 3) return false
+        if (building == null || building.faction != Faction.PLAYER || !building.isConstructed || building.level >= 20) return false
         val palace = playerPalace() ?: return false
         return if (building.type == BuildingType.PALACE) {
             building.id == palace.id && building.level == palace.level && castleUpgradeBlockedBuildings() == 0
@@ -384,16 +394,21 @@ class GameSimulation(
         }
         resources -= cost
         val newLevel = b.level + 1
-        val newMaxHp = b.type.maxHp * (1f + 0.45f * (newLevel - 1))
+        val newMaxHp = b.type.maxHp * (1f + 0.12f * (newLevel - 1))
         world.buildings[idx] = b.copy(
             level = newLevel,
             maxHp = newMaxHp,
             hp = newMaxHp
         )
+        if (b.type == BuildingType.PALACE) {
+            val reward = castleUpgradeReward(newLevel)
+            resources += reward
+            showStatus("قلعه به سطح $newLevel رسید! پاداش سلطنتی: ${reward.wood} چوب، ${reward.stone} سنگ، ${reward.iron} آهن و ${reward.food} غذا.", 6f)
+        }
         spawnFloatingText(b.centerX, b.centerY - 0.8f, "سطح $newLevel!", Color.rgb(246, 214, 123))
         spawnParticles(b.centerX, b.centerY, 12, ParticleKind.GOLD_PLUS, Color.rgb(230, 179, 62))
         onSoundEvent?.invoke(SoundEvent.BUILD_DONE)
-        showStatus("${b.type.eraDisplayLabel(era)} به سطح $newLevel ارتقا یافت!")
+        if (b.type != BuildingType.PALACE) showStatus("${b.type.eraDisplayLabel(era)} به سطح $newLevel ارتقا یافت!")
         return true
     }
 
