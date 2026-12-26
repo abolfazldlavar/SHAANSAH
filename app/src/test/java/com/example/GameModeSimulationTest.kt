@@ -306,7 +306,8 @@ class GameModeSimulationTest {
             .first { (x, y) ->
                 (y until y + 2).all { ty -> (x until x + 2).all { tx -> simulation.world.tileAt(tx, ty).buildable } } &&
                     simulation.world.cityStructures.none { x < it.tileX + 2 && x + 2 > it.tileX && y < it.tileY + 2 && y + 2 > it.tileY } &&
-                    simulation.world.buildings.none { x < it.tileX + it.type.footprint && x + 2 > it.tileX && y < it.tileY + it.type.footprint && y + 2 > it.tileY }
+                    simulation.world.buildings.none { x < it.tileX + it.type.footprint && x + 2 > it.tileX && y < it.tileY + it.type.footprint && y + 2 > it.tileY } &&
+                    simulation.world.resourceNodes.none { it.tileX in x until x + 2 && it.tileY in y until y + 2 }
             }
         assertTrue(simulation.buildCityStructure(CityBuildingType.WATER_CISTERN, site.first, site.second))
         assertEquals(beforeGold - 20, simulation.goldCoins)
