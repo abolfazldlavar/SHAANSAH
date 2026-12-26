@@ -304,7 +304,7 @@ enum class BuildingType(
         maxHp = 600,
         footprint = 1,
         visionRange = 7f,
-        requiredCastleLevel = 18
+        requiredCastleLevel = 20
     ),
     PALACE(
         id = "palace",
