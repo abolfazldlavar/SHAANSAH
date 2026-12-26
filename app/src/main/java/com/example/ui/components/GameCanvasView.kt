@@ -45,6 +45,7 @@ fun GameCanvasView(
     sprites: SpriteSheetBank,
     joystickVelocity: Offset,
     cameraSpeedMultiplier: Float,
+    graphicsQuality: String = "high",
     onHudRefresh: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -54,9 +55,10 @@ fun GameCanvasView(
     var viewSize by remember { mutableStateOf(IntSize(1080, 1920)) }
     var ghostTile by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
+    val qualityLevel = when (graphicsQuality) { "low" -> 1; "medium" -> 2; "ultra" -> 4; else -> 3 }
     val paintBitmap = remember { Paint().apply { isFilterBitmap = false; isAntiAlias = false } }
-    val paintFill = remember { Paint().apply { style = Paint.Style.FILL; isAntiAlias = true } }
-    val paintStroke = remember { Paint().apply { style = Paint.Style.STROKE; strokeWidth = 3f; isAntiAlias = true } }
+    val paintFill = remember(qualityLevel) { Paint().apply { style = Paint.Style.FILL; isAntiAlias = qualityLevel >= 3 } }
+    val paintStroke = remember(qualityLevel) { Paint().apply { style = Paint.Style.STROKE; strokeWidth = 3f; isAntiAlias = qualityLevel >= 3 } }
     val paintText = remember {
         Paint().apply {
             isAntiAlias = true
@@ -565,7 +567,8 @@ fun GameCanvasView(
             }
 
             // 8. Particles (fire, smoke, sparks, dust, rubble)
-            for (pt in simulation.particles) {
+            if (qualityLevel >= 2) for ((particleIndex, pt) in simulation.particles.withIndex()) {
+                if (qualityLevel == 2 && particleIndex % 2 != 0) continue
                 val sx = worldToScreenX(pt.x)
                 val sy = worldToScreenY(pt.y)
                 val alpha = ((pt.life / pt.maxLife).coerceIn(0f, 1f) * 235).toInt()
@@ -609,7 +612,7 @@ fun GameCanvasView(
                 c.drawRect(0f, 0f, size.width, size.height, paintFill)
 
                 // Warm torch halos around player palaces & watchtowers
-                for (b in visibleBuildings) {
+                if (qualityLevel >= 3) for (b in visibleBuildings) {
                     if (b.type == BuildingType.PALACE || b.type == BuildingType.WATCHTOWER || b.type == BuildingType.BLACKSMITH || b.type == BuildingType.BAKERY) {
                         val bx = worldToScreenX(b.centerX)
                         val by = worldToScreenY(b.centerY)
