@@ -158,6 +158,7 @@ data class GameHudState(
     val timeOfDay: Float = 0.25f, // 0=midnight, 0.25=dawn, 0.5=noon, 0.78=sunset
     val isPaused: Boolean = false,
     val placementBuilding: BuildingType? = null,
+    val placementCityBuilding: CityBuildingType? = null,
     val activeOrderMode: OrderType? = null,
     val selectedBuilding: Building? = null,
     val selectedUnits: List<Unit> = emptyList(),
