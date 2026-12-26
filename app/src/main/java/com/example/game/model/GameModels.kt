@@ -28,6 +28,20 @@ enum class HistoricalEra(
     }
 }
 
+enum class GameMode(val titleFa: String, val descriptionFa: String) {
+    SANDBOX("آزاد و بقا", "بدون دشمن؛ ساخت و گسترش امپراتوری"),
+    CONQUEST("جنگ و فتح", "رقابت با لردها و فتح قلمروها"),
+    CAMPAIGN("کارزار داستانی", "مأموریت‌های مرحله‌ای با دشواری افزایشی")
+}
+
+enum class CharacterStyle(val titleFa: String) {
+    PERSIAN_RED("پارسی سرخ"),
+    ROYAL_BLUE("شاهزاده آبی"),
+    EMERALD("زمردین"),
+    PURPLE("ارغوانی"),
+    GOLD("زرین")
+}
+
 enum class Faction {
     PLAYER,
     ENEMY,
@@ -123,7 +137,8 @@ enum class BuildingType(
     val footprint: Int = 2, // in tiles (1x1 or 2x2)
     val visionRange: Float = 8f,
     val popBonus: Int = 0,
-    val isDropOff: Boolean = false
+    val isDropOff: Boolean = false,
+    val requiredCastleLevel: Int = 1
 ) {
     HOUSE(
         id = "house",
@@ -169,7 +184,8 @@ enum class BuildingType(
         buildTimeSec = 9f,
         maxHp = 260,
         footprint = 2,
-        visionRange = 7f
+        visionRange = 7f,
+        requiredCastleLevel = 2
     ),
     BAKERY(
         id = "bakery",
@@ -180,7 +196,8 @@ enum class BuildingType(
         buildTimeSec = 8f,
         maxHp = 260,
         footprint = 1,
-        visionRange = 6f
+        visionRange = 6f,
+        requiredCastleLevel = 2
     ),
     WOODCUTTER(
         id = "woodcutter",
@@ -202,7 +219,8 @@ enum class BuildingType(
         buildTimeSec = 10f,
         maxHp = 350,
         footprint = 2,
-        visionRange = 6f
+        visionRange = 6f,
+        requiredCastleLevel = 4
     ),
     IRON_MINE(
         id = "iron_mine",
@@ -213,7 +231,8 @@ enum class BuildingType(
         buildTimeSec = 11f,
         maxHp = 360,
         footprint = 2,
-        visionRange = 6f
+        visionRange = 6f,
+        requiredCastleLevel = 4
     ),
     BLACKSMITH(
         id = "blacksmith",
@@ -224,7 +243,8 @@ enum class BuildingType(
         buildTimeSec = 10f,
         maxHp = 320,
         footprint = 2,
-        visionRange = 7f
+        visionRange = 7f,
+        requiredCastleLevel = 8
     ),
     BARRACKS(
         id = "barracks",
@@ -235,7 +255,8 @@ enum class BuildingType(
         buildTimeSec = 11f,
         maxHp = 480,
         footprint = 2,
-        visionRange = 8f
+        visionRange = 8f,
+        requiredCastleLevel = 1
     ),
     STABLE(
         id = "stable",
@@ -246,7 +267,8 @@ enum class BuildingType(
         buildTimeSec = 12f,
         maxHp = 440,
         footprint = 2,
-        visionRange = 8f
+        visionRange = 8f,
+        requiredCastleLevel = 5
     ),
     WATCHTOWER(
         id = "watchtower",
@@ -257,7 +279,8 @@ enum class BuildingType(
         buildTimeSec = 9f,
         maxHp = 460,
         footprint = 1,
-        visionRange = 13f
+        visionRange = 13f,
+        requiredCastleLevel = 7
     ),
     WALL(
         id = "wall",
@@ -268,7 +291,8 @@ enum class BuildingType(
         buildTimeSec = 3f,
         maxHp = 520,
         footprint = 1,
-        visionRange = 5f
+        visionRange = 5f,
+        requiredCastleLevel = 1
     ),
     GATE(
         id = "gate",
@@ -279,7 +303,8 @@ enum class BuildingType(
         buildTimeSec = 6f,
         maxHp = 600,
         footprint = 1,
-        visionRange = 7f
+        visionRange = 7f,
+        requiredCastleLevel = 20
     ),
     PALACE(
         id = "palace",
@@ -301,12 +326,20 @@ enum class BuildingType(
         else -> labelFa
     }
 
+    fun goldUpgradeCost(currentLevel: Int): Int {
+        val level = currentLevel.coerceIn(1, 19)
+        val buildingMultiplier = if (this == PALACE) 2.4 else 1.0
+        return ((35 + level * 24 + level * level * 4) * buildingMultiplier).toInt()
+    }
+
     fun upgradeCost(currentLevel: Int): ResourceCost {
-        val m = currentLevel
+        val m = currentLevel.coerceIn(1, 19)
+        val scale = 0.65f + (m - 1) * 0.28f
         return ResourceCost(
-            wood = (cost.wood * 0.7f * m).toInt().coerceAtLeast(20),
-            stone = (cost.stone * 0.7f * m).toInt().coerceAtLeast(15),
-            iron = (cost.iron * 0.8f * m).toInt() + if (currentLevel >= 2) 15 else 0
+            wood = (cost.wood * scale).toInt().coerceAtLeast(20),
+            stone = (cost.stone * scale).toInt().coerceAtLeast(15),
+            iron = (cost.iron * (0.8f + m * 0.22f)).toInt() + if (m >= 2) 10 * m else 0,
+            food = 25 * m + if (m >= 5) 15 * m else 0
         )
     }
 

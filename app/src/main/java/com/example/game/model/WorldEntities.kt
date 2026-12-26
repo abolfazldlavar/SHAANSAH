@@ -17,7 +17,7 @@ data class Building(
     val isConstructed: Boolean get() = buildProgress >= 1f
     val centerX: Float get() = tileX + type.footprint / 2f
     val centerY: Float get() = tileY + type.footprint / 2f
-    val canUpgrade: Boolean get() = isConstructed && level < 3
+    val canUpgrade: Boolean get() = isConstructed && level < 20
 }
 
 data class Unit(
@@ -44,7 +44,9 @@ data class Unit(
     val carryType: ResourceType? = null,
     val carryAmount: Int = 0,
     val harvestTimer: Float = 0f,
-    val isSelected: Boolean = false
+    val isSelected: Boolean = false,
+    val appearanceId: Int = -1,
+    val targetAnimalId: Int = -1
 )
 
 data class ResourceNode(
@@ -76,7 +78,13 @@ data class WildAnimal(
     val targetY: Float,
     val waitTimer: Float = 0f,
     val facingLeft: Boolean = false,
-    val animPhase: Float = 0f
+    val animPhase: Float = 0f,
+    val hp: Float = 36f,
+    val maxHp: Float = 36f,
+    val isTamed: Boolean = false,
+    val ownerFaction: Faction = Faction.NEUTRAL,
+    val attackTimer: Float = 0f,
+    val yieldTimer: Float = 0f
 )
 
 data class Projectile(
@@ -138,6 +146,8 @@ data class WorldChunk(
 data class GameHudState(
     val era: HistoricalEra = HistoricalEra.ACHAEMENID,
     val resources: ResourcePool = ResourcePool(280, 180, 60, 220),
+    val goldCoins: Int = 500,
+    val weaponTier: Int = 0,
     val population: Int = 5,
     val popCap: Int = 10,
     val workerCount: Int = 3,
@@ -148,6 +158,7 @@ data class GameHudState(
     val timeOfDay: Float = 0.25f, // 0=midnight, 0.25=dawn, 0.5=noon, 0.78=sunset
     val isPaused: Boolean = false,
     val placementBuilding: BuildingType? = null,
+    val placementCityBuilding: CityBuildingType? = null,
     val activeOrderMode: OrderType? = null,
     val selectedBuilding: Building? = null,
     val selectedUnits: List<Unit> = emptyList(),
@@ -160,5 +171,9 @@ data class GameHudState(
     val hasBlacksmith: Boolean = false,
     val fpsEstimate: Int = 60,
     val speedMultiplier: Int = 1,
-    val activeAlertFa: String? = null
+    val activeAlertFa: String? = null,
+    val palaceLevel: Int = 1,
+    val hasMainPalace: Boolean = false,
+    val selectedBuildingCanUpgrade: Boolean = false,
+    val castleUpgradeBlockedBuildings: Int = 0
 )

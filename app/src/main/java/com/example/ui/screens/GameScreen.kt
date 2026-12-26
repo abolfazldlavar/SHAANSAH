@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,6 +53,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.StoreCatalog
+import com.example.ui.screens.StoreDialog
 import com.example.game.model.GameOutcome
 import com.example.ui.components.ArmyPanel
 import com.example.ui.components.BuildPanel
@@ -83,6 +86,9 @@ fun GameScreen(viewModel: GameViewModel) {
     val hud by viewModel.hudState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val saveToast by viewModel.saveToastFa.collectAsStateWithLifecycle()
+    val storeOffers = StoreCatalog.offers(hud.goldCoins)
+    val storeStatus = "سکه‌های خزانه از مالیات، خراج روستاها و پاداش‌های بازی به دست می‌آیند."
+    var showStore by remember { mutableStateOf(false) }
 
     var activeTab by remember { mutableStateOf(BottomPanelTab.NONE) }
     var joystickVel by remember { mutableStateOf(Offset.Zero) }
@@ -91,6 +97,7 @@ fun GameScreen(viewModel: GameViewModel) {
     BackHandler {
         when {
             hud.placementBuilding != null -> viewModel.selectPlacementBuilding(null)
+            hud.placementCityBuilding != null -> viewModel.selectCityBuildingPlacement(null)
             activeTab != BottomPanelTab.NONE -> activeTab = BottomPanelTab.NONE
             else -> viewModel.backToTitle()
         }
@@ -103,6 +110,7 @@ fun GameScreen(viewModel: GameViewModel) {
             sprites = viewModel.sprites,
             joystickVelocity = joystickVel,
             cameraSpeedMultiplier = settings.cameraSpeed,
+            graphicsQuality = settings.graphicsQuality,
             onHudRefresh = { fps ->
                 viewModel.refreshHud(fps)
                 hudTick++
@@ -151,6 +159,12 @@ fun GameScreen(viewModel: GameViewModel) {
                                 color = PersianGold
                             )
                             Text(
+                                text = viewModel.simulation.gameMode.titleFa +
+                                    if (viewModel.simulation.gameMode == com.example.game.model.GameMode.CAMPAIGN) " • مرحله ${viewModel.simulation.campaignStage}" else "",
+                                fontSize = 10.sp,
+                                color = TurquoiseLight
+                            )
+                            Text(
                                 text = "کشف: ${hud.exploredPercent}٪",
                                 fontSize = 10.sp,
                                 color = TurquoiseLight
@@ -160,11 +174,13 @@ fun GameScreen(viewModel: GameViewModel) {
                                 fontSize = 10.sp,
                                 color = ParchmentText
                             )
-                            Text(
-                                text = "هجوم: ${hud.nextRaidSeconds}ث",
-                                fontSize = 10.sp,
-                                color = if (hud.nextRaidSeconds < 20) CrimsonBanner else SandstoneMuted
-                            )
+                            if (viewModel.simulation.gameMode != com.example.game.model.GameMode.SANDBOX) {
+                                Text(
+                                    text = "هجوم: ${hud.nextRaidSeconds}ث",
+                                    fontSize = 10.sp,
+                                    color = if (hud.nextRaidSeconds < 20) CrimsonBanner else SandstoneMuted
+                                )
+                            }
                         }
 
                         // Camera Quick Zoom & Jump
@@ -204,7 +220,31 @@ fun GameScreen(viewModel: GameViewModel) {
 
                 // Placement mode hint pill
                 val placing = hud.placementBuilding
-                if (placing != null) {
+                val cityPlacement = hud.placementCityBuilding
+                if (cityPlacement != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(ObsidianPanel.copy(alpha = 0.90f))
+                            .border(1.5.dp, TurquoiseLight, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "برای ساخت «${cityPlacement.labelFa}» زمین خالی را لمس کنید",
+                            fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TurquoiseLight
+                        )
+                        Row(
+                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(BronzeSurface)
+                                .clickable { viewModel.selectCityBuildingPlacement(null) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Close, contentDescription = "لغو", tint = ParchmentText, modifier = Modifier.size(16.dp))
+                            Text("لغو", fontSize = 11.sp, color = ParchmentText)
+                        }
+                    }
+                } else if (placing != null) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -288,6 +328,10 @@ fun GameScreen(viewModel: GameViewModel) {
                             viewModel.selectPlacementBuilding(type)
                             activeTab = BottomPanelTab.NONE
                         },
+                        onSelectCityBuilding = { type ->
+                            viewModel.selectCityBuildingPlacement(type)
+                            activeTab = BottomPanelTab.NONE
+                        },
                         onClose = { activeTab = BottomPanelTab.NONE }
                     )
                 }
@@ -338,6 +382,14 @@ fun GameScreen(viewModel: GameViewModel) {
                         modifier = Modifier.weight(1f).testTag("tab_army_button")
                     )
                     DockButton(
+                        icon = Icons.Rounded.ShoppingCart,
+                        label = "بازار",
+                        active = showStore,
+                        accent = PersianGold,
+                        onClick = { showStore = true },
+                        modifier = Modifier.weight(0.9f).testTag("dock_store_btn")
+                    )
+                    DockButton(
                         icon = Icons.Rounded.Groups,
                         label = "لشکر (${hud.armyCount})",
                         active = false,
@@ -355,6 +407,19 @@ fun GameScreen(viewModel: GameViewModel) {
                     )
                 }
             }
+        }
+
+        if (showStore) {
+            StoreDialog(
+                offers = storeOffers,
+                status = storeStatus,
+                language = settings.language,
+                canReceiveArmy = hud.population + 5 <= hud.popCap && hud.population + 5 <= 65,
+                weaponTier = hud.weaponTier,
+                goldCoins = hud.goldCoins,
+                onBuy = { productId -> viewModel.buyStoreProduct(productId) },
+                onDismiss = { showStore = false }
+            )
         }
 
         // Paused translucent overlay badge

@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.GameSettings
+import com.example.data.StoreCatalog
+import com.example.game.model.StoreGrant
 import com.example.data.GameStateSerializer
 import com.example.data.SaveRepository
 import com.example.data.SaveSlotEntity
@@ -13,7 +15,10 @@ import com.example.game.audio.PersianAudioEngine
 import com.example.game.engine.GameSimulation
 import com.example.game.engine.SpriteSheetBank
 import com.example.game.model.BuildingType
+import com.example.game.model.CityBuildingType
 import com.example.game.model.GameHudState
+import com.example.game.model.GameMode
+import com.example.game.model.CharacterStyle
 import com.example.game.model.HistoricalEra
 import com.example.game.model.OrderType
 import com.example.game.model.UnitType
@@ -25,9 +30,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 enum class AppScreen {
     TITLE,
+    MODE_SELECT,
     ERA_SELECT,
     PLAYING
 }
@@ -45,6 +52,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     private val _currentScreen = MutableStateFlow(AppScreen.TITLE)
+    private var selectedMode: GameMode = GameMode.CONQUEST
+    private var selectedStyle: CharacterStyle = CharacterStyle.PERSIAN_RED
+    private var selectedCampaignStage: Int = 1
     val currentScreen: StateFlow<AppScreen> = _currentScreen.asStateFlow()
 
     private val _hudState = MutableStateFlow(simulation.buildHudSnapshot())
@@ -79,6 +89,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openEraSelect() {
         audio.playSfx(com.example.game.engine.SoundEvent.UI_CLICK)
+        _currentScreen.value = AppScreen.MODE_SELECT
+    }
+
+    fun confirmGameSetup(mode: GameMode, style: CharacterStyle, stage: Int) {
+        selectedMode = mode
+        selectedStyle = style
+        selectedCampaignStage = stage.coerceIn(1, 10)
+        audio.playSfx(com.example.game.engine.SoundEvent.UI_CLICK)
         _currentScreen.value = AppScreen.ERA_SELECT
     }
 
@@ -89,7 +107,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startNewGame(era: HistoricalEra) {
-        simulation.resetNewGame(era)
+        simulation.resetNewGame(era, mode = selectedMode, style = selectedStyle, stage = selectedCampaignStage)
         _hudState.value = simulation.buildHudSnapshot()
         _currentScreen.value = AppScreen.PLAYING
         audio.playSfx(com.example.game.engine.SoundEvent.VILLAGE_CAPTURE)
@@ -138,7 +156,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectPlacementBuilding(type: BuildingType?) {
         simulation.placementBuilding = if (simulation.placementBuilding == type) null else type
+        simulation.placementCityBuilding = null
         if (simulation.placementBuilding != null) {
+            simulation.activeOrderMode = null
+            simulation.selectedBuildingId = -1
+        }
+        refreshHud()
+    }
+
+    fun selectCityBuildingPlacement(type: CityBuildingType?) {
+        simulation.placementCityBuilding = if (simulation.placementCityBuilding == type) null else type
+        if (simulation.placementCityBuilding != null) {
+            simulation.placementBuilding = null
             simulation.activeOrderMode = null
             simulation.selectedBuildingId = -1
         }
@@ -151,10 +180,24 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             simulation.selectAllArmy()
         }
         simulation.activeOrderMode = if (simulation.activeOrderMode == order) null else order
+        simulation.placementCityBuilding = null
         if (simulation.activeOrderMode != null) {
             simulation.placementBuilding = null
         }
         refreshHud()
+    }
+
+    fun buyStoreProduct(productId: String) {
+        if (_currentScreen.value != AppScreen.PLAYING) return
+        val product = StoreCatalog.byId(productId) ?: return
+        val transactionId = "earned-${UUID.randomUUID()}"
+        if (simulation.purchaseInGameStore(product.goldCost, product.grant, transactionId)) {
+            refreshHud()
+            saveGameToSlot(0, "ذخیره خودکار پس از خرید بازار")
+        } else {
+            simulation.showStatus("سکه کافی نیست یا خرید قابل انجام نیست.")
+            refreshHud()
+        }
     }
 
     fun trainUnit(type: UnitType) {

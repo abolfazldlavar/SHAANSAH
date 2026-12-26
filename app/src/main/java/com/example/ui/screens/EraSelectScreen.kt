@@ -57,7 +57,8 @@ import com.example.ui.theme.TurquoiseLight
 @Composable
 fun EraSelectScreen(
     onSelectEra: (HistoricalEra) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    language: String = "fa"
 ) {
     BackHandler { onBack() }
 
@@ -85,7 +86,7 @@ fun EraSelectScreen(
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "انتخاب دوره تاریخی",
+                text = when (language) { "en" -> "Choose Historical Era"; "ar" -> "اختر الحقبة التاريخية"; else -> "انتخاب دوره تاریخی" },
                 style = MaterialTheme.typography.headlineMedium,
                 color = PersianGold
             )
@@ -104,7 +105,8 @@ fun EraSelectScreen(
             ),
             accent = PersianGold,
             onChoose = { onSelectEra(HistoricalEra.ACHAEMENID) },
-            testTag = "select_era_achaemenid"
+            testTag = "select_era_achaemenid",
+            language = language
         )
 
         Spacer(Modifier.height(16.dp))
@@ -120,7 +122,8 @@ fun EraSelectScreen(
             ),
             accent = TurquoiseLight,
             onChoose = { onSelectEra(HistoricalEra.SASSANID) },
-            testTag = "select_era_sassanid"
+            testTag = "select_era_sassanid",
+            language = language
         )
     }
 }
@@ -132,9 +135,20 @@ private fun EraCard(
     highlights: List<String>,
     accent: androidx.compose.ui.graphics.Color,
     onChoose: () -> Unit,
-    testTag: String
+    testTag: String,
+    language: String = "fa"
 ) {
     val previewPainter = if (LocalInspectionMode.current) painterResource(imageRes) else null
+    val eraName = when (language) {
+        "en" -> if (era == HistoricalEra.ACHAEMENID) "Achaemenid Empire" else "Sassanid Empire"
+        "ar" -> if (era == HistoricalEra.ACHAEMENID) "الإمبراطورية الأخمينية" else "الإمبراطورية الساسانية"
+        else -> era.titleFa
+    }
+    val localizedHighlights = when (language) {
+        "en" -> if (era == HistoricalEra.ACHAEMENID) listOf("Persepolis and columned palaces", "Immortals and Persian archers", "Fast war chariots", "More starting resources for a thriving economy") else listOf("Stone palaces of Ctesiphon", "Heavy cavalry and armored riders", "Powerful war elephants", "More starting stone and iron for a strong fortress")
+        "ar" -> if (era == HistoricalEra.ACHAEMENID) listOf("برسبوليس والقصور ذات الأعمدة", "الخلوديون والرماة الفرس", "عربات حربية سريعة", "موارد بداية أكثر لاقتصاد مزدهر") else listOf("قصور حجرية في قطسيفون", "فرسان ثقيلة ومدرعون", "فيلة حربية قوية", "حجر وحديد إضافيان لبناء حصن متين")
+        else -> highlights
+    }
 
     Column(
         modifier = Modifier
@@ -168,7 +182,7 @@ private fun EraCard(
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "پایتخت: ${era.capitalFa}",
+                    text = when (language) { "en" -> if (era == HistoricalEra.ACHAEMENID) "Capital: Persepolis" else "Capital: Ctesiphon"; "ar" -> if (era == HistoricalEra.ACHAEMENID) "العاصمة: برسبوليس" else "العاصمة: قطسيفون"; else -> "پایتخت: ${era.capitalFa}" },
                     style = MaterialTheme.typography.labelMedium,
                     color = accent,
                     fontWeight = FontWeight.Bold
@@ -183,7 +197,7 @@ private fun EraCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = era.titleFa,
+                    text = eraName,
                     style = MaterialTheme.typography.headlineMedium,
                     color = accent
                 )
@@ -194,7 +208,7 @@ private fun EraCard(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            highlights.forEach { item ->
+            localizedHighlights.forEach { item ->
                 Text(
                     text = "• $item",
                     style = MaterialTheme.typography.bodyMedium,
@@ -211,7 +225,7 @@ private fun EraCard(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text("فرمانروایی بر ${era.titleFa}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(when (language) { "en" -> "Rule the $eraName"; "ar" -> "احكم $eraName"; else -> "فرمانروایی بر ${era.titleFa}" }, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         }
     }

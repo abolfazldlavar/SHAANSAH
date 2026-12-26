@@ -45,6 +45,7 @@ import com.example.ui.theme.ObsidianPanel
 import com.example.ui.theme.OliveValid
 import com.example.ui.theme.ParchmentText
 import com.example.ui.theme.PersianGold
+import com.example.ui.theme.RubyDanger
 import com.example.ui.theme.SandstoneMuted
 import com.example.ui.theme.TurquoiseLight
 
@@ -65,6 +66,7 @@ fun SelectionInspector(
         }
         val hpRatio = (building.hp / building.maxHp).coerceIn(0f, 1f)
         val upgCost = building.type.upgradeCost(building.level)
+        val goldCost = building.type.goldUpgradeCost(building.level)
 
         Row(
             modifier = modifier
@@ -91,7 +93,7 @@ fun SelectionInspector(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "سطح ${building.level}",
+                        text = "سطح ${building.level} / ۲۰",
                         style = MaterialTheme.typography.labelSmall,
                         color = TurquoiseLight
                     )
@@ -119,6 +121,20 @@ fun SelectionInspector(
                     fontSize = 10.sp,
                     color = ParchmentText
                 )
+                if (building.type == BuildingType.PALACE && building.isConstructed && building.level < 20) {
+                    Text(
+                        text = if (hud.castleUpgradeBlockedBuildings == 0) "تمام ساختمان‌ها هم‌سطح‌اند؛ قلعه آماده ارتقاست."
+                        else "ساخت‌وسازها را تکمیل و ${hud.castleUpgradeBlockedBuildings} ساختمان را به سطح ${building.level} برسانید.",
+                        fontSize = 9.sp,
+                        color = if (hud.castleUpgradeBlockedBuildings == 0) OliveValid else RubyDanger
+                    )
+                } else if (building.isConstructed && building.level < 20 && building.level >= hud.palaceLevel) {
+                    Text(
+                        text = "برای ارتقای این بنا، ابتدا قلعه را به سطح ${building.level + 1} برسانید.",
+                        fontSize = 9.sp,
+                        color = RubyDanger
+                    )
+                }
             }
             Spacer(Modifier.width(6.dp))
 
@@ -140,11 +156,13 @@ fun SelectionInspector(
                 if (building.canUpgrade) {
                     IconButton(
                         onClick = onUpgrade,
+                        enabled = hud.selectedBuildingCanUpgrade,
                         modifier = Modifier.testTag("upgrade_building_btn")
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Rounded.ArrowUpward, contentDescription = "ارتقا", tint = PersianGold, modifier = Modifier.size(20.dp))
-                            Text("${upgCost.wood}چ", fontSize = 8.sp, color = PersianGold)
+                            Icon(Icons.Rounded.ArrowUpward, contentDescription = "ارتقا", tint = if (hud.selectedBuildingCanUpgrade) PersianGold else SandstoneMuted, modifier = Modifier.size(20.dp))
+                            Text("${upgCost.wood}چ ${upgCost.stone}س ${upgCost.iron}آ ${upgCost.food}غ", fontSize = 7.sp, color = PersianGold)
+                            Text("$goldCost سکه", fontSize = 8.sp, color = if (hud.goldCoins >= goldCost) PersianGold else RubyDanger)
                         }
                     }
                 }

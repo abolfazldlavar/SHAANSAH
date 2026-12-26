@@ -2,9 +2,19 @@ package com.example.data
 
 import com.example.game.engine.GameSimulation
 import com.example.game.model.Building
+import com.example.game.model.CityBuildingType
+import com.example.game.model.CityCitizen
+import com.example.game.model.CityStructure
+import com.example.game.model.CitizenKind
+import com.example.game.model.CivilianProfession
+import com.example.game.model.CityIncident
+import com.example.game.model.CityIncidentType
+import com.example.game.model.CityWaterState
 import com.example.game.model.BuildingType
 import com.example.game.model.Faction
 import com.example.game.model.GameOutcome
+import com.example.game.model.GameMode
+import com.example.game.model.CharacterStyle
 import com.example.game.model.HistoricalEra
 import com.example.game.model.NeutralVillage
 import com.example.game.model.OrderType
@@ -28,6 +38,9 @@ object GameStateSerializer {
         val root = JSONObject()
         root.put("v", 1)
         root.put("era", sim.era.id)
+        root.put("mode", sim.gameMode.name)
+        root.put("style", sim.characterStyle.name)
+        root.put("stage", sim.campaignStage)
         root.put("seed", sim.world.seed)
         root.put("camX", sim.cameraX.toDouble())
         root.put("camY", sim.cameraY.toDouble())
@@ -36,7 +49,11 @@ object GameStateSerializer {
         root.put("tod", sim.timeOfDay.toDouble())
         root.put("nextId", sim.nextEntityId)
         root.put("nextRaid", sim.nextRaidTimer.toDouble())
+        root.put("lordSpawned", sim.enemyLordSpawned)
         root.put("outcome", sim.outcome.name)
+        root.put("gold", sim.goldCoins)
+        root.put("weaponTier", sim.weaponTier)
+        root.put("storePurchaseIds", JSONArray().apply { sim.appliedStorePurchaseIds.forEach { put(it) } })
 
         // Resources
         root.put("res", JSONObject().apply {
@@ -99,6 +116,9 @@ object GameStateSerializer {
                 put("ct", u.carryType?.name ?: "")
                 put("ca", u.carryAmount)
                 put("tn", u.targetNodeId)
+                put("gb", u.guardBuildingId)
+                put("appearance", u.appearanceId)
+                put("animalTarget", u.targetAnimalId)
             })
         }
         root.put("units", uArr)
@@ -131,6 +151,61 @@ object GameStateSerializer {
             })
         }
         root.put("villages", vArr)
+
+        // Wildlife state, including health, taming ownership and food-production timers.
+        val aArr = JSONArray()
+        sim.world.animals.forEach { a ->
+            aArr.put(JSONObject().apply {
+                put("id", a.id); put("kind", a.kind)
+                put("x", a.x.toDouble()); put("y", a.y.toDouble())
+                put("tx", a.targetX.toDouble()); put("ty", a.targetY.toDouble())
+                put("wait", a.waitTimer.toDouble()); put("left", a.facingLeft)
+                put("phase", a.animPhase.toDouble()); put("hp", a.hp.toDouble())
+                put("mhp", a.maxHp.toDouble()); put("tamed", a.isTamed)
+                put("owner", a.ownerFaction.name); put("atk", a.attackTimer.toDouble())
+                put("yield", a.yieldTimer.toDouble())
+            })
+        }
+
+        root.put("animals", aArr)
+
+        val csArr = JSONArray()
+        sim.world.cityStructures.forEach { s ->
+            csArr.put(JSONObject().apply {
+                put("id", s.id); put("type", s.type.name); put("x", s.tileX); put("y", s.tileY)
+                put("level", s.level); put("staff", s.staff); put("capacity", s.capacity)
+            })
+        }
+        root.put("cityStructures", csArr)
+
+        val citizensArr = JSONArray()
+        sim.world.cityCitizens.forEach { citizen ->
+            citizensArr.put(JSONObject().apply {
+                put("id", citizen.id); put("kind", citizen.kind.name); put("profession", citizen.profession.name)
+                put("x", citizen.x.toDouble()); put("y", citizen.y.toDouble())
+                put("tx", citizen.targetX.toDouble()); put("ty", citizen.targetY.toDouble())
+                put("health", citizen.health); put("happiness", citizen.happiness)
+                put("home", citizen.homeBuildingId); put("work", citizen.workplaceBuildingId)
+                put("inside", citizen.isInsideBuilding); put("move", citizen.moveTimer.toDouble())
+                put("theft", citizen.theftCooldown.toDouble()); put("detained", citizen.isDetained)
+            })
+        }
+        root.put("cityCitizens", citizensArr)
+
+        val incidentsArr = JSONArray()
+        sim.world.cityIncidents.forEach { incident ->
+            incidentsArr.put(JSONObject().apply {
+                put("id", incident.id); put("type", incident.type.name)
+                put("x", incident.x.toDouble()); put("y", incident.y.toDouble())
+                put("severity", incident.severity); put("target", incident.targetCitizenId)
+                put("resolved", incident.isResolved); put("day", incident.createdAtDay)
+            })
+        }
+        root.put("cityIncidents", incidentsArr)
+        root.put("cityWater", JSONObject().apply {
+            put("stored", sim.world.cityWater.storedWater); put("demand", sim.world.cityWater.dailyDemand)
+            put("output", sim.world.cityWater.wellOutputPerDay); put("capacity", sim.world.cityWater.cisternCapacity)
+        })
 
         return root.toString()
     }
@@ -197,7 +272,10 @@ object GameStateSerializer {
                         workerState = runCatching { WorkerState.valueOf(o.optString("ws", "IDLE")) }.getOrDefault(WorkerState.IDLE),
                         carryType = if (ctStr.isNotEmpty()) runCatching { ResourceType.valueOf(ctStr) }.getOrNull() else null,
                         carryAmount = o.optInt("ca", 0),
-                        targetNodeId = o.optInt("tn", -1)
+                        targetNodeId = o.optInt("tn", -1),
+                        guardBuildingId = o.optInt("gb", -1),
+                        appearanceId = o.optInt("appearance", -1),
+                        targetAnimalId = o.optInt("animalTarget", -1)
                     )
                 )
             }
@@ -217,6 +295,84 @@ object GameStateSerializer {
                         maxAmount = o.getInt("ma"),
                         variant = o.optInt("v", 0)
                     )
+                )
+            }
+
+            // Restore wildlife; older saves without this array keep their generated wildlife.
+            val aArr = root.optJSONArray("animals")
+            if (aArr != null) {
+                world.animals.clear()
+                for (i in 0 until aArr.length()) {
+                    val o = aArr.getJSONObject(i)
+                    world.animals.add(com.example.game.model.WildAnimal(
+                        id = o.getInt("id"), kind = o.getInt("kind"),
+                        x = o.getDouble("x").toFloat(), y = o.getDouble("y").toFloat(),
+                        targetX = o.optDouble("tx", o.getDouble("x")).toFloat(),
+                        targetY = o.optDouble("ty", o.getDouble("y")).toFloat(),
+                        waitTimer = o.optDouble("wait", 0.0).toFloat(),
+                        facingLeft = o.optBoolean("left", false),
+                        animPhase = o.optDouble("phase", 0.0).toFloat(),
+                        hp = o.optDouble("hp", 36.0).toFloat(),
+                        maxHp = o.optDouble("mhp", 36.0).toFloat(),
+                        isTamed = o.optBoolean("tamed", false),
+                        ownerFaction = runCatching { Faction.valueOf(o.optString("owner", "NEUTRAL")) }.getOrDefault(Faction.NEUTRAL),
+                        attackTimer = o.optDouble("atk", 0.0).toFloat(),
+                        yieldTimer = o.optDouble("yield", 0.0).toFloat()
+                    ))
+                }
+            }
+
+            // Restore civic quarter state; old saves retain seed-generated defaults.
+            root.optJSONArray("cityStructures")?.let { arr ->
+                world.cityStructures.clear()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    world.cityStructures.add(CityStructure(
+                        id = o.getInt("id"),
+                        type = CityBuildingType.valueOf(o.getString("type")),
+                        tileX = o.getInt("x"), tileY = o.getInt("y"),
+                        level = o.optInt("level", 1), staff = o.optInt("staff", 1),
+                        capacity = o.optInt("capacity", 12)
+                    ))
+                }
+            }
+            root.optJSONArray("cityCitizens")?.let { arr ->
+                world.cityCitizens.clear()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val x = o.getDouble("x").toFloat()
+                    val y = o.getDouble("y").toFloat()
+                    world.cityCitizens.add(CityCitizen(
+                        id = o.getInt("id"),
+                        kind = CitizenKind.valueOf(o.getString("kind")),
+                        profession = CivilianProfession.valueOf(o.getString("profession")),
+                        x = x, y = y, targetX = o.optDouble("tx", x.toDouble()).toFloat(),
+                        targetY = o.optDouble("ty", y.toDouble()).toFloat(),
+                        health = o.optInt("health", 100), happiness = o.optInt("happiness", 50),
+                        homeBuildingId = o.optInt("home", -1), workplaceBuildingId = o.optInt("work", -1),
+                        isInsideBuilding = o.optBoolean("inside", false),
+                        moveTimer = o.optDouble("move", 0.0).toFloat(),
+                        theftCooldown = o.optDouble("theft", 0.0).toFloat(),
+                        isDetained = o.optBoolean("detained", false)
+                    ))
+                }
+            }
+            root.optJSONArray("cityIncidents")?.let { arr ->
+                world.cityIncidents.clear()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    world.cityIncidents.add(CityIncident(
+                        id = o.getInt("id"), type = CityIncidentType.valueOf(o.getString("type")),
+                        x = o.getDouble("x").toFloat(), y = o.getDouble("y").toFloat(),
+                        severity = o.optInt("severity", 1), targetCitizenId = o.optInt("target", -1),
+                        isResolved = o.optBoolean("resolved", false), createdAtDay = o.optInt("day", 1)
+                    ))
+                }
+            }
+            root.optJSONObject("cityWater")?.let { o ->
+                world.cityWater = CityWaterState(
+                    storedWater = o.optInt("stored", 0), dailyDemand = o.optInt("demand", world.cityCitizens.size * 2),
+                    wellOutputPerDay = o.optInt("output", 0), cisternCapacity = o.optInt("capacity", 0)
                 )
             }
 
@@ -252,7 +408,16 @@ object GameStateSerializer {
                 loadedNextRaid = root.optDouble("nextRaid", 85.0).toFloat(),
                 loadedRaidWave = 0,
                 loadedNextEntityId = root.optInt("nextId", 1000),
-                loadedOutcome = runCatching { GameOutcome.valueOf(root.optString("outcome", "ONGOING")) }.getOrDefault(GameOutcome.ONGOING)
+                loadedEnemyLordSpawned = root.optBoolean("lordSpawned", world.units.any { it.guardBuildingId == GameSimulation.ENEMY_LORD_MARKER }),
+                loadedGameMode = runCatching { GameMode.valueOf(root.optString("mode", "CONQUEST")) }.getOrDefault(GameMode.CONQUEST),
+                loadedCharacterStyle = runCatching { CharacterStyle.valueOf(root.optString("style", "PERSIAN_RED")) }.getOrDefault(CharacterStyle.PERSIAN_RED),
+                loadedCampaignStage = root.optInt("stage", 1),
+                loadedOutcome = runCatching { GameOutcome.valueOf(root.optString("outcome", "ONGOING")) }.getOrDefault(GameOutcome.ONGOING),
+                loadedGoldCoins = root.optInt("gold", 650),
+                loadedWeaponTier = root.optInt("weaponTier", 0),
+                loadedPurchaseIds = root.optJSONArray("storePurchaseIds")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }.toSet()
+                } ?: emptySet()
             )
             true
         }.getOrDefault(false)

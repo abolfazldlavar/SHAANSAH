@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -26,8 +27,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import com.example.game.engine.GameSimulation
 import com.example.game.engine.SpriteSheetBank
+import com.example.game.engine.ThirdPartyAtlasBank
 import com.example.game.model.BuildingType
+import com.example.game.model.CityBuildingType
 import com.example.game.model.Faction
+import com.example.game.model.NaturalFeatureType
+import com.example.game.model.DepositType
 import com.example.game.model.ParticleKind
 import com.example.game.model.TileType
 import com.example.game.model.UnitType
@@ -41,16 +46,21 @@ fun GameCanvasView(
     sprites: SpriteSheetBank,
     joystickVelocity: Offset,
     cameraSpeedMultiplier: Float,
+    graphicsQuality: String = "high",
     onHudRefresh: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var frameTick by remember { mutableLongStateOf(0L) }
+    val appContext = LocalContext.current.applicationContext
+    val thirdPartySprites = remember(appContext) { ThirdPartyAtlasBank(appContext) }
+    val citizenSpriteNames = remember { (1..24).map { "medievalUnit_${it.toString().padStart(2, '0')}.png" } }
     var viewSize by remember { mutableStateOf(IntSize(1080, 1920)) }
     var ghostTile by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
+    val qualityLevel = when (graphicsQuality) { "low" -> 1; "medium" -> 2; "ultra" -> 4; else -> 3 }
     val paintBitmap = remember { Paint().apply { isFilterBitmap = false; isAntiAlias = false } }
-    val paintFill = remember { Paint().apply { style = Paint.Style.FILL; isAntiAlias = true } }
-    val paintStroke = remember { Paint().apply { style = Paint.Style.STROKE; strokeWidth = 3f; isAntiAlias = true } }
+    val paintFill = remember(qualityLevel) { Paint().apply { style = Paint.Style.FILL; isAntiAlias = qualityLevel >= 3 } }
+    val paintStroke = remember(qualityLevel) { Paint().apply { style = Paint.Style.STROKE; strokeWidth = 3f; isAntiAlias = qualityLevel >= 3 } }
     val paintText = remember {
         Paint().apply {
             isAntiAlias = true
@@ -204,6 +214,103 @@ fun GameCanvasView(
             }
             paintBitmap.alpha = 255
 
+            // 2b. Natural scenery: distinct pixel silhouettes layered over terrain.
+            for (feature in world.naturalFeatures) {
+                if (feature.tileX !in minTileX - 2..maxTileX + 2 ||
+                    feature.tileY !in minTileY - 2..maxTileY + 2) continue
+                val fogVal = world.fogAt(feature.tileX, feature.tileY)
+                if (fogVal == 0) continue
+                val fx = worldToScreenX(feature.tileX.toFloat() + 0.5f)
+                val fy = worldToScreenY(feature.tileY.toFloat() + 0.5f)
+                val s = tilePx.coerceIn(12f, 90f)
+                paintFill.alpha = if (fogVal == 1) 115 else 255
+                when (feature.type) {
+                    NaturalFeatureType.TREE_OAK, NaturalFeatureType.TREE_CEDAR, NaturalFeatureType.DATE_PALM -> {
+                        val spriteNames = when (feature.type) {
+                            NaturalFeatureType.TREE_OAK -> listOf("foliagePack_004.png", "foliagePack_005.png", "foliagePack_006.png", "foliagePack_007.png", "foliagePack_008.png", "foliagePack_009.png")
+                            NaturalFeatureType.TREE_CEDAR -> listOf("foliagePack_010.png", "foliagePack_011.png", "foliagePack_012.png", "foliagePack_013.png")
+                            else -> listOf("foliagePack_014.png", "foliagePack_015.png", "foliagePack_016.png", "foliagePack_017.png")
+                        }
+                        val spriteName = spriteNames[Math.floorMod(feature.variant, spriteNames.size)]
+                        val rendered = thirdPartySprites.drawFoliage(
+                            spriteName, c, fx, fy + s * 0.42f, s * 1.65f, paintBitmap,
+                            if (fogVal == 1) 115 else 255
+                        )
+                        if (!rendered) {
+
+                        val palm = feature.type == NaturalFeatureType.DATE_PALM
+                        val trunk = if (palm) AndroidColor.rgb(125, 82, 43) else AndroidColor.rgb(91, 61, 35)
+                        val leaves = when (feature.type) {
+                            NaturalFeatureType.TREE_OAK -> AndroidColor.rgb(47, 105, 49)
+                            NaturalFeatureType.TREE_CEDAR -> AndroidColor.rgb(31, 82, 48)
+                            else -> AndroidColor.rgb(49, 126, 62)
+                        }
+                        paintFill.color = trunk
+                        c.drawRect(fx - s * 0.07f, fy - s * 0.10f, fx + s * 0.07f, fy + s * 0.40f, paintFill)
+                        paintFill.color = leaves
+                        if (palm) {
+                            c.drawCircle(fx, fy - s * 0.28f, s * 0.22f, paintFill)
+                            for (k in 0..4) {
+                                val a = k * (Math.PI / 2.5)
+                                c.drawLine(fx, fy - s * 0.28f, fx + kotlin.math.cos(a).toFloat() * s * 0.38f,
+                                    fy - s * 0.28f + kotlin.math.sin(a).toFloat() * s * 0.20f, paintStroke.apply { color = leaves; strokeWidth = s * 0.07f })
+                            }
+                        } else {
+                            c.drawCircle(fx, fy - s * 0.20f, s * (if (feature.type == NaturalFeatureType.TREE_CEDAR) 0.34f else 0.31f), paintFill)
+                            c.drawCircle(fx - s * 0.16f, fy - s * 0.08f, s * 0.22f, paintFill)
+                            c.drawCircle(fx + s * 0.16f, fy - s * 0.08f, s * 0.22f, paintFill)
+                        }
+                        }
+                    }
+                    NaturalFeatureType.FRUIT_BUSH, NaturalFeatureType.BERRY_BUSH -> {
+                        paintFill.color = AndroidColor.rgb(45, 104, 45)
+                        c.drawCircle(fx, fy, s * 0.22f, paintFill)
+                        paintFill.color = if (feature.type == NaturalFeatureType.FRUIT_BUSH) AndroidColor.rgb(222, 90, 43) else AndroidColor.rgb(103, 55, 142)
+                        c.drawCircle(fx - s * 0.10f, fy - s * 0.05f, s * 0.055f, paintFill)
+                        c.drawCircle(fx + s * 0.08f, fy - s * 0.10f, s * 0.055f, paintFill)
+                    }
+                    NaturalFeatureType.REED_BED, NaturalFeatureType.LAKE_REEDS -> {
+                        paintStroke.color = AndroidColor.rgb(102, 139, 66)
+                        paintStroke.strokeWidth = s * 0.045f
+                        for (k in -2..2) c.drawLine(fx + k * s * 0.07f, fy + s * 0.18f,
+                            fx + k * s * 0.09f, fy - s * 0.20f, paintStroke)
+                    }
+                    NaturalFeatureType.WILD_FLOWERS -> {
+                        paintFill.color = AndroidColor.rgb(238, 202, 105)
+                        for (k in -1..1) c.drawCircle(fx + k * s * 0.12f, fy - s * 0.08f, s * 0.045f, paintFill)
+                    }
+                    NaturalFeatureType.ROCK_CLUSTER -> {
+                        paintFill.color = AndroidColor.rgb(112, 111, 105)
+                        c.drawRect(fx - s * 0.22f, fy - s * 0.12f, fx + s * 0.18f, fy + s * 0.16f, paintFill)
+                        c.drawRect(fx - s * 0.08f, fy - s * 0.25f, fx + s * 0.12f, fy + s * 0.04f, paintFill)
+                    }
+                }
+                paintFill.alpha = 255
+            }
+
+            // Mineral seams are visible landmarks; extraction/building rules are added in the economy pass.
+            for (deposit in world.mineralDeposits) {
+                if (deposit.tileX !in minTileX..maxTileX || deposit.tileY !in minTileY..maxTileY) continue
+                if (world.fogAt(deposit.tileX, deposit.tileY) == 0) continue
+                val dx = worldToScreenX(deposit.tileX.toFloat() + 0.5f)
+                val dy = worldToScreenY(deposit.tileY.toFloat() + 0.5f)
+                val r = tilePx * 0.13f
+                paintFill.color = when (deposit.type) {
+                    DepositType.STONE_QUARRY -> AndroidColor.rgb(154, 151, 142)
+                    DepositType.IRON_ORE -> AndroidColor.rgb(116, 87, 75)
+                    DepositType.GOLD_ORE -> AndroidColor.rgb(238, 190, 48)
+                    DepositType.NATURAL_BITUMEN -> AndroidColor.rgb(45, 39, 34)
+                    DepositType.SALT -> AndroidColor.rgb(221, 225, 218)
+                    DepositType.CLAY -> AndroidColor.rgb(164, 103, 70)
+                }
+                c.drawCircle(dx, dy, r, paintFill)
+                c.drawRect(dx - r * 0.7f, dy - r * 0.2f, dx + r * 0.7f, dy + r * 0.45f, paintFill)
+                paintStroke.color = AndroidColor.rgb(54, 45, 35)
+                paintStroke.strokeWidth = 1.5f
+                c.drawCircle(dx, dy, r, paintStroke)
+            }
+            paintFill.alpha = 255
+
             // 3. Ancient neutral villages
             for (v in world.villages) {
                 if (v.tileX < minTileX - 3 || v.tileX > maxTileX + 3 ||
@@ -242,7 +349,7 @@ fun GameCanvasView(
                 }
             }
 
-            // 4. Wild animals (gazelles & camels)
+            // 4. Wild animals: use the imported animal atlas where a matching species exists.
             for (a in world.animals) {
                 val tx = a.x.toInt()
                 val ty = a.y.toInt()
@@ -252,12 +359,41 @@ fun GameCanvasView(
                 val sy = worldToScreenY(a.y)
                 val halfS = tilePx * 0.42f
                 val bob = abs(sin(a.animPhase)) * 3f
-                val bmp = sprites.getAnimal(a.kind)
+                val spriteName = when (a.kind) {
+                    2 -> "moose.png"
+                    3 -> "pig.png"
+                    4 -> "goat.png"
+                    5 -> "horse.png"
+                    6 -> "cow.png"
+                    7 -> "bear.png"
+                    8 -> "dog.png"
+                    9 -> "chicken.png"
+                    10 -> "rabbit.png"
+                    11 -> "buffalo.png"
+                    12 -> "duck.png"
+                    else -> null // Original gazelle and camel sprites remain the fallback.
+                }
                 c.save()
                 if (a.facingLeft) c.scale(-1f, 1f, sx, sy)
-                dstRect.set(sx - halfS, sy - halfS - bob, sx + halfS, sy + halfS - bob)
-                c.drawBitmap(bmp, null, dstRect, paintBitmap)
+                val rendered = spriteName?.let {
+                    thirdPartySprites.drawAnimalFitted(
+                        it, c, sx, sy + halfS * 0.48f - bob,
+                        halfS * 2.15f, halfS * 1.95f, paintBitmap
+                    )
+                } ?: false
+                if (!rendered) {
+                    val bmp = sprites.getAnimal(a.kind)
+                    dstRect.set(sx - halfS, sy - halfS - bob, sx + halfS, sy + halfS - bob)
+                    c.drawBitmap(bmp, null, dstRect, paintBitmap)
+                }
                 c.restore()
+                if (a.isTamed && a.ownerFaction == Faction.PLAYER) {
+                    paintFill.color = AndroidColor.rgb(110, 220, 130)
+                    c.drawCircle(sx, sy + halfS * 0.55f, (3.5f * simulation.zoom).coerceIn(2f, 6f), paintFill)
+                } else if (a.kind == 13 || a.kind == 14) {
+                    paintFill.color = AndroidColor.argb(190, 220, 65, 50)
+                    c.drawCircle(sx, sy - halfS * 0.45f, (3.5f * simulation.zoom).coerceIn(2f, 6f), paintFill)
+                }
             }
 
             // 5. Buildings (depth-sorted by Y)
@@ -282,11 +418,35 @@ fun GameCanvasView(
                     c.drawRect(sx - 4f, sy - 4f, sx + w + 4f, sy + h + 4f, paintStroke)
                 }
 
-                // Draw pixel art building sprite
-                val bmp = sprites.getBuilding(b.type, b.era, b.faction)
-                dstRect.set(sx, sy - h * 0.14f, sx + w, sy + h)
+                // Prefer the imported RTS structure art; retain the era/faction sprite as fallback.
+                val medievalSprite = when (b.type) {
+                    BuildingType.HOUSE -> "medievalStructure_01.png"
+                    BuildingType.WAREHOUSE -> "medievalStructure_02.png"
+                    BuildingType.FARM -> "medievalStructure_03.png"
+                    BuildingType.MILL -> "medievalStructure_04.png"
+                    BuildingType.BAKERY -> "medievalStructure_05.png"
+                    BuildingType.WOODCUTTER -> "medievalStructure_06.png"
+                    BuildingType.STONE_MINE -> "medievalStructure_07.png"
+                    BuildingType.IRON_MINE -> "medievalStructure_08.png"
+                    BuildingType.BLACKSMITH -> "medievalStructure_09.png"
+                    BuildingType.BARRACKS -> "medievalStructure_10.png"
+                    BuildingType.STABLE -> "medievalStructure_11.png"
+                    BuildingType.WATCHTOWER -> "medievalStructure_12.png"
+                    BuildingType.WALL -> "medievalStructure_13.png"
+                    BuildingType.GATE -> "medievalStructure_14.png"
+                    BuildingType.PALACE -> "medievalStructure_15.png"
+                }
                 paintBitmap.alpha = if (b.isConstructed) 255 else 155
-                c.drawBitmap(bmp, null, dstRect, paintBitmap)
+                val rendered = thirdPartySprites.drawMedievalFitted(
+                    medievalSprite, c, sx + w / 2f, sy + h,
+                    w * 1.18f, h * 1.22f, paintBitmap,
+                    if (b.isConstructed) 255 else 155
+                )
+                if (!rendered) {
+                    val bmp = sprites.getBuilding(b.type, b.era, b.faction)
+                    dstRect.set(sx, sy - h * 0.14f, sx + w, sy + h)
+                    c.drawBitmap(bmp, null, dstRect, paintBitmap)
+                }
                 paintBitmap.alpha = 255
 
                 // Construction scaffolding bar
@@ -313,6 +473,85 @@ fun GameCanvasView(
                     paintText.color = AndroidColor.rgb(246, 214, 123)
                     paintText.textSize = (15f * simulation.zoom).coerceIn(11f, 22f)
                     c.drawText("★".repeat(b.level), sx + w / 2f, sy - 14f, paintText)
+                }
+            }
+
+            // 5b. Civic quarter: use the imported medieval structure atlas and readable service labels.
+            for (structure in world.cityStructures) {
+                if (structure.tileX !in minTileX - 2..maxTileX + 2 ||
+                    structure.tileY !in minTileY - 2..maxTileY + 2 ||
+                    world.fogAt(structure.tileX, structure.tileY) == 0) continue
+                val sx = worldToScreenX(structure.tileX.toFloat())
+                val sy = worldToScreenY(structure.tileY.toFloat())
+                val w = tilePx * 1.65f
+                val h = tilePx * 1.55f
+                val sprite = when (structure.type) {
+                    CityBuildingType.ROYAL_OFFICE -> "medievalStructure_06.png"
+                    CityBuildingType.PRISON -> "medievalStructure_13.png"
+                    CityBuildingType.AMUSEMENT_GARDEN -> "medievalStructure_03.png"
+                    CityBuildingType.CIRCUS -> "medievalStructure_11.png"
+                    CityBuildingType.HOSPITAL -> "medievalStructure_02.png"
+                    CityBuildingType.PHARMACY -> "medievalStructure_04.png"
+                    CityBuildingType.FIRE_STATION -> "medievalStructure_08.png"
+                    CityBuildingType.WELL -> "medievalStructure_01.png"
+                    CityBuildingType.WATER_CISTERN -> "medievalStructure_07.png"
+                    CityBuildingType.MOSQUE -> "medievalStructure_15.png"
+                }
+                val rendered = sprite?.let {
+                    thirdPartySprites.drawMedievalFitted(it, c, sx + w / 2f, sy + h,
+                        w, h, paintBitmap, if (world.fogAt(structure.tileX, structure.tileY) == 1) 130 else 255)
+                } ?: false
+                if (!rendered) {
+                    paintFill.color = AndroidColor.rgb(126, 91, 61)
+                    c.drawRect(sx + tilePx * 0.18f, sy + tilePx * 0.45f,
+                        sx + tilePx * 1.45f, sy + tilePx * 1.45f, paintFill)
+                    paintFill.color = AndroidColor.rgb(93, 52, 38)
+                    c.drawRect(sx + tilePx * 0.10f, sy + tilePx * 0.35f,
+                        sx + tilePx * 1.55f, sy + tilePx * 0.60f, paintFill)
+                }
+                if (simulation.zoom >= 0.72f) {
+                    paintText.color = AndroidColor.rgb(250, 235, 202)
+                    paintText.textSize = (12f * simulation.zoom).coerceIn(9f, 16f)
+                    c.drawText(structure.type.labelFa, sx + w / 2f, sy - 3f, paintText)
+                }
+            }
+
+            // Civilians are non-combatants: children are smaller and never selected as military units.
+            for (citizen in world.cityCitizens) {
+                val tx = citizen.x.toInt()
+                val ty = citizen.y.toInt()
+                if (tx !in minTileX..maxTileX || ty !in minTileY..maxTileY || world.fogAt(tx, ty) < 2) continue
+                val sx = worldToScreenX(citizen.x)
+                val sy = worldToScreenY(citizen.y)
+                val child = citizen.kind.name == "CHILD"
+                val spriteScale = tilePx * if (child) 0.72f else 1.02f
+                val spriteIndex = Math.floorMod(citizen.id, citizenSpriteNames.size)
+                val spriteName = citizenSpriteNames[spriteIndex]
+                paintFill.color = AndroidColor.argb(90, 20, 15, 12)
+                c.drawOval(sx - spriteScale * 0.34f, sy - spriteScale * 0.02f,
+                    sx + spriteScale * 0.34f, sy + spriteScale * 0.18f, paintFill)
+                val renderedCitizen = thirdPartySprites.drawMedievalFitted(
+                    spriteName, c, sx, sy + spriteScale * 0.10f,
+                    spriteScale * 0.82f, spriteScale * 1.10f, paintBitmap
+                )
+                if (!renderedCitizen) {
+                    val coat = when (citizen.profession.name) {
+                        "OFFICIAL" -> AndroidColor.rgb(190, 145, 55)
+                        "THIEF" -> AndroidColor.rgb(85, 66, 94)
+                        "FIREFIGHTER" -> AndroidColor.rgb(165, 65, 48)
+                        "PHYSICIAN", "PHARMACIST" -> AndroidColor.rgb(75, 135, 125)
+                        else -> AndroidColor.rgb(128, 95, 65)
+                    }
+                    paintFill.color = coat
+                    c.drawRect(sx - spriteScale * 0.22f, sy - spriteScale * 0.35f,
+                        sx + spriteScale * 0.22f, sy + spriteScale * 0.18f, paintFill)
+                    paintFill.color = AndroidColor.rgb(215, 174, 132)
+                    c.drawCircle(sx, sy - spriteScale * 0.52f, spriteScale * 0.16f, paintFill)
+                }
+                if (citizen.isDetained) {
+                    paintText.color = AndroidColor.rgb(245, 100, 80)
+                    paintText.textSize = (10f * simulation.zoom).coerceIn(8f, 13f)
+                    c.drawText("بازداشت", sx, sy - spriteScale, paintText)
                 }
             }
 
@@ -345,12 +584,30 @@ fun GameCanvasView(
                     c.drawOval(sx - halfS * 0.85f, sy - halfS * 0.25f, sx + halfS * 0.85f, sy + halfS * 0.55f, paintStroke)
                 }
 
-                val bmp = sprites.getUnit(u.type, u.era, u.faction)
+                val visualStyle = if (u.appearanceId >= 0) u.appearanceId else (kotlin.math.abs(u.id) % 5)
+                val bmp = sprites.getUnit(u.type, u.era, u.faction, visualStyle)
                 c.save()
                 if (u.facingLeft) c.scale(-1f, 1f, sx, sy)
                 dstRect.set(sx - halfS, sy - halfS * 1.15f - bob, sx + halfS, sy + halfS * 0.45f - bob)
                 c.drawBitmap(bmp, null, dstRect, paintBitmap)
                 c.restore()
+
+                // Gold pixel crown makes the enemy lord readable at normal RTS zoom.
+                if (u.guardBuildingId == GameSimulation.ENEMY_LORD_MARKER || u.guardBuildingId == GameSimulation.PLAYER_LORD_MARKER) {
+                    val crownY = sy - halfS * 1.48f - bob
+                    val crownW = halfS * 0.95f
+                    paintFill.color = AndroidColor.rgb(255, 202, 62)
+                    c.drawRect(sx - crownW, crownY + 5f, sx + crownW, crownY + 10f, paintFill)
+                    c.drawRect(sx - crownW, crownY + 2f, sx - crownW * 0.55f, crownY + 7f, paintFill)
+                    c.drawRect(sx - crownW * 0.18f, crownY - 1f, sx + crownW * 0.18f, crownY + 7f, paintFill)
+                    c.drawRect(sx + crownW * 0.55f, crownY + 2f, sx + crownW, crownY + 7f, paintFill)
+                    paintStroke.color = AndroidColor.rgb(111, 65, 20)
+                    paintStroke.strokeWidth = 1.5f
+                    c.drawRect(sx - crownW, crownY + 5f, sx + crownW, crownY + 10f, paintStroke)
+                    paintText.color = AndroidColor.rgb(255, 226, 145)
+                    paintText.textSize = (14f * simulation.zoom).coerceIn(9f, 18f)
+                    c.drawText(if (u.guardBuildingId == GameSimulation.PLAYER_LORD_MARKER) "شاه شما" else "شاه", sx, crownY - 5f, paintText)
+                }
 
                 // Carry resource sack badge above workers
                 if (u.type == UnitType.WORKER && u.carryAmount > 0 && u.carryType != null) {
@@ -391,7 +648,9 @@ fun GameCanvasView(
             }
 
             // 8. Particles (fire, smoke, sparks, dust, rubble)
-            for (pt in simulation.particles) {
+            if (qualityLevel >= 2) for ((particleIndex, pt) in simulation.particles.withIndex()) {
+                if (qualityLevel == 2 && particleIndex % 2 != 0) continue
+                if (qualityLevel == 3 && particleIndex % 6 == 0) continue
                 val sx = worldToScreenX(pt.x)
                 val sy = worldToScreenY(pt.y)
                 val alpha = ((pt.life / pt.maxLife).coerceIn(0f, 1f) * 235).toInt()
@@ -435,7 +694,7 @@ fun GameCanvasView(
                 c.drawRect(0f, 0f, size.width, size.height, paintFill)
 
                 // Warm torch halos around player palaces & watchtowers
-                for (b in visibleBuildings) {
+                if (qualityLevel >= 3) for (b in visibleBuildings) {
                     if (b.type == BuildingType.PALACE || b.type == BuildingType.WATCHTOWER || b.type == BuildingType.BLACKSMITH || b.type == BuildingType.BAKERY) {
                         val bx = worldToScreenX(b.centerX)
                         val by = worldToScreenY(b.centerY)

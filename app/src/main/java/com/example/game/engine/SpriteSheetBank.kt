@@ -39,8 +39,8 @@ class SpriteSheetBank {
             }
         }
         // Generate wild animals
-        animalSprites[0] = createAnimalBitmap(0) // Gazelle
-        animalSprites[1] = createAnimalBitmap(1) // Camel
+        // Native procedural fallback sprites for wildlife species not present in the imported atlas.
+        for (kind in 0..14) animalSprites[kind] = createAnimalBitmap(kind)
         // Village sprite
         villageSprite = createVillageBitmap()
 
@@ -75,8 +75,13 @@ class SpriteSheetBank {
     fun getBuilding(type: BuildingType, era: HistoricalEra, faction: Faction): Bitmap =
         buildingSprites[buildingKey(type, era, if (faction == Faction.ENEMY) Faction.ENEMY else Faction.PLAYER)]!!
 
-    fun getUnit(type: UnitType, era: HistoricalEra, faction: Faction): Bitmap =
-        unitSprites[unitKey(type, era, if (faction == Faction.ENEMY) Faction.ENEMY else Faction.PLAYER)]!!
+    fun getUnit(type: UnitType, era: HistoricalEra, faction: Faction, appearanceId: Int = 0): Bitmap {
+        val safeFaction = if (faction == Faction.ENEMY) Faction.ENEMY else Faction.PLAYER
+        val baseKey = unitKey(type, era, safeFaction)
+        if (appearanceId <= 0) return unitSprites[baseKey]!!
+        val styleKey = baseKey + (appearanceId.coerceIn(0, 4) + 1) * 1000
+        return unitSprites.getOrPut(styleKey) { createUnitBitmap(type, era, safeFaction, appearanceId) }
+    }
 
     fun getAnimal(kind: Int): Bitmap = animalSprites[kind] ?: animalSprites[0]!!
 
@@ -245,12 +250,29 @@ class SpriteSheetBank {
             px(c, p, 8, 8, 1, 3, 0xFF6E4E2E.toInt())
             dot(c, p, 10, 1, 0xFF47321C.toInt())
             dot(c, p, 11, 2, 0xFF47321C.toInt())
+        } else if (kind == 13) {
+            // Wolf: grey body, pointed muzzle, dark legs and tail.
+            px(c, p, 2, 5, 8, 4, 0xFF777D83.toInt())
+            px(c, p, 8, 3, 4, 4, 0xFF969CA1.toInt())
+            px(c, p, 10, 2, 2, 2, 0xFF565C62.toInt())
+            px(c, p, 1, 5, 3, 2, 0xFF565C62.toInt())
+            px(c, p, 3, 9, 1, 3, 0xFF3D4146.toInt())
+            px(c, p, 8, 9, 1, 3, 0xFF3D4146.toInt())
+            dot(c, p, 11, 4, 0xFF1E2022.toInt())
+        } else if (kind == 14) {
+            // Lion: tawny body and dark pixel mane.
+            px(c, p, 3, 5, 8, 4, 0xFFD49A43.toInt())
+            px(c, p, 7, 2, 5, 6, 0xFF9B552A.toInt())
+            px(c, p, 10, 3, 3, 3, 0xFFE5B75E.toInt())
+            px(c, p, 4, 9, 1, 3, 0xFF71451F.toInt())
+            px(c, p, 9, 9, 1, 3, 0xFF71451F.toInt())
+            dot(c, p, 12, 4, 0xFF2B2118.toInt())
         } else {
-            // Desert Camel
+            // Desert Camel fallback
             px(c, p, 3, 5, 8, 4, 0xFFD1A05E.toInt())
-            px(c, p, 5, 3, 4, 2, 0xFFBA8A4A.toInt()) // hump
-            px(c, p, 10, 2, 2, 5, 0xFFD1A05E.toInt()) // neck
-            px(c, p, 11, 1, 3, 2, 0xFFE0B475.toInt()) // head
+            px(c, p, 5, 3, 4, 2, 0xFFBA8A4A.toInt())
+            px(c, p, 10, 2, 2, 5, 0xFFD1A05E.toInt())
+            px(c, p, 11, 1, 3, 2, 0xFFE0B475.toInt())
             px(c, p, 3, 9, 1, 3, 0xFF7D5930.toInt())
             px(c, p, 9, 9, 1, 3, 0xFF7D5930.toInt())
         }
@@ -548,7 +570,8 @@ class SpriteSheetBank {
     private fun createUnitBitmap(
         type: UnitType,
         era: HistoricalEra,
-        faction: Faction
+        faction: Faction,
+        appearanceId: Int = 0
     ): Bitmap {
         val isLarge = type == UnitType.WAR_ELEPHANT || type == UnitType.CHARIOT || type == UnitType.CAVALRY
         val size = when (type) {
@@ -560,13 +583,35 @@ class SpriteSheetBank {
         val (bmp, c) = newPixelBitmap(size, size)
         val p = Paint().apply { isAntiAlias = false }
 
-        val mainColor = if (faction == Faction.PLAYER) {
-            if (era == HistoricalEra.ACHAEMENID) 0xFFC63939.toInt() else 0xFF1B8A91.toInt()
-        } else {
-            0xFF5A2A66.toInt()
+        val playerPalette = when (appearanceId.coerceIn(0, 4)) {
+            1 -> 0xFF285A9B.toInt()
+            2 -> 0xFF24734B.toInt()
+            3 -> 0xFF713A83.toInt()
+            4 -> 0xFFB88A28.toInt()
+            else -> if (era == HistoricalEra.ACHAEMENID) 0xFFC63939.toInt() else 0xFF1B8A91.toInt()
         }
-        val trimGold = if (faction == Faction.PLAYER) 0xFFE6B33E.toInt() else 0xFFFF7043.toInt()
-        val skin = 0xFFD9A679.toInt()
+        val enemyPalette = when (appearanceId.coerceIn(0, 4)) {
+            1 -> 0xFF405A91.toInt()
+            2 -> 0xFF386B52.toInt()
+            3 -> 0xFF79416F.toInt()
+            4 -> 0xFF9A742C.toInt()
+            else -> 0xFF5A2A66.toInt()
+        }
+        val mainColor = if (faction == Faction.PLAYER) playerPalette else enemyPalette
+        val trimGold = when (appearanceId.coerceIn(0, 4)) {
+            1 -> 0xFFD7E5F5.toInt()
+            2 -> 0xFFFFD166.toInt()
+            3 -> 0xFFE8B7F0.toInt()
+            4 -> 0xFFFFE08A.toInt()
+            else -> if (faction == Faction.PLAYER) 0xFFE6B33E.toInt() else 0xFFFF7043.toInt()
+        }
+        val skin = when (appearanceId.coerceIn(0, 4)) {
+            1 -> 0xFFC88B62.toInt()
+            2 -> 0xFFE0B68A.toInt()
+            3 -> 0xFFB97850.toInt()
+            4 -> 0xFFD5A078.toInt()
+            else -> 0xFFD9A679.toInt()
+        }
         val steel = 0xFFD2DCE8.toInt()
         val brown = 0xFF6E4728.toInt()
         val shadow = 0x55000000

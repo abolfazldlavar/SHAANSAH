@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,7 +59,8 @@ fun TitleScreen(
     onNewGame: () -> Unit,
     onContinue: () -> Unit,
     onOpenLoad: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    language: String = "fa"
 ) {
     val previewPainter = if (LocalInspectionMode.current) {
         painterResource(R.drawable.img_title_hero_1798286196981)
@@ -103,7 +105,7 @@ fun TitleScreen(
             // Top Royal Emblem Badge
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "ایران باستان  •  استراتژی پیکسلی آفلاین",
+                    text = when (language) { "en" -> "ANCIENT PERSIA  •  OFFLINE PIXEL STRATEGY"; "ar" -> "بلاد فارس القديمة  •  استراتيجية دون اتصال"; else -> "ایران باستان  •  استراتژی پیکسلی آفلاین" },
                     style = MaterialTheme.typography.labelLarge,
                     color = TurquoiseLight,
                     modifier = Modifier
@@ -148,7 +150,7 @@ fun TitleScreen(
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("آغاز بازی جدید", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(when (language) { "en" -> "Start New Game"; "ar" -> "بدء لعبة جديدة"; else -> "آغاز بازی جدید" }, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
 
                 if (hasSavedGame) {
@@ -166,7 +168,7 @@ fun TitleScreen(
                     ) {
                         Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("ادامه آخرین ذخیره", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(when (language) { "en" -> "Continue Latest Save"; "ar" -> "متابعة آخر حفظ"; else -> "ادامه آخرین ذخیره" }, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -189,7 +191,7 @@ fun TitleScreen(
                     ) {
                         Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("بارگذاری", fontSize = 14.sp)
+                        Text(when (language) { "en" -> "Load"; "ar" -> "تحميل"; else -> "بارگذاری" }, fontSize = 14.sp)
                     }
                     OutlinedButton(
                         onClick = onOpenSettings,
@@ -206,13 +208,13 @@ fun TitleScreen(
                     ) {
                         Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("تنظیمات", fontSize = 14.sp)
+                        Text(when (language) { "en" -> "Settings"; "ar" -> "الإعدادات"; else -> "تنظیمات" }, fontSize = 14.sp)
                     }
                 }
 
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "دو دوره هخامنشی و ساسانی  •  ۱۵ ساختمان  •  اجرای کاملاً آفلاین",
+                    text = when (language) { "en" -> "Achaemenid & Sassanid eras  •  15 buildings  •  Fully offline"; "ar" -> "العصر الأخميني والساساني  •  ١٥ مبنى  •  تعمل دون اتصال"; else -> "دو دوره هخامنشی و ساسانی  •  ۱۵ ساختمان  •  اجرای کاملاً آفلاین" },
                     style = MaterialTheme.typography.labelMedium,
                     color = SandstoneMuted
                 )

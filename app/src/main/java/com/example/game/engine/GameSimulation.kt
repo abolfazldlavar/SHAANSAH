@@ -2,10 +2,18 @@ package com.example.game.engine
 
 import android.graphics.Color
 import com.example.game.model.Building
+import com.example.game.model.CitizenKind
+import com.example.game.model.CivilianProfession
+import com.example.game.model.CityBuildingType
+import com.example.game.model.CityIncident
+import com.example.game.model.CityIncidentType
+import com.example.game.model.CityStructure
 import com.example.game.model.BuildingType
 import com.example.game.model.Faction
 import com.example.game.model.FloatingText
 import com.example.game.model.GameHudState
+import com.example.game.model.GameMode
+import com.example.game.model.CharacterStyle
 import com.example.game.model.GameOutcome
 import com.example.game.model.HistoricalEra
 import com.example.game.model.NeutralVillage
@@ -17,6 +25,7 @@ import com.example.game.model.ResourceCost
 import com.example.game.model.ResourceNode
 import com.example.game.model.ResourcePool
 import com.example.game.model.ResourceType
+import com.example.game.model.StoreGrant
 import com.example.game.model.TileType
 import com.example.game.model.Unit
 import com.example.game.model.UnitType
@@ -55,6 +64,8 @@ class GameSimulation(
         const val MAX_ENEMY_UNITS = 40
         const val MAX_PARTICLES = 180
         const val DAY_DURATION_SEC = 160f
+        const val ENEMY_LORD_MARKER = -7777
+        const val PLAYER_LORD_MARKER = -7778
     }
 
     var era: HistoricalEra = initialEra
@@ -69,15 +80,27 @@ class GameSimulation(
 
     // Economy & Time
     var resources: ResourcePool = ResourcePool(wood = 300, stone = 200, iron = 80, food = 260)
+    var goldCoins: Int = 650
+        private set
+    var weaponTier: Int = 0
+        private set
+    val appliedStorePurchaseIds: MutableSet<String> = linkedSetOf()
     var enemyResources: ResourcePool = ResourcePool(wood = 200, stone = 150, iron = 80, food = 200)
     var dayNumber: Int = 1
     var timeOfDay: Float = 0.30f // pleasant morning start
     var isPaused: Boolean = false
     var speedMultiplier: Int = 1
     var outcome: GameOutcome = GameOutcome.ONGOING
+    var gameMode: GameMode = GameMode.CONQUEST
+        private set
+    var characterStyle: CharacterStyle = CharacterStyle.PERSIAN_RED
+        private set
+    var campaignStage: Int = 1
+        private set
 
     // UI selection & modes
     var placementBuilding: BuildingType? = null
+    var placementCityBuilding: CityBuildingType? = null
     var activeOrderMode: OrderType? = null
     var selectedBuildingId: Int = -1
 
@@ -90,10 +113,14 @@ class GameSimulation(
     var nextEntityId: Int = 1000
     private var fogTimer: Float = 0f
     private var upkeepTimer: Float = 0f
+    private var cityIncidentTimer: Float = 22f
+    private var cityIncidentId: Int = 2000
     private var smokeTimer: Float = 0f
     private var enemyTrainTimer: Float = 14f
     var nextRaidTimer: Float = 85f
     private var raidWave: Int = 0
+    var enemyLordSpawned: Boolean = false
+        private set
     private var statusMessageFa: String? = null
     private var statusTimer: Float = 0f
     private var alertFa: String? = null
@@ -105,9 +132,34 @@ class GameSimulation(
         resetNewGame(initialEra)
     }
 
-    fun resetNewGame(newEra: HistoricalEra, seed: Long = System.currentTimeMillis()) {
+    fun resetNewGame(
+        newEra: HistoricalEra,
+        seed: Long = System.currentTimeMillis(),
+        mode: GameMode = GameMode.CONQUEST,
+        style: CharacterStyle = CharacterStyle.PERSIAN_RED,
+        stage: Int = 1
+    ) {
         era = newEra
+        gameMode = mode
+        characterStyle = style
+        campaignStage = stage.coerceIn(1, 10)
         world = WorldGenerator.generate(newEra, seed)
+        if (mode == GameMode.SANDBOX) {
+            world.buildings.removeAll { it.faction == Faction.ENEMY }
+            world.units.removeAll { it.faction == Faction.ENEMY }
+        }
+        val playerPalace = world.buildings.firstOrNull { it.faction == Faction.PLAYER && it.type == BuildingType.PALACE }
+        if (playerPalace != null) {
+            val heroType = UnitType.ARMORED
+            world.units.add(Unit(
+                id = 999, type = heroType, faction = Faction.PLAYER,
+                x = playerPalace.centerX + 2.2f, y = playerPalace.centerY + 1.4f,
+                hp = heroType.maxHp * 2.5f, maxHp = heroType.maxHp * 2.5f,
+                era = newEra, order = OrderType.DEFEND,
+                targetX = playerPalace.centerX, targetY = playerPalace.centerY,
+                guardBuildingId = PLAYER_LORD_MARKER, appearanceId = style.ordinal
+            ))
+        }
         cameraX = 20f
         cameraY = 74f
         zoom = 1.05f
@@ -116,6 +168,9 @@ class GameSimulation(
         } else {
             ResourcePool(wood = 280, stone = 250, iron = 110, food = 250)
         }
+        goldCoins = 650
+        weaponTier = 0
+        appliedStorePurchaseIds.clear()
         enemyResources = ResourcePool(wood = 220, stone = 160, iron = 90, food = 220)
         dayNumber = 1
         timeOfDay = 0.30f
@@ -123,16 +178,20 @@ class GameSimulation(
         speedMultiplier = 1
         outcome = GameOutcome.ONGOING
         placementBuilding = null
+        placementCityBuilding = null
         activeOrderMode = null
         selectedBuildingId = -1
         projectiles.clear()
         particles.clear()
         floatingTexts.clear()
         nextEntityId = 1000
-        enemyTrainTimer = 15f
-        nextRaidTimer = 85f
+        enemyTrainTimer = (15f - (campaignStage - 1) * 1.5f).coerceAtLeast(7f)
+        nextRaidTimer = if (mode == GameMode.CAMPAIGN) (85f - (campaignStage - 1) * 9f).coerceAtLeast(28f) else 85f
         raidWave = 0
+        enemyLordSpawned = false
         upkeepTimer = 0f
+        cityIncidentTimer = 22f
+        cityIncidentId = 2000
         fogTimer = 0f
         statusMessageFa = "به قلمرو ${newEra.titleFa} خوش آمدید! کاخ را بسازید و ارتش بیارایید."
         statusTimer = 5f
@@ -154,22 +213,39 @@ class GameSimulation(
         loadedNextRaid: Float,
         loadedRaidWave: Int,
         loadedNextEntityId: Int,
-        loadedOutcome: GameOutcome
+        loadedEnemyLordSpawned: Boolean,
+        loadedGameMode: GameMode,
+        loadedCharacterStyle: CharacterStyle,
+        loadedCampaignStage: Int,
+        loadedOutcome: GameOutcome,
+        loadedGoldCoins: Int = 650,
+        loadedWeaponTier: Int = 0,
+        loadedPurchaseIds: Set<String> = emptySet()
     ) {
         era = loadedEra
         world = loadedWorld
+        cityIncidentId = maxOf(2000, (world.cityIncidents.maxOfOrNull { it.id } ?: 1999) + 1)
         cameraX = camX
         cameraY = camY
         zoom = loadedZoom.coerceIn(0.45f, 2.2f)
         resources = loadedResources
+        goldCoins = loadedGoldCoins.coerceAtLeast(0)
+        weaponTier = loadedWeaponTier.coerceIn(0, 5)
+        appliedStorePurchaseIds.clear()
+        appliedStorePurchaseIds.addAll(loadedPurchaseIds)
         enemyResources = loadedEnemyResources
         dayNumber = loadedDay
         timeOfDay = loadedTimeOfDay
         nextRaidTimer = loadedNextRaid
         raidWave = loadedRaidWave
         nextEntityId = loadedNextEntityId
+        enemyLordSpawned = loadedEnemyLordSpawned
+        gameMode = loadedGameMode
+        characterStyle = loadedCharacterStyle
+        campaignStage = loadedCampaignStage.coerceIn(1, 10)
         outcome = loadedOutcome
         placementBuilding = null
+        placementCityBuilding = null
         activeOrderMode = null
         selectedBuildingId = -1
         projectiles.clear()
@@ -202,6 +278,42 @@ class GameSimulation(
     fun hasConstructedBuilding(type: BuildingType, faction: Faction = Faction.PLAYER): Boolean =
         world.buildings.any { it.faction == faction && it.type == type && it.isConstructed }
 
+    fun playerPalace(): Building? = world.buildings.firstOrNull {
+        it.faction == Faction.PLAYER && it.type == BuildingType.PALACE
+    }
+
+    fun playerPalaceLevel(): Int = playerPalace()?.level ?: 1
+
+    fun isBuildingUnlocked(type: BuildingType): Boolean = type.requiredCastleLevel <= playerPalaceLevel()
+
+    fun castleUpgradeBlockedBuildings(): Int {
+        val palace = playerPalace() ?: return 0
+        return world.buildings.count {
+            it.faction == Faction.PLAYER && it.type != BuildingType.PALACE &&
+                (!it.isConstructed || it.level < palace.level)
+        }
+    }
+
+    fun castleUpgradeReward(newCastleLevel: Int): ResourcePool {
+        val level = newCastleLevel.coerceIn(2, 20)
+        return ResourcePool(
+            wood = 90 + level * 28,
+            stone = 70 + level * 24,
+            iron = 20 + level * 9,
+            food = 120 + level * 45
+        )
+    }
+
+    fun canUpgradeBuilding(building: Building?): Boolean {
+        if (building == null || building.faction != Faction.PLAYER || !building.isConstructed || building.level >= 20) return false
+        val palace = playerPalace() ?: return false
+        return if (building.type == BuildingType.PALACE) {
+            building.id == palace.id && building.level == palace.level && castleUpgradeBlockedBuildings() == 0
+        } else {
+            building.level < palace.level
+        }
+    }
+
     fun canPlaceBuilding(type: BuildingType, tileX: Int, tileY: Int): Boolean {
         val fp = type.footprint
         if (tileX < 2 || tileY < 2 || tileX + fp >= world.width - 2 || tileY + fp >= world.height - 2) return false
@@ -218,6 +330,11 @@ class GameSimulation(
             !(tileX + fp <= b.tileX || tileX >= b.tileX + bfp || tileY + fp <= b.tileY || tileY >= b.tileY + bfp)
         }
         if (overlapsBuilding) return false
+        val overlapsCivic = world.cityStructures.any { s ->
+            !(tileX + fp <= s.tileX || tileX >= s.tileX + 2 ||
+                tileY + fp <= s.tileY || tileY >= s.tileY + 2)
+        }
+        if (overlapsCivic) return false
 
         // No overlap with resource nodes unless it's a mine
         if (type != BuildingType.STONE_MINE && type != BuildingType.IRON_MINE && type != BuildingType.WOODCUTTER) {
@@ -230,6 +347,16 @@ class GameSimulation(
     }
 
     fun placeBuilding(type: BuildingType, tileX: Int, tileY: Int): Boolean {
+        if (type == BuildingType.PALACE && playerPalace() != null) {
+            showStatus("قلعه اصلی قلمرو از قبل ساخته شده است.")
+            onSoundEvent?.invoke(SoundEvent.ERROR)
+            return false
+        }
+        if (!isBuildingUnlocked(type)) {
+            showStatus("برای ساخت ${type.eraDisplayLabel(era)} ابتدا قلعه را به سطح ${type.requiredCastleLevel} ارتقا دهید.")
+            onSoundEvent?.invoke(SoundEvent.ERROR)
+            return false
+        }
         if (!resources.let { type.cost.canAfford(it) }) {
             showStatus("منابع کافی برای ساخت ${type.eraDisplayLabel(era)} ندارید!")
             onSoundEvent?.invoke(SoundEvent.ERROR)
@@ -273,28 +400,112 @@ class GameSimulation(
         val idx = world.buildings.indexOfFirst { it.id == selectedBuildingId && it.faction == Faction.PLAYER }
         if (idx < 0) return false
         val b = world.buildings[idx]
+        val palace = playerPalace()
+        if (palace == null) {
+            showStatus("قلعه اصلی پیدا نشد.")
+            return false
+        }
         if (!b.canUpgrade) {
             showStatus("این ساختمان به حداکثر سطح ارتقا رسیده است.")
             return false
         }
+        if (b.type == BuildingType.PALACE) {
+            val blocked = castleUpgradeBlockedBuildings()
+            if (blocked > 0) {
+                showStatus("برای ارتقای قلعه، $blocked ساختمان را به سطح ${b.level} برسانید و ساخت‌وسازهای ناتمام را تکمیل کنید.")
+                onSoundEvent?.invoke(SoundEvent.ERROR)
+                return false
+            }
+        } else if (b.level >= palace.level) {
+            showStatus("ابتدا قلعه اصلی را به سطح ${b.level + 1} ارتقا دهید.")
+            onSoundEvent?.invoke(SoundEvent.ERROR)
+            return false
+        }
         val cost = b.type.upgradeCost(b.level)
+        val goldCost = b.type.goldUpgradeCost(b.level)
+        if (goldCoins < goldCost) {
+            showStatus("سکه طلای کافی ندارید؛ هزینه این ارتقا $goldCost سکه است.")
+            onSoundEvent?.invoke(SoundEvent.ERROR)
+            return false
+        }
         if (!cost.canAfford(resources)) {
             showStatus("منابع کافی برای ارتقای ساختمان ندارید!")
             onSoundEvent?.invoke(SoundEvent.ERROR)
             return false
         }
         resources -= cost
+        goldCoins -= goldCost
         val newLevel = b.level + 1
-        val newMaxHp = b.type.maxHp * (1f + 0.45f * (newLevel - 1))
+        val newMaxHp = b.type.maxHp * (1f + 0.12f * (newLevel - 1))
         world.buildings[idx] = b.copy(
             level = newLevel,
             maxHp = newMaxHp,
             hp = newMaxHp
         )
+        if (b.type == BuildingType.PALACE) {
+            val reward = castleUpgradeReward(newLevel)
+            resources += reward
+            val goldReward = 150 + newLevel * 75
+            goldCoins += goldReward
+            showStatus("قلعه به سطح $newLevel رسید! پاداش سلطنتی: ${reward.wood} چوب، ${reward.stone} سنگ، ${reward.iron} آهن، ${reward.food} غذا و $goldReward سکه.", 6f)
+        }
         spawnFloatingText(b.centerX, b.centerY - 0.8f, "سطح $newLevel!", Color.rgb(246, 214, 123))
         spawnParticles(b.centerX, b.centerY, 12, ParticleKind.GOLD_PLUS, Color.rgb(230, 179, 62))
         onSoundEvent?.invoke(SoundEvent.BUILD_DONE)
-        showStatus("${b.type.eraDisplayLabel(era)} به سطح $newLevel ارتقا یافت!")
+        if (b.type != BuildingType.PALACE) showStatus("${b.type.eraDisplayLabel(era)} به سطح $newLevel ارتقا یافت!")
+        return true
+    }
+
+    /** Purchases an item using gold earned in the offline game; no external payment is involved. */
+    fun purchaseInGameStore(goldCost: Int, grant: StoreGrant, transactionId: String): Boolean {
+        if (goldCost <= 0 || transactionId.isBlank() || transactionId in appliedStorePurchaseIds) return false
+        if (goldCoins < goldCost) return false
+        if (grant.gold < 0 || grant.wood < 0 || grant.stone < 0 || grant.iron < 0 || grant.food < 0 ||
+            grant.swordsmen < 0 || grant.archers < 0 || grant.weaponLevels < 0) return false
+        goldCoins -= goldCost
+        val accepted = applyVerifiedStoreGrant(grant.copy(purchaseId = transactionId))
+        if (!accepted) {
+            goldCoins += goldCost
+            return false
+        }
+        showStatus("خرید بازار انجام شد؛ $goldCost سکه از خزانه پرداخت شد.", 4f)
+        spawnFloatingText(cameraX, cameraY, "-$goldCost سکه", Color.rgb(246, 214, 123))
+        return true
+    }
+
+    /** Applies an idempotent one-time reward grant to the local game state. */
+    fun applyVerifiedStoreGrant(grant: StoreGrant): Boolean {
+        if (grant.purchaseId.isBlank() || grant.purchaseId in appliedStorePurchaseIds) return false
+        if (grant.gold < 0 || grant.wood < 0 || grant.stone < 0 || grant.iron < 0 || grant.food < 0 ||
+            grant.swordsmen < 0 || grant.archers < 0 || grant.weaponLevels < 0) return false
+        appliedStorePurchaseIds.add(grant.purchaseId)
+        goldCoins += grant.gold
+        resources += ResourcePool(grant.wood, grant.stone, grant.iron, grant.food)
+        weaponTier = (weaponTier + grant.weaponLevels).coerceAtMost(5)
+        var recruited = 0
+        val palace = playerPalace()
+        if (palace != null) {
+            val recruitTypes = buildList {
+                repeat(grant.swordsmen) { add(UnitType.SWORDSMAN) }
+                repeat(grant.archers) { add(UnitType.ARCHER) }
+            }
+            recruitTypes.forEach { type ->
+                if (getPlayerPopulation() < getPopCap() && getPlayerPopulation() < MAX_PLAYER_UNITS) {
+                    val angle = rng.nextFloat() * 6.28318f
+                    val sx = (palace.centerX + cos(angle) * 3f).coerceIn(3f, world.width - 4f)
+                    val sy = (palace.centerY + sin(angle) * 3f).coerceIn(3f, world.height - 4f)
+                    world.units.add(Unit(
+                        id = nextEntityId++, type = type, faction = Faction.PLAYER,
+                        x = sx, y = sy, hp = type.maxHp.toFloat(), maxHp = type.maxHp.toFloat(),
+                        era = era, order = OrderType.DEFEND, targetX = palace.centerX, targetY = palace.centerY
+                    ))
+                    recruited++
+                }
+            }
+        }
+        if (grant.weaponLevels > 0 && weaponTier == 5) showStatus("زرادخانه شاهنشاهی تا سطح پنجم ارتقا یافت.")
+        else showStatus("خرید با موفقیت به خزانه اضافه شد؛ $recruited سرباز به ارتش پیوست.", 5f)
+        onSoundEvent?.invoke(SoundEvent.VILLAGE_CAPTURE)
         return true
     }
 
@@ -495,7 +706,8 @@ class GameSimulation(
                     targetX = targetFriendlyBuilding.centerX + cos(ang) * 2.2f,
                     targetY = targetFriendlyBuilding.centerY + sin(ang) * 2.2f,
                     targetUnitId = -1,
-                    targetBuildingId = -1
+                    targetBuildingId = -1,
+                    targetAnimalId = -1
                 )
             } else {
                 world.units[listIndex] = u.copy(
@@ -504,6 +716,7 @@ class GameSimulation(
                     targetY = oy,
                     targetUnitId = targetEnemyUnit?.id ?: -1,
                     targetBuildingId = targetEnemyBuilding?.id ?: -1,
+                    targetAnimalId = -1,
                     workerState = if (u.type == UnitType.WORKER) WorkerState.IDLE else u.workerState
                 )
             }
@@ -517,10 +730,54 @@ class GameSimulation(
         onSoundEvent?.invoke(SoundEvent.UI_CLICK)
     }
 
+    /** Tame nearby livestock with a selected worker; domesticated animals periodically provide food. */
+    fun tameAnimal(animalId: Int, selectedWorkers: List<Unit> = world.units.filter {
+        it.faction == Faction.PLAYER && it.isSelected && it.type == UnitType.WORKER
+    }): Boolean {
+        val animalIndex = world.animals.indexOfFirst { it.id == animalId }
+        if (animalIndex < 0) return false
+        val animal = world.animals[animalIndex]
+        if (animal.isTamed || animal.kind !in setOf(1, 4, 5, 6, 8, 9, 11, 12)) {
+            showStatus("این جانور قابل اهلی‌سازی نیست.")
+            return false
+        }
+        val nearbyWorker = selectedWorkers.firstOrNull {
+            hypot(it.x - animal.x, it.y - animal.y) <= 5.5f
+        }
+        if (nearbyWorker == null) {
+            showStatus("کارگر باید به جانور نزدیک‌تر شود؛ سپس دوباره روی آن بزنید.")
+            return false
+        }
+        if (resources.food < 15) {
+            showStatus("برای اهلی‌سازی به ۱۵ واحد غذا نیاز دارید.")
+            return false
+        }
+        resources = resources.copy(food = resources.food - 15)
+        world.animals[animalIndex] = animal.copy(
+            isTamed = true, ownerFaction = Faction.PLAYER,
+            targetX = animal.x, targetY = animal.y, waitTimer = 0f, yieldTimer = 0f
+        )
+        spawnFloatingText(animal.x, animal.y - 0.6f, "اهلی شد!", Color.rgb(130, 220, 145))
+        spawnParticles(animal.x, animal.y, 7, ParticleKind.GOLD_PLUS, Color.rgb(130, 220, 145))
+        showStatus("جانور اهلی شد؛ هر چند وقت یک‌بار غذا تولید می‌کند.")
+        onSoundEvent?.invoke(SoundEvent.UI_CLICK)
+        return true
+    }
+
     fun handleWorldTap(worldX: Float, worldY: Float) {
         if (outcome != GameOutcome.ONGOING) return
 
-        // 1. Building placement mode
+        // 1. Civic service placement mode
+        val cityPlacing = placementCityBuilding
+        if (cityPlacing != null) {
+            val tx = (worldX - 1f).toInt()
+            val ty = (worldY - 1f).toInt()
+            buildCityStructure(cityPlacing, tx, ty)
+            placementCityBuilding = null
+            return
+        }
+
+        // 2. Fort building placement mode
         val placing = placementBuilding
         if (placing != null) {
             val tx = (worldX - placing.footprint / 2f).toInt()
@@ -529,14 +786,42 @@ class GameSimulation(
             return
         }
 
-        // 2. Explicit tactical order mode
+        // 3. Explicit tactical order mode
         val orderMode = activeOrderMode
         if (orderMode != null) {
             issueOrderAt(worldX, worldY, orderMode)
             return
         }
 
-        // 3. Check if tapping a player unit
+        // 4. Context action on wildlife: selected workers tame; soldiers/hunters pursue and hunt.
+        val selectedPlayerUnits = world.units.filter { it.faction == Faction.PLAYER && it.isSelected }
+        val clickedAnimal = world.animals.firstOrNull {
+            !it.isTamed && it.hp > 0f && hypot(it.x - worldX, it.y - worldY) < 1.15f
+        }
+        if (clickedAnimal != null && selectedPlayerUnits.isNotEmpty()) {
+            val selectedWorkers = selectedPlayerUnits.filter { it.type == UnitType.WORKER }
+            if (selectedWorkers.isNotEmpty()) {
+                tameAnimal(clickedAnimal.id, selectedWorkers)
+            } else {
+                val huntable = selectedPlayerUnits.filter { it.type != UnitType.WORKER }
+                if (huntable.isNotEmpty()) {
+                    huntable.forEach { unit ->
+                        val idx = world.units.indexOfFirst { it.id == unit.id }
+                        if (idx >= 0) world.units[idx] = world.units[idx].copy(
+                            order = OrderType.ATTACK, targetAnimalId = clickedAnimal.id,
+                            targetUnitId = -1, targetBuildingId = -1,
+                            targetX = clickedAnimal.x, targetY = clickedAnimal.y
+                        )
+                    }
+                    showStatus("شکار آغاز شد؛ نیروها به دنبال حیوان می‌روند.")
+                } else {
+                    showStatus("برای شکار، یک سرباز یا کماندار انتخاب کنید.")
+                }
+            }
+            return
+        }
+
+        // 5. Check if tapping a player unit
         val clickedPlayerUnit = world.units.firstOrNull {
             it.faction == Faction.PLAYER && hypot(it.x - worldX, it.y - worldY) < 0.95f
         }
@@ -550,7 +835,7 @@ class GameSimulation(
             return
         }
 
-        // 4. If player has units selected and taps enemy / resource / open terrain -> issue smart command!
+        // 5. If player has units selected and taps enemy / resource / open terrain -> issue smart command!
         val hasSelectedUnits = world.units.any { it.faction == Faction.PLAYER && it.isSelected }
         val clickedEnemy = world.units.any { it.faction == Faction.ENEMY && hypot(it.x - worldX, it.y - worldY) < 1.3f } ||
             world.buildings.any {
@@ -564,7 +849,7 @@ class GameSimulation(
             return
         }
 
-        // 5. Check tapping a player building
+        // 6. Check tapping a player building
         val clickedPlayerBuilding = world.buildings.firstOrNull {
             it.faction == Faction.PLAYER && worldX >= it.tileX && worldX <= it.tileX + it.type.footprint &&
                 worldY >= it.tileY && worldY <= it.tileY + it.type.footprint
@@ -576,7 +861,7 @@ class GameSimulation(
             return
         }
 
-        // 6. Otherwise move selected units to tapped tile, or deselect
+        // 7. Otherwise move selected units to tapped tile, or deselect
         if (hasSelectedUnits) {
             issueOrderAt(worldX, worldY, OrderType.MOVE)
         } else {
@@ -603,7 +888,30 @@ class GameSimulation(
         if (timeOfDay >= 1f) {
             timeOfDay -= 1f
             dayNumber++
-            showStatus("طلوع روز $dayNumber شاهنشاهی")
+            val wellOutput = world.cityStructures.filter { it.type == CityBuildingType.WELL }.sumOf { 60 * it.level }
+            val dailyDemand = world.cityCitizens.count { !it.isDetained } * 2
+            val waterAvailable = world.cityWater.storedWater + wellOutput
+            val waterShortage = (dailyDemand - waterAvailable).coerceAtLeast(0)
+            world.cityWater = world.cityWater.copy(
+                dailyDemand = dailyDemand,
+                wellOutputPerDay = wellOutput,
+                storedWater = (waterAvailable - dailyDemand).coerceIn(0, world.cityWater.cisternCapacity.coerceAtLeast(0))
+            )
+            if (waterShortage > 0) {
+                world.cityCitizens.indices.forEach { idx ->
+                    val citizen = world.cityCitizens[idx]
+                    world.cityCitizens[idx] = citizen.copy(happiness = (citizen.happiness - 4).coerceAtLeast(0))
+                }
+                showAlert("آب شهر کم شده است! چاه یا آب‌انبار بیشتری بسازید.")
+            } else {
+                world.cityCitizens.indices.forEach { idx ->
+                    val citizen = world.cityCitizens[idx]
+                    world.cityCitizens[idx] = citizen.copy(happiness = (citizen.happiness + 1).coerceAtMost(100))
+                }
+            }
+            val dailyGold = 45 + getPlayerPopulation() * 3 + world.villages.count { it.owner == Faction.PLAYER } * 35
+            goldCoins += dailyGold
+            showStatus("طلوع روز $dayNumber؛ $dailyGold سکه مالیات و درآمد خزانه دریافت شد.")
         }
 
         updateBuildings(dt)
@@ -611,6 +919,7 @@ class GameSimulation(
         updateProjectiles(dt)
         updateVillages(dt)
         updateAnimals(dt)
+        updateCityLife(dt)
         updateEnemyAI(dt)
         updateParticlesAndText(dt)
 
@@ -650,13 +959,188 @@ class GameSimulation(
         // Check victory / defeat
         val playerPalaces = world.buildings.count { it.faction == Faction.PLAYER && it.type == BuildingType.PALACE }
         val enemyPalaces = world.buildings.count { it.faction == Faction.ENEMY && it.type == BuildingType.PALACE }
-        if (enemyPalaces == 0) {
+        if (gameMode != GameMode.SANDBOX && enemyPalaces == 0) {
             outcome = GameOutcome.VICTORY
             onSoundEvent?.invoke(SoundEvent.VICTORY)
-        } else if (playerPalaces == 0) {
+        } else if (gameMode != GameMode.SANDBOX && playerPalaces == 0) {
             outcome = GameOutcome.DEFEAT
             onSoundEvent?.invoke(SoundEvent.DEFEAT)
         }
+    }
+
+    /** Build an additional civic service structure on clear walkable land. */
+    fun buildCityStructure(type: CityBuildingType, tileX: Int, tileY: Int): Boolean {
+        if (tileX !in 2 until world.width - 3 || tileY !in 2 until world.height - 3 ||
+            (tileY until tileY + 2).any { y ->
+                (tileX until tileX + 2).any { x ->
+                    !world.tileAt(x, y).buildable || world.fogAt(x, y) == 0
+                }
+            }
+        ) {
+            showStatus("برای ساخت خدمات شهری، زمین هموار و قابل ساخت انتخاب کنید.")
+            return false
+        }
+        val overlapsStructure = world.cityStructures.any {
+            tileX < it.tileX + 2 && tileX + 2 > it.tileX &&
+                tileY < it.tileY + 2 && tileY + 2 > it.tileY
+        }
+        val overlapsFortBuilding = world.buildings.any {
+            tileX < it.tileX + it.type.footprint && tileX + 2 > it.tileX &&
+                tileY < it.tileY + it.type.footprint && tileY + 2 > it.tileY
+        }
+        val overlapsResource = world.resourceNodes.any {
+            it.tileX in tileX until tileX + 2 && it.tileY in tileY until tileY + 2
+        }
+        if (overlapsStructure || overlapsFortBuilding || overlapsResource) {
+            showStatus("این زمین قبلاً اشغال شده است.")
+            return false
+        }
+        if (goldCoins < type.goldCost || !type.cost.canAfford(resources)) {
+            showStatus("برای ساخت ${type.labelFa} به منابع و ${type.goldCost} سکه طلا نیاز دارید.")
+            return false
+        }
+        resources -= type.cost
+        goldCoins -= type.goldCost
+        val staff = when (type) {
+            CityBuildingType.ROYAL_OFFICE, CityBuildingType.PRISON, CityBuildingType.HOSPITAL,
+            CityBuildingType.FIRE_STATION -> 2
+            CityBuildingType.CIRCUS -> 3
+            else -> 1
+        }
+        val capacity = when (type) {
+            CityBuildingType.AMUSEMENT_GARDEN -> 24
+            CityBuildingType.CIRCUS -> 30
+            CityBuildingType.MOSQUE -> 35
+            CityBuildingType.WATER_CISTERN -> 50
+            CityBuildingType.WELL -> 30
+            CityBuildingType.PRISON -> 10
+            CityBuildingType.HOSPITAL -> 16
+            else -> 10
+        }
+        world.cityStructures.add(CityStructure(
+            id = nextEntityId++, type = type, tileX = tileX, tileY = tileY,
+            staff = staff, capacity = capacity
+        ))
+        if (type == CityBuildingType.WATER_CISTERN) {
+            world.cityWater = world.cityWater.copy(cisternCapacity = world.cityWater.cisternCapacity + capacity)
+        }
+        showStatus("${type.labelFa} ساخته شد؛ هزینه: ${type.goldCost} سکه طلا.")
+        onSoundEvent?.invoke(SoundEvent.BUILD_DONE)
+        return true
+    }
+
+    /**
+     * Simulates the civic quarter: civilians wander, thieves create incidents,
+     * and staffed public services resolve crime, fire and illness.
+     */
+    private fun updateCityLife(dt: Float) {
+        val officeStaff = world.cityStructures.filter { it.type == CityBuildingType.ROYAL_OFFICE }.sumOf { it.staff * it.level }
+        val prisonCapacity = world.cityStructures.filter { it.type == CityBuildingType.PRISON }.sumOf { it.capacity * it.level }
+        val hospitalStaff = world.cityStructures.filter { it.type == CityBuildingType.HOSPITAL }.sumOf { it.staff * it.level }
+        val pharmacyExists = world.cityStructures.any { it.type == CityBuildingType.PHARMACY }
+        val fireStaff = world.cityStructures.filter { it.type == CityBuildingType.FIRE_STATION }.sumOf { it.staff * it.level }
+        val entertainment = world.cityStructures.filter {
+            it.type == CityBuildingType.AMUSEMENT_GARDEN || it.type == CityBuildingType.CIRCUS
+        }.sumOf { it.capacity * it.level }
+        val mosqueExists = world.cityStructures.any { it.type == CityBuildingType.MOSQUE }
+
+        for (i in world.cityCitizens.indices) {
+            var citizen = world.cityCitizens[i]
+            if (citizen.isDetained) continue
+            var moveTimer = citizen.moveTimer - dt
+            var x = citizen.x
+            var y = citizen.y
+            var tx = citizen.targetX
+            var ty = citizen.targetY
+            if (moveTimer <= 0f) {
+                tx = 25.5f + rng.nextFloat() * 13f
+                ty = 68.5f + rng.nextFloat() * 12f
+                moveTimer = 2.5f + rng.nextFloat() * 5f
+            }
+            val dx = tx - x
+            val dy = ty - y
+            val distance = hypot(dx, dy)
+            if (distance > 0.18f) {
+                val speed = if (citizen.kind == CitizenKind.CHILD) 1.15f else 0.8f
+                val move = (speed * dt).coerceAtMost(distance)
+                x += dx / distance * move
+                y += dy / distance * move
+            }
+            var theftCooldown = (citizen.theftCooldown - dt).coerceAtLeast(0f)
+            if (citizen.profession == CivilianProfession.THIEF && theftCooldown <= 0f &&
+                world.cityIncidents.count { !it.isResolved && it.type == CityIncidentType.THEFT } < 2
+            ) {
+                val theft = (8 + rng.nextInt(18)).coerceAtMost(goldCoins)
+                if (theft > 0) {
+                    goldCoins -= theft
+                    world.cityIncidents.add(CityIncident(
+                        id = cityIncidentId++, type = CityIncidentType.THEFT,
+                        x = x, y = y, severity = 1, targetCitizenId = citizen.id, createdAtDay = dayNumber
+                    ))
+                    showStatus("گزارش سرقت در بازار شهر! مأموران را تقویت کنید.", 3f)
+                }
+                theftCooldown = 75f + rng.nextFloat() * 50f
+            }
+            world.cityCitizens[i] = citizen.copy(
+                x = x, y = y, targetX = tx, targetY = ty, moveTimer = moveTimer,
+                theftCooldown = theftCooldown
+            )
+        }
+
+        cityIncidentTimer -= dt
+        if (cityIncidentTimer <= 0f && world.cityIncidents.count { !it.isResolved } < 5) {
+            cityIncidentTimer = 42f + rng.nextFloat() * 35f
+            val kind = when (rng.nextInt(3)) {
+                0 -> CityIncidentType.FIRE
+                1 -> CityIncidentType.ILLNESS
+                else -> CityIncidentType.WATER_SHORTAGE
+            }
+            val x = 26f + rng.nextFloat() * 11f
+            val y = 69f + rng.nextFloat() * 10f
+            world.cityIncidents.add(CityIncident(
+                id = cityIncidentId++, type = kind, x = x, y = y,
+                severity = 1 + rng.nextInt(2), createdAtDay = dayNumber
+            ))
+            showAlert("رویداد شهری: ${kind.labelFa}؛ خدمات عمومی در حال رسیدگی هستند.", 3.5f)
+        }
+
+        for (i in world.cityIncidents.indices) {
+            val incident = world.cityIncidents[i]
+            if (incident.isResolved) continue
+            val resolved = when (incident.type) {
+                CityIncidentType.THEFT, CityIncidentType.PUBLIC_DISTURBANCE ->
+                    officeStaff > 0 && prisonCapacity > world.cityCitizens.count { it.isDetained }
+                CityIncidentType.FIRE -> fireStaff > 0
+                CityIncidentType.ILLNESS -> hospitalStaff > 0 && pharmacyExists
+                CityIncidentType.WATER_SHORTAGE ->
+                    world.cityStructures.any { it.type == CityBuildingType.WELL || it.type == CityBuildingType.WATER_CISTERN }
+            }
+            if (resolved) {
+                if (incident.type == CityIncidentType.THEFT) {
+                    val citizenIndex = world.cityCitizens.indexOfFirst { it.id == incident.targetCitizenId }
+                    if (citizenIndex >= 0) {
+                        val suspect = world.cityCitizens[citizenIndex]
+                        world.cityCitizens[citizenIndex] = suspect.copy(isDetained = true)
+                    }
+                }
+                if (incident.type == CityIncidentType.ILLNESS) {
+                    val sick = world.cityCitizens.indices.firstOrNull { world.cityCitizens[it].health < 100 }
+                    if (sick != null) {
+                        val patient = world.cityCitizens[sick]
+                        world.cityCitizens[sick] = patient.copy(health = (patient.health + 18).coerceAtMost(100))
+                    }
+                }
+                world.cityIncidents[i] = incident.copy(isResolved = true)
+            }
+        }
+        if (entertainment > 0 || mosqueExists) {
+            world.cityCitizens.indices.forEach { idx ->
+                val citizen = world.cityCitizens[idx]
+                val bonus = (if (entertainment > 0) 1 else 0) + (if (mosqueExists) 1 else 0)
+                world.cityCitizens[idx] = citizen.copy(happiness = (citizen.happiness + bonus).coerceAtMost(100))
+            }
+        }
+        if (world.cityIncidents.size > 40) world.cityIncidents.removeAll { it.isResolved }
     }
 
     private fun updateBuildings(dt: Float) {
@@ -750,6 +1234,7 @@ class GameSimulation(
         val playerBlacksmith = hasConstructedBuilding(BuildingType.BLACKSMITH, Faction.PLAYER)
         val deadUnitIds = HashSet<Int>()
         val deadBuildingIds = HashSet<Int>()
+        val deadAnimalIds = HashSet<Int>()
 
         for (i in world.units.indices) {
             var u = world.units[i]
@@ -767,9 +1252,14 @@ class GameSimulation(
             }
 
             // Resolve active target for combat units
-            val atkMul = if (u.faction == Faction.PLAYER && playerBlacksmith) 1.22f else 1.0f
+            val blacksmithMultiplier = if (u.faction == Faction.PLAYER && playerBlacksmith) 1.22f else 1.0f
+            val weaponMultiplier = if (u.faction == Faction.PLAYER) 1f + weaponTier * 0.08f else 1f
+            val atkMul = blacksmithMultiplier * weaponMultiplier
             var targetUnit = if (u.targetUnitId >= 0) world.units.firstOrNull { it.id == u.targetUnitId && it.hp > 0f } else null
             var targetBldg = if (u.targetBuildingId >= 0) world.buildings.firstOrNull { it.id == u.targetBuildingId && it.hp > 0f } else null
+            var targetAnimal = if (u.targetAnimalId >= 0) world.animals.firstOrNull {
+                it.id == u.targetAnimalId && !it.isTamed && it.hp > 0f
+            } else null
 
             // Auto-acquire nearby enemies for Defend, Chase, Guard, Idle
             if (targetUnit == null && targetBldg == null &&
@@ -836,6 +1326,35 @@ class GameSimulation(
                 } else {
                     u = moveToward(u, targetBldg.centerX, targetBldg.centerY, dt)
                 }
+            } else if (targetAnimal != null) {
+                val dist = hypot(targetAnimal.x - u.x, targetAnimal.y - u.y)
+                if (dist <= u.type.range + 0.25f) {
+                    u = u.copy(facingLeft = targetAnimal.x < u.x)
+                    if (attackTimer <= 0f) {
+                        attackTimer = u.type.attackCooldown
+                        val damage = (u.type.attack * atkMul).coerceAtLeast(1f)
+                        val updated = targetAnimal.copy(hp = targetAnimal.hp - damage, waitTimer = 0f)
+                        val animalIndex = world.animals.indexOfFirst { it.id == targetAnimal.id }
+                        if (animalIndex >= 0) {
+                            if (updated.hp <= 0f) {
+                                deadAnimalIds.add(updated.id)
+                                world.animals[animalIndex] = updated.copy(hp = 0f)
+                                resources = resources.copy(food = resources.food + if (updated.kind in 5..6 || updated.kind == 11) 24 else 12)
+                                spawnFloatingText(updated.x, updated.y - 0.5f, "+غذا", Color.rgb(130, 220, 145))
+                                spawnParticles(updated.x, updated.y, 6, ParticleKind.DUST, Color.rgb(170, 135, 95))
+                                showStatus("شکار موفق بود؛ گوشت به انبار غذا افزوده شد.")
+                            } else {
+                                world.animals[animalIndex] = updated
+                                // Wounded prey panics and tries to escape.
+                                val fleeX = (updated.x + (updated.x - u.x) * 4f).coerceIn(3f, world.width - 4f)
+                                val fleeY = (updated.y + (updated.y - u.y) * 4f).coerceIn(3f, world.height - 4f)
+                                world.animals[animalIndex] = updated.copy(targetX = fleeX, targetY = fleeY, waitTimer = 0.1f)
+                            }
+                        }
+                    }
+                } else {
+                    u = moveToward(u, targetAnimal.x, targetAnimal.y, dt)
+                }
             } else {
                 // Move to ordered position
                 val distToTarget = hypot(u.targetX - u.x, u.targetY - u.y)
@@ -859,6 +1378,14 @@ class GameSimulation(
 
         if (deadUnitIds.isNotEmpty()) {
             world.units.removeAll { it.id in deadUnitIds }
+        }
+        if (deadAnimalIds.isNotEmpty()) {
+            world.animals.removeAll { it.id in deadAnimalIds }
+            world.units.indices.forEach { idx ->
+                if (world.units[idx].targetAnimalId in deadAnimalIds) {
+                    world.units[idx] = world.units[idx].copy(targetAnimalId = -1, order = OrderType.DEFEND)
+                }
+            }
         }
         if (deadBuildingIds.isNotEmpty()) {
             val destroyed = world.buildings.filter { it.id in deadBuildingIds }
@@ -1149,7 +1676,8 @@ class GameSimulation(
                 if (p >= 1f) {
                     v = v.copy(owner = Faction.PLAYER, tributeTimer = 0f)
                     resources += ResourcePool(wood = 110, stone = 80, iron = 45, food = 110)
-                    showAlert("«${v.nameFa}» فتح شد! منابع و خراج دریافت کردید.")
+                    goldCoins += 250
+                    showAlert("«${v.nameFa}» فتح شد! ۲۵۰ سکه و منابع دریافت کردید.")
                     spawnFloatingText(v.tileX + 1f, v.tileY.toFloat(), "فتح شد!", Color.rgb(246, 214, 123))
                     onSoundEvent?.invoke(SoundEvent.VILLAGE_CAPTURE)
                 }
@@ -1158,6 +1686,7 @@ class GameSimulation(
                 if (tt >= 11f) {
                     v = v.copy(tributeTimer = 0f)
                     resources += ResourcePool(wood = 12, stone = 8, iron = 4, food = 15)
+                    goldCoins += 15
                     spawnFloatingText(v.tileX + 1f, v.tileY.toFloat(), "+خراج", Color.rgb(246, 214, 123))
                 } else {
                     v = v.copy(tributeTimer = tt)
@@ -1169,9 +1698,104 @@ class GameSimulation(
 
     private fun updateAnimals(dt: Float) {
         for (i in world.animals.indices) {
-            val a = world.animals[i]
+            var a = world.animals[i]
+            if (a.isTamed && a.ownerFaction == Faction.PLAYER) {
+                // A domesticated dog guards nearby livestock and player units instead of producing food.
+                if (a.kind == 8) {
+                    val predatorIndex = world.animals.indices
+                        .filter { it != i }
+                        .filter { world.animals[it].hp > 0f && !world.animals[it].isTamed }
+                        .filter { world.animals[it].kind == 7 || world.animals[it].kind == 13 || world.animals[it].kind == 14 }
+                        .minByOrNull { hypot(world.animals[it].x - a.x, world.animals[it].y - a.y) }
+                    val predator = predatorIndex?.let { world.animals[it] }
+                    if (predator != null && hypot(predator.x - a.x, predator.y - a.y) <= 6f) {
+                        val dx = predator.x - a.x
+                        val dy = predator.y - a.y
+                        val distance = hypot(dx, dy).coerceAtLeast(0.01f)
+                        val cooldown = (a.attackTimer - dt).coerceAtLeast(0f)
+                        if (distance <= 1.35f && cooldown <= 0f) {
+                            world.animals[predatorIndex!!] = predator.copy(hp = predator.hp - 14f)
+                            a = a.copy(attackTimer = 1.6f)
+                            spawnFloatingText(predator.x, predator.y - 0.35f, "−۱۴", Color.rgb(245, 120, 100))
+                        } else {
+                            a = a.copy(
+                                x = a.x + dx / distance * 2.0f * dt,
+                                y = a.y + dy / distance * 2.0f * dt,
+                                facingLeft = dx < 0f,
+                                attackTimer = cooldown
+                            )
+                        }
+                    } else {
+                        a = a.copy(attackTimer = (a.attackTimer - dt).coerceAtLeast(0f))
+                    }
+                    world.animals[i] = a.copy(targetX = a.x, targetY = a.y, animPhase = a.animPhase + dt * 3f)
+                    continue
+                }
+
+                val yield = a.yieldTimer + dt
+                if (yield >= 24f) {
+                    resources = resources.copy(food = resources.food + if (a.kind == 9 || a.kind == 12) 5 else 10)
+                    spawnFloatingText(a.x, a.y - 0.5f, "+غذا", Color.rgb(130, 220, 145))
+                    a = a.copy(yieldTimer = 0f)
+                } else a = a.copy(yieldTimer = yield)
+                world.animals[i] = a.copy(targetX = a.x, targetY = a.y, animPhase = a.animPhase + dt * 1.5f)
+                continue
+            }
+
+            // Wolves and lions actively hunt nearby units; bears retaliate only at close range.
+            val predator = a.kind == 13 || a.kind == 14 || a.kind == 7
+            val aggroRange = when (a.kind) { 14 -> 9f; 13 -> 7f; 7 -> 2.8f; else -> 0f }
+            val victim = if (predator) world.units
+                .filter { it.faction == Faction.PLAYER && it.hp > 0f }
+                .minByOrNull { hypot(it.x - a.x, it.y - a.y) }
+                ?.takeIf { hypot(it.x - a.x, it.y - a.y) <= aggroRange } else null
+            if (victim != null) {
+                val distance = hypot(victim.x - a.x, victim.y - a.y)
+                val timer = (a.attackTimer - dt).coerceAtLeast(0f)
+                if (distance <= 1.25f && timer <= 0f) {
+                    val damage = if (a.kind == 14) 19f else if (a.kind == 13) 12f else 15f
+                    val unitIndex = world.units.indexOfFirst { it.id == victim.id }
+                    if (unitIndex >= 0) {
+                        val target = world.units[unitIndex]
+                        world.units[unitIndex] = target.copy(hp = target.hp - damage)
+                        if (isNearCamera(a.x, a.y)) showAlert(
+                            if (a.kind == 14) "شیر به نیروهای شما حمله کرده است!" else if (a.kind == 13) "گله گرگ‌ها به نیروهای شما حمله کرده است!" else "خرس از قلمرو خود دفاع می‌کند!"
+                        , 2.5f)
+                    }
+                    a = a.copy(attackTimer = 1.8f)
+                } else {
+                    a = a.copy(attackTimer = timer)
+                }
+                if (distance > 1.0f && a.kind != 7) {
+                    val d = distance.coerceAtLeast(0.01f)
+                    a = a.copy(
+                        x = a.x + (victim.x - a.x) / d * 1.05f * dt,
+                        y = a.y + (victim.y - a.y) / d * 1.05f * dt,
+                        facingLeft = victim.x < a.x,
+                        animPhase = a.animPhase + dt * 4f
+                    )
+                }
+                world.animals[i] = a
+                continue
+            }
+
+            // Prey flee from nearby soldiers; livestock wanders calmly until tamed.
+            val nearbyThreat = if ((a.kind == 0 || a.kind == 2 || a.kind == 4 || a.kind == 10)) world.units
+                .filter { it.faction == Faction.PLAYER && it.type != UnitType.WORKER }
+                .minByOrNull { hypot(it.x - a.x, it.y - a.y) }
+                ?.takeIf { hypot(it.x - a.x, it.y - a.y) < 5f } else null
+            if (nearbyThreat != null) {
+                val dx = a.x - nearbyThreat.x
+                val dy = a.y - nearbyThreat.y
+                val d = hypot(dx, dy).coerceAtLeast(0.01f)
+                a = a.copy(
+                    targetX = (a.x + dx / d * 6f).coerceIn(3f, world.width - 4f),
+                    targetY = (a.y + dy / d * 6f).coerceIn(3f, world.height - 4f),
+                    waitTimer = 0f
+                )
+            }
             if (a.waitTimer > 0f) {
-                world.animals[i] = a.copy(waitTimer = a.waitTimer - dt)
+                world.animals[i] = a.copy(waitTimer = (a.waitTimer - dt).coerceAtLeast(0f), animPhase = a.animPhase + dt * 2f)
                 continue
             }
             val dx = a.targetX - a.x
@@ -1183,24 +1807,78 @@ class GameSimulation(
                 world.animals[i] = a.copy(
                     targetX = if (world.tileAt(tx.toInt(), ty.toInt()).walkable) tx else a.x,
                     targetY = if (world.tileAt(tx.toInt(), ty.toInt()).walkable) ty else a.y,
-                    waitTimer = 1.5f + rng.nextFloat() * 3f
+                    waitTimer = 1.5f + rng.nextFloat() * 3f,
+                    animPhase = a.animPhase + dt * 2f
                 )
             } else {
-                val step = 0.8f * dt
+                val step = if (nearbyThreat != null) 1.8f else 0.8f
                 world.animals[i] = a.copy(
-                    x = a.x + (dx / d) * step,
-                    y = a.y + (dy / d) * step,
+                    x = a.x + (dx / d) * step * dt,
+                    y = a.y + (dy / d) * step * dt,
                     facingLeft = dx < 0,
                     animPhase = a.animPhase + dt * 4f
                 )
             }
         }
+        // Remove predators defeated by guard dogs after the indexed update loop.
+        world.animals.removeAll { it.hp <= 0f }
     }
 
     private fun updateEnemyAI(dt: Float) {
+        if (gameMode == GameMode.SANDBOX) return
         val enemyPalace = world.buildings.firstOrNull { it.faction == Faction.ENEMY && it.type == BuildingType.PALACE }
             ?: return
         val enemyEra = enemyPalace.era
+
+        // Crusader-style rival lord: one persistent, high-value commander tied to the enemy keep.
+        // The marker is serialized so the lord remains identifiable after loading a save.
+        if (!enemyLordSpawned) {
+            val kingType = UnitType.ARMORED
+            val kingX = (enemyPalace.centerX + 2.4f).coerceIn(3f, world.width - 4f)
+            val kingY = (enemyPalace.centerY + 1.8f).coerceIn(3f, world.height - 4f)
+            world.units.add(
+                Unit(
+                    id = nextEntityId++,
+                    type = kingType,
+                    faction = Faction.ENEMY,
+                    x = kingX,
+                    y = kingY,
+                    hp = kingType.maxHp * 3.2f,
+                    maxHp = kingType.maxHp * 3.2f,
+                    era = enemyEra,
+                    order = OrderType.DEFEND,
+                    targetX = enemyPalace.centerX,
+                    targetY = enemyPalace.centerY,
+                    guardBuildingId = ENEMY_LORD_MARKER
+                )
+            )
+            enemyLordSpawned = true
+            showAlert("فرمانروای دشمن وارد میدان شد!")
+        }
+
+        // The lord protects his keep when wounded and joins assaults only while healthy.
+        val enemyLordIndex = world.units.indexOfFirst { it.guardBuildingId == ENEMY_LORD_MARKER }
+        if (enemyLordIndex >= 0) {
+            val lord = world.units[enemyLordIndex]
+            val playerTarget = world.buildings.firstOrNull {
+                it.faction == Faction.PLAYER && it.type == BuildingType.PALACE
+            }
+            if (lord.hp <= lord.maxHp * 0.32f) {
+                world.units[enemyLordIndex] = lord.copy(
+                    order = OrderType.DEFEND,
+                    targetX = enemyPalace.centerX,
+                    targetY = enemyPalace.centerY,
+                    targetBuildingId = -1
+                )
+            } else if (raidWave > 0 && playerTarget != null && lord.order != OrderType.ATTACK) {
+                world.units[enemyLordIndex] = lord.copy(
+                    order = OrderType.ATTACK,
+                    targetX = playerTarget.centerX,
+                    targetY = playerTarget.centerY,
+                    targetBuildingId = playerTarget.id
+                )
+            }
+        }
 
         // Independent enemy economy trickle
         enemyResources += ResourcePool(wood = 0, stone = 0, iron = 0, food = 0)
@@ -1278,6 +1956,10 @@ class GameSimulation(
         // Reveal captured villages
         for (v in world.villages) {
             if (v.owner == Faction.PLAYER) revealCircle(v.tileX + 1f, v.tileY + 1f, 9f)
+        }
+        // Civic services also provide local visibility to their neighborhood.
+        for (structure in world.cityStructures) {
+            revealCircle(structure.tileX + 1f, structure.tileY + 1f, 6f)
         }
         var explored = 0
         for (i in fog.indices) {
@@ -1375,6 +2057,8 @@ class GameSimulation(
         return GameHudState(
             era = era,
             resources = resources,
+            goldCoins = goldCoins,
+            weaponTier = weaponTier,
             population = workers + army,
             popCap = getPopCap(),
             workerCount = workers,
@@ -1385,6 +2069,7 @@ class GameSimulation(
             timeOfDay = timeOfDay,
             isPaused = isPaused,
             placementBuilding = placementBuilding,
+            placementCityBuilding = placementCityBuilding,
             activeOrderMode = activeOrderMode,
             selectedBuilding = selectedB,
             selectedUnits = selectedU,
@@ -1397,7 +2082,11 @@ class GameSimulation(
             hasBlacksmith = hasConstructedBuilding(BuildingType.BLACKSMITH),
             fpsEstimate = fps,
             speedMultiplier = speedMultiplier,
-            activeAlertFa = alertFa
+            activeAlertFa = alertFa,
+            palaceLevel = playerPalaceLevel(),
+            hasMainPalace = playerPalace() != null,
+            selectedBuildingCanUpgrade = canUpgradeBuilding(selectedB),
+            castleUpgradeBlockedBuildings = castleUpgradeBlockedBuildings()
         )
     }
 }

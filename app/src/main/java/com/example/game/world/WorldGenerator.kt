@@ -1,10 +1,21 @@
 package com.example.game.world
 
 import com.example.game.model.Building
+import com.example.game.model.CityBuildingType
+import com.example.game.model.CityCitizen
+import com.example.game.model.CityStructure
+import com.example.game.model.CitizenKind
+import com.example.game.model.CivilianProfession
+import com.example.game.model.CityIncident
+import com.example.game.model.CityWaterState
 import com.example.game.model.BuildingType
 import com.example.game.model.Faction
 import com.example.game.model.HistoricalEra
 import com.example.game.model.NeutralVillage
+import com.example.game.model.NaturalFeature
+import com.example.game.model.NaturalFeatureType
+import com.example.game.model.MineralDeposit
+import com.example.game.model.DepositType
 import com.example.game.model.OrderType
 import com.example.game.model.ResourceNode
 import com.example.game.model.ResourceType
@@ -30,7 +41,13 @@ class GeneratedWorld(
     val buildings: MutableList<Building>,
     val units: MutableList<Unit>,
     val villages: MutableList<NeutralVillage>,
-    val animals: MutableList<WildAnimal>
+    val animals: MutableList<WildAnimal>,
+    val naturalFeatures: MutableList<NaturalFeature>,
+    val mineralDeposits: MutableList<MineralDeposit>,
+    val cityStructures: MutableList<CityStructure>,
+    val cityCitizens: MutableList<CityCitizen>,
+    val cityIncidents: MutableList<CityIncident>,
+    var cityWater: CityWaterState
 ) {
     fun tileAt(x: Int, y: Int): TileType {
         if (x < 0 || y < 0 || x >= width || y >= height) return TileType.MOUNTAIN
@@ -202,6 +219,59 @@ object WorldGenerator {
             }
         }
 
+        // 5b. Living natural scenery and finite mineral deposits.
+        // Generated from the map seed, so old saves can rebuild the same static world.
+        val naturalFeatures = mutableListOf<NaturalFeature>()
+        var featureId = 1
+        for (y in 4 until WORLD_SIZE - 4) {
+            for (x in 4 until WORLD_SIZE - 4) {
+                val tile = tiles[y * WORLD_SIZE + x]
+                val roll = rng.nextFloat()
+                val feature = when {
+                    tile == TileType.FOREST_GROUND && roll < 0.19f ->
+                        if (rng.nextBoolean()) NaturalFeatureType.TREE_OAK else NaturalFeatureType.TREE_CEDAR
+                    tile == TileType.OASIS_GRASS && roll < 0.24f -> NaturalFeatureType.DATE_PALM
+                    tile == TileType.GRASS && roll < 0.035f -> NaturalFeatureType.FRUIT_BUSH
+                    tile == TileType.PLAINS && roll < 0.018f -> NaturalFeatureType.BERRY_BUSH
+                    tile == TileType.WATER && roll < 0.10f -> NaturalFeatureType.LAKE_REEDS
+                    tile == TileType.DESERT && roll < 0.012f -> NaturalFeatureType.WILD_FLOWERS
+                    tile == TileType.MOUNTAIN && roll < 0.10f -> NaturalFeatureType.ROCK_CLUSTER
+                    else -> null
+                }
+                if (feature != null && (x to y) !in occupied) {
+                    naturalFeatures.add(NaturalFeature(featureId++, feature, x, y, rng.nextInt(3),
+                        harvestAmount = if (feature == NaturalFeatureType.FRUIT_BUSH || feature == NaturalFeatureType.BERRY_BUSH) 18 else 0,
+                        regrowthDays = if (feature == NaturalFeatureType.FRUIT_BUSH || feature == NaturalFeatureType.BERRY_BUSH) 2 else 0))
+                }
+            }
+        }
+
+        val mineralDeposits = mutableListOf<MineralDeposit>()
+        var depositId = 1
+        // Guaranteed strategic deposits make gold and bitumen discoverable in every generated map.
+        mineralDeposits.add(MineralDeposit(depositId++, DepositType.GOLD_ORE, 84, 84, 1500, 1500, 3))
+        mineralDeposits.add(MineralDeposit(depositId++, DepositType.NATURAL_BITUMEN, 58, 88, 1250, 1250, 2))
+        val depositCandidates = (4 until WORLD_SIZE - 4).flatMap { y ->
+            (4 until WORLD_SIZE - 4).map { x -> x to y }
+        }.shuffled(rng)
+        for ((x, y) in depositCandidates) {
+            if (mineralDeposits.size >= 34) break
+            if (nodes.any { hypot((it.tileX - x).toFloat(), (it.tileY - y).toFloat()) < 2.5f }) continue
+            if (naturalFeatures.any { it.tileX == x && it.tileY == y }) continue
+            val tile = tiles[y * WORLD_SIZE + x]
+            val type = when {
+                tile == TileType.MOUNTAIN && rng.nextFloat() < 0.32f -> DepositType.STONE_QUARRY
+                tile == TileType.MOUNTAIN && rng.nextFloat() < 0.28f -> DepositType.IRON_ORE
+                tile == TileType.DESERT && rng.nextFloat() < 0.10f -> DepositType.NATURAL_BITUMEN
+                tile == TileType.SAND_DUNE && rng.nextFloat() < 0.07f -> DepositType.GOLD_ORE
+                tile == TileType.PLAINS && rng.nextFloat() < 0.025f -> DepositType.SALT
+                tile == TileType.GRASS && rng.nextFloat() < 0.018f -> DepositType.CLAY
+                else -> null
+            }
+            if (type != null) mineralDeposits.add(MineralDeposit(depositId++, type, x, y,
+                remainingYield = 700 + rng.nextInt(900), maxYield = 1600, quality = 1 + rng.nextInt(3)))
+        }
+
         // 6. Ancient neutral villages across open world (capturable!)
         val villages = mutableListOf(
             NeutralVillage(1, "شوش باستان", 32, 34, Faction.NEUTRAL),
@@ -250,23 +320,122 @@ object WorldGenerator {
         units.add(Unit(uid++, UnitType.SWORDSMAN, Faction.ENEMY, 59.0f, 38.0f, 100f, 100f, era = enemyEra, order = OrderType.DEFEND, targetX = 59.0f, targetY = 38.0f))
         units.add(Unit(uid++, UnitType.ARCHER, Faction.ENEMY, 57.5f, 37.5f, 70f, 70f, era = enemyEra, order = OrderType.DEFEND, targetX = 57.5f, targetY = 37.5f))
 
-        // 10. Peaceful wild animals roaming the open world
+        // 10. Biome-aware wildlife. Kinds 0/1 preserve the original gazelle/camel sprites;
+        // kinds 2..12 map to the imported Kenney animal atlas.
         val animals = mutableListOf<WildAnimal>()
-        for (i in 1..14) {
-            val ax = rng.nextInt(10, WORLD_SIZE - 10).toFloat()
-            val ay = rng.nextInt(10, WORLD_SIZE - 10).toFloat()
-            val t = tiles[ay.toInt() * WORLD_SIZE + ax.toInt()]
-            if (t.walkable) {
-                val kind = if (t == TileType.DESERT || t == TileType.SAND_DUNE) 1 else 0
-                animals.add(WildAnimal(i, kind, ax, ay, ax, ay, rng.nextFloat() * 2f))
+        var animalId = 1
+        var attempts = 0
+        while (animals.size < 30 && attempts < 180) {
+            attempts++
+            val ax = rng.nextInt(8, WORLD_SIZE - 8).toFloat()
+            val ay = rng.nextInt(8, WORLD_SIZE - 8).toFloat()
+            val tile = tiles[ay.toInt() * WORLD_SIZE + ax.toInt()]
+            if (!tile.walkable || animals.any { hypot(it.x - ax, it.y - ay) < 2.8f }) continue
+            val nearWater = (ay.toInt() - 2..ay.toInt() + 2).any { y ->
+                (ax.toInt() - 2..ax.toInt() + 2).any { x ->
+                    x in 0 until WORLD_SIZE && y in 0 until WORLD_SIZE &&
+                        (tiles[y * WORLD_SIZE + x] == TileType.WATER || tiles[y * WORLD_SIZE + x] == TileType.DEEP_WATER)
+                }
+            }
+            val kind = when (tile) {
+                TileType.DESERT, TileType.SAND_DUNE -> if (rng.nextFloat() < 0.78f) 1 else 0
+                TileType.MOUNTAIN -> when {
+                    rng.nextFloat() < 0.045f -> 14 // rare lion territory
+                    rng.nextFloat() < 0.12f -> 13 // wolf pack
+                    rng.nextFloat() < 0.72f -> 4
+                    else -> 2
+                }
+                TileType.FOREST_GROUND -> when {
+                    rng.nextFloat() < 0.075f -> 13
+                    else -> listOf(2, 3, 7, 10, 8).random(rng)
+                }
+                TileType.GRASS -> if (nearWater && rng.nextFloat() < 0.22f) 12 else listOf(0, 3, 5, 6, 9, 10).random(rng)
+                else -> if (nearWater && rng.nextFloat() < 0.18f) 12 else listOf(0, 5, 6, 11).random(rng)
+            }
+            animals.add(WildAnimal(
+                animalId++, kind, ax, ay, ax, ay, rng.nextFloat() * 2f
+            ))
+        }
+        // Guarantee that every generated world has at least one wolf pack and one lion territory.
+        for (predatorKind in listOf(13, 14)) {
+            if (animals.none { it.kind == predatorKind }) {
+                val candidates = (8 until WORLD_SIZE - 8).flatMap { y ->
+                    (8 until WORLD_SIZE - 8).mapNotNull { x ->
+                        val tile = tiles[y * WORLD_SIZE + x]
+                        val suitable = tile.walkable && if (predatorKind == 13) {
+                            tile == TileType.FOREST_GROUND || tile == TileType.GRASS
+                        } else {
+                            tile == TileType.DESERT || tile == TileType.SAND_DUNE || tile == TileType.PLAINS
+                        }
+                        if (suitable && animals.none { hypot(it.x - x, it.y - y) < 3f }) x to y else null
+                    }
+                }
+                if (candidates.isNotEmpty()) {
+                    val (px, py) = candidates[rng.nextInt(candidates.size)]
+                    animals.add(WildAnimal(
+                        animalId++, predatorKind, px.toFloat(), py.toFloat(),
+                        px.toFloat(), py.toFloat(), rng.nextFloat() * 2f
+                    ))
+                }
             }
         }
+
+        // 11. A living civic quarter around the royal estate.
+        // Structures and citizens are generated from the world seed for reproducible saves.
+        val cityStructures = mutableListOf(
+            CityStructure(1, CityBuildingType.ROYAL_OFFICE, 26, 72, staff = 2, capacity = 8),
+            CityStructure(2, CityBuildingType.PRISON, 29, 72, staff = 2, capacity = 10),
+            CityStructure(3, CityBuildingType.AMUSEMENT_GARDEN, 33, 72, staff = 2, capacity = 24),
+            CityStructure(4, CityBuildingType.CIRCUS, 36, 72, staff = 3, capacity = 30),
+            CityStructure(5, CityBuildingType.HOSPITAL, 26, 77, staff = 3, capacity = 16),
+            CityStructure(6, CityBuildingType.PHARMACY, 29, 77, staff = 2, capacity = 10),
+            CityStructure(7, CityBuildingType.FIRE_STATION, 32, 77, staff = 3, capacity = 8),
+            CityStructure(8, CityBuildingType.WELL, 35, 77, staff = 1, capacity = 30),
+            CityStructure(9, CityBuildingType.WATER_CISTERN, 38, 77, staff = 1, capacity = 50),
+            CityStructure(10, CityBuildingType.MOSQUE, 31, 67, staff = 2, capacity = 35)
+        )
+        val cityCitizens = mutableListOf<CityCitizen>()
+        val citizenKinds = listOf(
+            CitizenKind.MAN, CitizenKind.WOMAN, CitizenKind.CHILD, CitizenKind.ELDER
+        )
+        val professions = listOf(
+            CivilianProfession.FARMER, CivilianProfession.MERCHANT,
+            CivilianProfession.CRAFTSMAN, CivilianProfession.PHYSICIAN,
+            CivilianProfession.PHARMACIST, CivilianProfession.OFFICIAL,
+            CivilianProfession.FIREFIGHTER, CivilianProfession.PERFORMER,
+            CivilianProfession.CLERIC, CivilianProfession.THIEF,
+            CivilianProfession.GUARD
+        )
+        repeat(28) { index ->
+            val px = 25.5f + rng.nextFloat() * 13f
+            val py = 68.5f + rng.nextFloat() * 12f
+            val kind = citizenKinds[index % citizenKinds.size]
+            val profession = when {
+                kind == CitizenKind.CHILD -> CivilianProfession.STUDENT
+                index == 9 || index == 21 -> CivilianProfession.THIEF
+                index % 13 == 0 -> CivilianProfession.OFFICIAL
+                else -> professions[index % professions.size]
+            }
+            cityCitizens.add(CityCitizen(
+                id = 1_000 + index, kind = kind, profession = profession,
+                x = px, y = py, targetX = px, targetY = py,
+                health = 75 + rng.nextInt(26), happiness = 45 + rng.nextInt(36),
+                moveTimer = rng.nextFloat() * 3f,
+                theftCooldown = if (profession == CivilianProfession.THIEF) 35f + rng.nextFloat() * 30f else 0f
+            ))
+        }
+        val cityIncidents = mutableListOf<CityIncident>()
+        val cityWater = CityWaterState(storedWater = 35, dailyDemand = cityCitizens.size * 2,
+            wellOutputPerDay = 60, cisternCapacity = 50)
 
         // Remove any resource nodes overlapping initial buildings
         nodes.removeAll { n ->
             buildings.any { b ->
                 n.tileX in b.tileX until (b.tileX + b.type.footprint) &&
                     n.tileY in b.tileY until (b.tileY + b.type.footprint)
+            } || cityStructures.any { s ->
+                n.tileX in s.tileX until (s.tileX + 2) &&
+                    n.tileY in s.tileY until (s.tileY + 2)
             }
         }
 
@@ -282,7 +451,13 @@ object WorldGenerator {
             buildings = buildings,
             units = units,
             villages = villages,
-            animals = animals
+            animals = animals,
+            naturalFeatures = naturalFeatures,
+            mineralDeposits = mineralDeposits,
+            cityStructures = cityStructures,
+            cityCitizens = cityCitizens,
+            cityIncidents = cityIncidents,
+            cityWater = cityWater
         )
     }
 

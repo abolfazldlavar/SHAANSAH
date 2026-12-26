@@ -8,4 +8,17 @@
     <string name="era_select_title">انتخاب دوره تاریخی</string>
     <string name="era_achaemenid">هخامنشیان</string>
     <string name="era_sassanid">ساسانیان</string>
+    <string name="google_web_client_id">YOUR_WEB_CLIENT_ID.apps.googleusercontent.com</string>
+    <string name="settings_title">تنظیمات بازی</string>
+    <string name="settings_graphics">کیفیت گرافیک</string>
+    <string name="settings_language">زبان بازی</string>
+    <string name="settings_account">حساب کاربری</string>
+    <string name="settings_google_signin">ورود / اتصال با حساب Google</string>
+    <string name="settings_music">موسیقی سنتی ایران باستان</string>
+    <string name="settings_sfx">افکت‌های صوتی نبرد و ساخت‌وساز</string>
+    <string name="settings_joystick">نمایش جوی‌استیک حرکت دوربین</string>
+    <string name="settings_camera_speed">سرعت حرکت دوربین: %1$d%%</string>
+    <string name="settings_confirm">تأیید و بازگشت</string>
+    <string name="settings_change">لمس برای تغییر</string>
+    <string name="google_not_connected">حساب گوگل متصل نیست</string>
 </resources>
