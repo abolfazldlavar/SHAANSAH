@@ -345,7 +345,8 @@ fun GameCanvasView(
                     c.drawOval(sx - halfS * 0.85f, sy - halfS * 0.25f, sx + halfS * 0.85f, sy + halfS * 0.55f, paintStroke)
                 }
 
-                val bmp = sprites.getUnit(u.type, u.era, u.faction)
+                val visualStyle = if (u.appearanceId >= 0) u.appearanceId else (kotlin.math.abs(u.id) % 5)
+                val bmp = sprites.getUnit(u.type, u.era, u.faction, visualStyle)
                 c.save()
                 if (u.facingLeft) c.scale(-1f, 1f, sx, sy)
                 dstRect.set(sx - halfS, sy - halfS * 1.15f - bob, sx + halfS, sy + halfS * 0.45f - bob)
