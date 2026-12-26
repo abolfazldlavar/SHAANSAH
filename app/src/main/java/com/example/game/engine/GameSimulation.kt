@@ -19,6 +19,7 @@ import com.example.game.model.ResourceCost
 import com.example.game.model.ResourceNode
 import com.example.game.model.ResourcePool
 import com.example.game.model.ResourceType
+import com.example.game.model.StoreGrant
 import com.example.game.model.TileType
 import com.example.game.model.Unit
 import com.example.game.model.UnitType
@@ -428,6 +429,40 @@ class GameSimulation(
         spawnParticles(b.centerX, b.centerY, 12, ParticleKind.GOLD_PLUS, Color.rgb(230, 179, 62))
         onSoundEvent?.invoke(SoundEvent.BUILD_DONE)
         if (b.type != BuildingType.PALACE) showStatus("${b.type.eraDisplayLabel(era)} به سطح $newLevel ارتقا یافت!")
+        return true
+    }
+
+    /** Applies only a server-verified one-time purchase grant. */
+    fun applyVerifiedStoreGrant(grant: StoreGrant): Boolean {
+        if (grant.gold < 0 || grant.wood < 0 || grant.stone < 0 || grant.iron < 0 || grant.food < 0 ||
+            grant.swordsmen < 0 || grant.archers < 0 || grant.weaponLevels < 0) return false
+        goldCoins += grant.gold
+        resources += ResourcePool(grant.wood, grant.stone, grant.iron, grant.food)
+        weaponTier = (weaponTier + grant.weaponLevels).coerceAtMost(5)
+        var recruited = 0
+        val palace = playerPalace()
+        if (palace != null) {
+            val recruitTypes = buildList {
+                repeat(grant.swordsmen) { add(UnitType.SWORDSMAN) }
+                repeat(grant.archers) { add(UnitType.ARCHER) }
+            }
+            recruitTypes.forEach { type ->
+                if (getPlayerPopulation() < getPopCap() && getPlayerPopulation() < MAX_PLAYER_UNITS) {
+                    val angle = rng.nextFloat() * 6.28318f
+                    val sx = (palace.centerX + cos(angle) * 3f).coerceIn(3f, world.width - 4f)
+                    val sy = (palace.centerY + sin(angle) * 3f).coerceIn(3f, world.height - 4f)
+                    world.units.add(Unit(
+                        id = nextEntityId++, type = type, faction = Faction.PLAYER,
+                        x = sx, y = sy, hp = type.maxHp.toFloat(), maxHp = type.maxHp.toFloat(),
+                        era = era, order = OrderType.DEFEND, targetX = palace.centerX, targetY = palace.centerY
+                    ))
+                    recruited++
+                }
+            }
+        }
+        if (grant.weaponLevels > 0 && weaponTier == 5) showStatus("زرادخانه شاهنشاهی تا سطح پنجم ارتقا یافت.")
+        else showStatus("خرید با موفقیت به خزانه اضافه شد؛ $recruited سرباز به ارتش پیوست.", 5f)
+        onSoundEvent?.invoke(SoundEvent.VILLAGE_CAPTURE)
         return true
     }
 
