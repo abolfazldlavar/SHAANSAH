@@ -150,15 +150,12 @@ class GooglePlayStoreClient(
             .addOnSuccessListener { result ->
                 val data = result.data as? Map<*, *>
                 val grantMap = data?.get("grant") as? Map<*, *>
-                if (data?.get("alreadyProcessed") == true) {
-                    _status.value = "این رسید قبلاً ثبت شده است و دوباره به حساب اضافه نمی‌شود."
-                    return@addOnSuccessListener
-                }
                 if (grantMap == null) {
                     _status.value = "سرور رسید را تأیید نکرد؛ دارایی به حساب اضافه نشد."
                     return@addOnSuccessListener
                 }
                 val grant = StoreGrant(
+                    purchaseId = data?.get("purchaseId") as? String ?: "",
                     gold = grantMap.number("gold"),
                     wood = grantMap.number("wood"),
                     stone = grantMap.number("stone"),
