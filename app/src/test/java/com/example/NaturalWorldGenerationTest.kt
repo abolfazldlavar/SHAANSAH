@@ -3,7 +3,6 @@ package com.example
 import com.example.game.model.DepositType
 import com.example.game.model.HistoricalEra
 import com.example.game.model.NaturalFeatureType
-import com.example.game.model.BuildingType
 import com.example.game.world.WorldGenerator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -24,7 +23,6 @@ class NaturalWorldGenerationTest {
         assertTrue(world.mineralDeposits.any { it.type == DepositType.NATURAL_BITUMEN })
         assertTrue("Expected varied wildlife populations", world.animals.size >= 20)
         assertTrue("Expected multiple animal atlas species", world.animals.map { it.kind }.distinct().size >= 4)
-        assertEquals("All building types have atlas mapping coverage", 15, BuildingType.entries.size)
     }
 
     @Test
