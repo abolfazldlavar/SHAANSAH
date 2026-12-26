@@ -411,7 +411,7 @@ object WorldGenerator {
             val py = 68.5f + rng.nextFloat() * 12f
             val kind = citizenKinds[index % citizenKinds.size]
             val profession = when {
-                kind == CitizenKind.CHILD -> CivilianProfession.CRAFTSMAN
+                kind == CitizenKind.CHILD -> CivilianProfession.STUDENT
                 index == 9 || index == 21 -> CivilianProfession.THIEF
                 index % 13 == 0 -> CivilianProfession.OFFICIAL
                 else -> professions[index % professions.size]
