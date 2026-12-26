@@ -125,6 +125,7 @@ class GameModeSimulationTest {
         assertFalse(simulation.isBuildingUnlocked(BuildingType.BLACKSMITH))
         val resourcesBefore = simulation.resources
         assertFalse(simulation.placeBuilding(BuildingType.MILL, 12, 12))
+        assertFalse(simulation.placeBuilding(BuildingType.PALACE, 12, 12))
         assertEquals(resourcesBefore, simulation.resources)
 
         val palaceIndex = simulation.world.buildings.indexOfFirst {
