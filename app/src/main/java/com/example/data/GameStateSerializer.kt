@@ -5,6 +5,8 @@ import com.example.game.model.Building
 import com.example.game.model.BuildingType
 import com.example.game.model.Faction
 import com.example.game.model.GameOutcome
+import com.example.game.model.GameMode
+import com.example.game.model.CharacterStyle
 import com.example.game.model.HistoricalEra
 import com.example.game.model.NeutralVillage
 import com.example.game.model.OrderType
@@ -28,6 +30,9 @@ object GameStateSerializer {
         val root = JSONObject()
         root.put("v", 1)
         root.put("era", sim.era.id)
+        root.put("mode", sim.gameMode.name)
+        root.put("style", sim.characterStyle.name)
+        root.put("stage", sim.campaignStage)
         root.put("seed", sim.world.seed)
         root.put("camX", sim.cameraX.toDouble())
         root.put("camY", sim.cameraY.toDouble())
@@ -101,6 +106,7 @@ object GameStateSerializer {
                 put("ca", u.carryAmount)
                 put("tn", u.targetNodeId)
                 put("gb", u.guardBuildingId)
+                put("appearance", u.appearanceId)
             })
         }
         root.put("units", uArr)
@@ -200,7 +206,8 @@ object GameStateSerializer {
                         carryType = if (ctStr.isNotEmpty()) runCatching { ResourceType.valueOf(ctStr) }.getOrNull() else null,
                         carryAmount = o.optInt("ca", 0),
                         targetNodeId = o.optInt("tn", -1),
-                        guardBuildingId = o.optInt("gb", -1)
+                        guardBuildingId = o.optInt("gb", -1),
+                        appearanceId = o.optInt("appearance", -1)
                     )
                 )
             }
@@ -256,6 +263,9 @@ object GameStateSerializer {
                 loadedRaidWave = 0,
                 loadedNextEntityId = root.optInt("nextId", 1000),
                 loadedEnemyLordSpawned = root.optBoolean("lordSpawned", world.units.any { it.guardBuildingId == GameSimulation.ENEMY_LORD_MARKER }),
+                loadedGameMode = runCatching { GameMode.valueOf(root.optString("mode", "CONQUEST")) }.getOrDefault(GameMode.CONQUEST),
+                loadedCharacterStyle = runCatching { CharacterStyle.valueOf(root.optString("style", "PERSIAN_RED")) }.getOrDefault(CharacterStyle.PERSIAN_RED),
+                loadedCampaignStage = root.optInt("stage", 1),
                 loadedOutcome = runCatching { GameOutcome.valueOf(root.optString("outcome", "ONGOING")) }.getOrDefault(GameOutcome.ONGOING)
             )
             true
