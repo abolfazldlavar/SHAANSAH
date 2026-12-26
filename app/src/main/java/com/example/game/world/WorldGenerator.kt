@@ -432,6 +432,9 @@ object WorldGenerator {
             buildings.any { b ->
                 n.tileX in b.tileX until (b.tileX + b.type.footprint) &&
                     n.tileY in b.tileY until (b.tileY + b.type.footprint)
+            } || cityStructures.any { s ->
+                n.tileX in s.tileX until (s.tileX + 2) &&
+                    n.tileY in s.tileY until (s.tileY + 2)
             }
         }
 
