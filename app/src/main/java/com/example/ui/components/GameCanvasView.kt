@@ -476,18 +476,6 @@ fun GameCanvasView(
             }
 
             // 5b. Civic quarter: use the imported medieval structure atlas and readable service labels.
-            val citySpriteByType = mapOf(
-                CityBuildingType.ROYAL_OFFICE to "medievalStructure_06.png",
-                CityBuildingType.PRISON to "medievalStructure_13.png",
-                CityBuildingType.AMUSEMENT_GARDEN to "medievalStructure_03.png",
-                CityBuildingType.CIRCUS to "medievalStructure_11.png",
-                CityBuildingType.HOSPITAL to "medievalStructure_02.png",
-                CityBuildingType.PHARMACY to "medievalStructure_04.png",
-                CityBuildingType.FIRE_STATION to "medievalStructure_08.png",
-                CityBuildingType.WELL to "medievalStructure_01.png",
-                CityBuildingType.WATER_CISTERN to "medievalStructure_07.png",
-                CityBuildingType.MOSQUE to "medievalStructure_15.png"
-            )
             for (structure in world.cityStructures) {
                 if (structure.tileX !in minTileX - 2..maxTileX + 2 ||
                     structure.tileY !in minTileY - 2..maxTileY + 2 ||
@@ -496,7 +484,18 @@ fun GameCanvasView(
                 val sy = worldToScreenY(structure.tileY.toFloat())
                 val w = tilePx * 1.65f
                 val h = tilePx * 1.55f
-                val sprite = citySpriteByType[structure.type]
+                val sprite = when (structure.type) {
+                    CityBuildingType.ROYAL_OFFICE -> "medievalStructure_06.png"
+                    CityBuildingType.PRISON -> "medievalStructure_13.png"
+                    CityBuildingType.AMUSEMENT_GARDEN -> "medievalStructure_03.png"
+                    CityBuildingType.CIRCUS -> "medievalStructure_11.png"
+                    CityBuildingType.HOSPITAL -> "medievalStructure_02.png"
+                    CityBuildingType.PHARMACY -> "medievalStructure_04.png"
+                    CityBuildingType.FIRE_STATION -> "medievalStructure_08.png"
+                    CityBuildingType.WELL -> "medievalStructure_01.png"
+                    CityBuildingType.WATER_CISTERN -> "medievalStructure_07.png"
+                    CityBuildingType.MOSQUE -> "medievalStructure_15.png"
+                }
                 val rendered = sprite?.let {
                     thirdPartySprites.drawMedievalFitted(it, c, sx + w / 2f, sy + h,
                         w, h, paintBitmap, if (world.fogAt(structure.tileX, structure.tileY) == 1) 130 else 255)
