@@ -2,11 +2,13 @@ package com.example
 
 import com.example.data.GameStateSerializer
 import com.example.game.engine.GameSimulation
+import com.example.game.model.Building
 import com.example.game.model.BuildingType
 import com.example.game.model.CharacterStyle
 import com.example.game.model.Faction
 import com.example.game.model.GameMode
 import com.example.game.model.HistoricalEra
+import com.example.game.model.ResourcePool
 import com.example.game.model.UnitType
 import com.example.game.model.WildAnimal
 import org.junit.Assert.assertEquals
@@ -113,6 +115,66 @@ class GameModeSimulationTest {
         assertTrue(simulation.resources.food == foodBefore)
         assertTrue(simulation.world.animals.none { it.id == 99002 } ||
             simulation.world.animals.first { it.id == 99002 }.hp < 30f)
+    }
+
+    @Test
+    fun advancedBuildingsStayLockedUntilRequiredCastleTier() {
+        val simulation = GameSimulation()
+        assertEquals(1, simulation.playerPalaceLevel())
+        assertFalse(simulation.isBuildingUnlocked(BuildingType.MILL))
+        assertFalse(simulation.isBuildingUnlocked(BuildingType.BLACKSMITH))
+        val resourcesBefore = simulation.resources
+        assertFalse(simulation.placeBuilding(BuildingType.MILL, 12, 12))
+        assertEquals(resourcesBefore, simulation.resources)
+
+        val palaceIndex = simulation.world.buildings.indexOfFirst {
+            it.faction == Faction.PLAYER && it.type == BuildingType.PALACE
+        }
+        assertTrue(palaceIndex >= 0)
+        simulation.world.buildings[palaceIndex] = simulation.world.buildings[palaceIndex].copy(level = 2)
+        assertTrue(simulation.isBuildingUnlocked(BuildingType.MILL))
+        assertFalse(simulation.isBuildingUnlocked(BuildingType.BLACKSMITH))
+        simulation.world.buildings[palaceIndex] = simulation.world.buildings[palaceIndex].copy(level = 3)
+        assertTrue(simulation.isBuildingUnlocked(BuildingType.BLACKSMITH))
+    }
+
+    @Test
+    fun palaceCannotAdvanceUntilEveryOwnedBuildingMatchesItsCurrentLevel() {
+        val simulation = GameSimulation()
+        simulation.resources = ResourcePool(wood = 10000, stone = 10000, iron = 10000, food = 10000)
+        simulation.world.buildings.removeAll { it.faction == Faction.PLAYER && it.type != BuildingType.PALACE }
+        simulation.world.buildings.add(
+            Building(
+                id = 91000,
+                type = BuildingType.HOUSE,
+                faction = Faction.PLAYER,
+                tileX = 12,
+                tileY = 12,
+                hp = BuildingType.HOUSE.maxHp.toFloat(),
+                maxHp = BuildingType.HOUSE.maxHp.toFloat(),
+                level = 1,
+                buildProgress = 1f
+            )
+        )
+        val palace = simulation.playerPalace() ?: throw AssertionError("Player palace missing")
+        simulation.selectedBuildingId = palace.id
+        assertTrue(simulation.upgradeSelectedBuilding())
+        assertEquals(2, simulation.playerPalaceLevel())
+        assertEquals(1, simulation.castleUpgradeBlockedBuildings())
+
+        simulation.selectedBuildingId = palace.id
+        assertFalse(simulation.upgradeSelectedBuilding())
+        simulation.selectedBuildingId = 91000
+        assertTrue(simulation.upgradeSelectedBuilding())
+        assertEquals(0, simulation.castleUpgradeBlockedBuildings())
+
+        simulation.selectedBuildingId = palace.id
+        assertTrue(simulation.upgradeSelectedBuilding())
+        assertEquals(3, simulation.playerPalaceLevel())
+        val restored = GameSimulation()
+        assertTrue(GameStateSerializer.deserializeInto(GameStateSerializer.serialize(simulation), restored))
+        assertEquals(3, restored.playerPalaceLevel())
+        assertEquals(2, restored.world.buildings.first { it.id == 91000 }.level)
     }
 
     @Test
