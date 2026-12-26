@@ -30,6 +30,7 @@ enum class CitizenKind(val labelFa: String) {
 
 enum class CivilianProfession(val labelFa: String) {
     FARMER("کشاورز"),
+    STUDENT("دانش‌آموز"),
     MERCHANT("بازرگان"),
     CRAFTSMAN("پیشه‌ور"),
     PHYSICIAN("پزشک"),
