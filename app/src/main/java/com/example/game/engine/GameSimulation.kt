@@ -456,6 +456,23 @@ class GameSimulation(
         return true
     }
 
+    /** Purchases an item using gold earned in the offline game; no external payment is involved. */
+    fun purchaseInGameStore(goldCost: Int, grant: StoreGrant, transactionId: String): Boolean {
+        if (goldCost <= 0 || transactionId.isBlank() || transactionId in appliedStorePurchaseIds) return false
+        if (goldCoins < goldCost) return false
+        if (grant.gold < 0 || grant.wood < 0 || grant.stone < 0 || grant.iron < 0 || grant.food < 0 ||
+            grant.swordsmen < 0 || grant.archers < 0 || grant.weaponLevels < 0) return false
+        goldCoins -= goldCost
+        val accepted = applyVerifiedStoreGrant(grant.copy(purchaseId = transactionId))
+        if (!accepted) {
+            goldCoins += goldCost
+            return false
+        }
+        showStatus("خرید بازار انجام شد؛ $goldCost سکه از خزانه پرداخت شد.", 4f)
+        spawnFloatingText(cameraX, cameraY, "-$goldCost سکه", Color.rgb(246, 214, 123))
+        return true
+    }
+
     /** Applies only a server-verified one-time purchase grant. */
     fun applyVerifiedStoreGrant(grant: StoreGrant): Boolean {
         if (grant.purchaseId.isBlank() || grant.purchaseId in appliedStorePurchaseIds) return false
