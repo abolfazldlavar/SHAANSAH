@@ -7,6 +7,7 @@ import com.example.game.model.CivilianProfession
 import com.example.game.model.CityBuildingType
 import com.example.game.model.CityIncident
 import com.example.game.model.CityIncidentType
+import com.example.game.model.CityStructure
 import com.example.game.model.BuildingType
 import com.example.game.model.Faction
 import com.example.game.model.FloatingText
@@ -929,6 +930,78 @@ class GameSimulation(
             outcome = GameOutcome.DEFEAT
             onSoundEvent?.invoke(SoundEvent.DEFEAT)
         }
+    }
+
+    /** Build an additional civic service structure on clear walkable land. */
+    fun buildCityStructure(type: CityBuildingType, tileX: Int, tileY: Int): Boolean {
+        val cost = when (type) {
+            CityBuildingType.ROYAL_OFFICE -> ResourceCost(wood = 55, stone = 35)
+            CityBuildingType.PRISON -> ResourceCost(wood = 65, stone = 75)
+            CityBuildingType.AMUSEMENT_GARDEN -> ResourceCost(wood = 85, stone = 35, food = 20)
+            CityBuildingType.CIRCUS -> ResourceCost(wood = 90, stone = 30, food = 25)
+            CityBuildingType.HOSPITAL -> ResourceCost(wood = 80, stone = 90, iron = 10)
+            CityBuildingType.PHARMACY -> ResourceCost(wood = 45, stone = 30, iron = 5)
+            CityBuildingType.FIRE_STATION -> ResourceCost(wood = 70, stone = 60, iron = 8)
+            CityBuildingType.WELL -> ResourceCost(wood = 25, stone = 20)
+            CityBuildingType.WATER_CISTERN -> ResourceCost(wood = 45, stone = 65)
+            CityBuildingType.MOSQUE -> ResourceCost(wood = 65, stone = 80)
+        }
+        val goldCost = when (type) {
+            CityBuildingType.AMUSEMENT_GARDEN, CityBuildingType.CIRCUS -> 55
+            CityBuildingType.HOSPITAL, CityBuildingType.FIRE_STATION -> 45
+            CityBuildingType.MOSQUE -> 35
+            else -> 20
+        }
+        if (tileX !in 2 until world.width - 2 || tileY !in 2 until world.height - 2 ||
+            !world.tileAt(tileX, tileY).walkable
+        ) {
+            showStatus("برای ساخت خدمات شهری، زمین هموار و قابل ساخت انتخاب کنید.")
+            return false
+        }
+        val overlapsStructure = world.cityStructures.any {
+            tileX < it.tileX + 2 && tileX + 2 > it.tileX &&
+                tileY < it.tileY + 2 && tileY + 2 > it.tileY
+        }
+        val overlapsFortBuilding = world.buildings.any {
+            tileX < it.tileX + it.type.footprint && tileX + 2 > it.tileX &&
+                tileY < it.tileY + it.type.footprint && tileY + 2 > it.tileY
+        }
+        if (overlapsStructure || overlapsFortBuilding) {
+            showStatus("این زمین قبلاً اشغال شده است.")
+            return false
+        }
+        if (goldCoins < goldCost || !cost.canAfford(resources)) {
+            showStatus("برای ساخت ${type.labelFa} منابع یا سکه کافی ندارید.")
+            return false
+        }
+        resources -= cost
+        goldCoins -= goldCost
+        val staff = when (type) {
+            CityBuildingType.ROYAL_OFFICE, CityBuildingType.PRISON, CityBuildingType.HOSPITAL,
+            CityBuildingType.FIRE_STATION -> 2
+            CityBuildingType.CIRCUS -> 3
+            else -> 1
+        }
+        val capacity = when (type) {
+            CityBuildingType.AMUSEMENT_GARDEN -> 24
+            CityBuildingType.CIRCUS -> 30
+            CityBuildingType.MOSQUE -> 35
+            CityBuildingType.WATER_CISTERN -> 50
+            CityBuildingType.WELL -> 30
+            CityBuildingType.PRISON -> 10
+            CityBuildingType.HOSPITAL -> 16
+            else -> 10
+        }
+        world.cityStructures.add(CityStructure(
+            id = nextEntityId++, type = type, tileX = tileX, tileY = tileY,
+            staff = staff, capacity = capacity
+        ))
+        if (type == CityBuildingType.WATER_CISTERN) {
+            world.cityWater = world.cityWater.copy(cisternCapacity = world.cityWater.cisternCapacity + capacity)
+        }
+        showStatus("${type.labelFa} ساخته شد؛ هزینه: $goldCost سکه طلا.")
+        onSoundEvent?.invoke(SoundEvent.BUILD_DONE)
+        return true
     }
 
     /**
