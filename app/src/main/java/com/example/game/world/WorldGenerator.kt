@@ -309,16 +309,33 @@ object WorldGenerator {
         units.add(Unit(uid++, UnitType.SWORDSMAN, Faction.ENEMY, 59.0f, 38.0f, 100f, 100f, era = enemyEra, order = OrderType.DEFEND, targetX = 59.0f, targetY = 38.0f))
         units.add(Unit(uid++, UnitType.ARCHER, Faction.ENEMY, 57.5f, 37.5f, 70f, 70f, era = enemyEra, order = OrderType.DEFEND, targetX = 57.5f, targetY = 37.5f))
 
-        // 10. Peaceful wild animals roaming the open world
+        // 10. Biome-aware wildlife. Kinds 0/1 preserve the original gazelle/camel sprites;
+        // kinds 2..12 map to the imported Kenney animal atlas.
         val animals = mutableListOf<WildAnimal>()
-        for (i in 1..14) {
-            val ax = rng.nextInt(10, WORLD_SIZE - 10).toFloat()
-            val ay = rng.nextInt(10, WORLD_SIZE - 10).toFloat()
-            val t = tiles[ay.toInt() * WORLD_SIZE + ax.toInt()]
-            if (t.walkable) {
-                val kind = if (t == TileType.DESERT || t == TileType.SAND_DUNE) 1 else 0
-                animals.add(WildAnimal(i, kind, ax, ay, ax, ay, rng.nextFloat() * 2f))
+        var animalId = 1
+        var attempts = 0
+        while (animals.size < 30 && attempts < 180) {
+            attempts++
+            val ax = rng.nextInt(8, WORLD_SIZE - 8).toFloat()
+            val ay = rng.nextInt(8, WORLD_SIZE - 8).toFloat()
+            val tile = tiles[ay.toInt() * WORLD_SIZE + ax.toInt()]
+            if (!tile.walkable || animals.any { hypot(it.x - ax, it.y - ay) < 2.8f }) continue
+            val nearWater = (ay.toInt() - 2..ay.toInt() + 2).any { y ->
+                (ax.toInt() - 2..ax.toInt() + 2).any { x ->
+                    x in 0 until WORLD_SIZE && y in 0 until WORLD_SIZE &&
+                        (tiles[y * WORLD_SIZE + x] == TileType.WATER || tiles[y * WORLD_SIZE + x] == TileType.DEEP_WATER)
+                }
             }
+            val kind = when (tile) {
+                TileType.DESERT, TileType.SAND_DUNE -> if (rng.nextFloat() < 0.78f) 1 else 0
+                TileType.MOUNTAIN -> if (rng.nextFloat() < 0.72f) 4 else 2
+                TileType.FOREST_GROUND -> listOf(2, 3, 7, 10, 8).random(rng)
+                TileType.GRASS -> if (nearWater && rng.nextFloat() < 0.22f) 12 else listOf(0, 3, 5, 6, 9, 10).random(rng)
+                else -> if (nearWater && rng.nextFloat() < 0.18f) 12 else listOf(0, 5, 6, 11).random(rng)
+            }
+            animals.add(WildAnimal(
+                animalId++, kind, ax, ay, ax, ay, rng.nextFloat() * 2f
+            ))
         }
 
         // Remove any resource nodes overlapping initial buildings
