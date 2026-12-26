@@ -345,6 +345,29 @@ object WorldGenerator {
                 animalId++, kind, ax, ay, ax, ay, rng.nextFloat() * 2f
             ))
         }
+        // Guarantee that every generated world has at least one wolf pack and one lion territory.
+        for (predatorKind in listOf(13, 14)) {
+            if (animals.none { it.kind == predatorKind }) {
+                val candidates = (8 until WORLD_SIZE - 8).flatMap { y ->
+                    (8 until WORLD_SIZE - 8).mapNotNull { x ->
+                        val tile = tiles[y * WORLD_SIZE + x]
+                        val suitable = tile.walkable && if (predatorKind == 13) {
+                            tile == TileType.FOREST_GROUND || tile == TileType.GRASS
+                        } else {
+                            tile == TileType.DESERT || tile == TileType.SAND_DUNE || tile == TileType.PLAINS
+                        }
+                        if (suitable && animals.none { hypot(it.x - x, it.y - y) < 3f }) x to y else null
+                    }
+                }
+                if (candidates.isNotEmpty()) {
+                    val (px, py) = candidates[rng.nextInt(candidates.size)]
+                    animals.add(WildAnimal(
+                        animalId++, predatorKind, px.toFloat(), py.toFloat(),
+                        px.toFloat(), py.toFloat(), rng.nextFloat() * 2f
+                    ))
+                }
+            }
+        }
 
         // Remove any resource nodes overlapping initial buildings
         nodes.removeAll { n ->
