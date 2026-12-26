@@ -224,6 +224,7 @@ class GameSimulation(
     ) {
         era = loadedEra
         world = loadedWorld
+        cityIncidentId = maxOf(2000, (world.cityIncidents.maxOfOrNull { it.id } ?: 1999) + 1)
         cameraX = camX
         cameraY = camY
         zoom = loadedZoom.coerceIn(0.45f, 2.2f)
