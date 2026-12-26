@@ -971,7 +971,10 @@ class GameSimulation(
             tileX < it.tileX + it.type.footprint && tileX + 2 > it.tileX &&
                 tileY < it.tileY + it.type.footprint && tileY + 2 > it.tileY
         }
-        if (overlapsStructure || overlapsFortBuilding) {
+        val overlapsResource = world.resourceNodes.any {
+            it.tileX in tileX until tileX + 2 && it.tileY in tileY until tileY + 2
+        }
+        if (overlapsStructure || overlapsFortBuilding || overlapsResource) {
             showStatus("این زمین قبلاً اشغال شده است.")
             return false
         }
