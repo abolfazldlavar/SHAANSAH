@@ -95,6 +95,8 @@ class GameSimulation(
     private var enemyTrainTimer: Float = 14f
     var nextRaidTimer: Float = 85f
     private var raidWave: Int = 0
+    var enemyLordSpawned: Boolean = false
+        private set
     private var statusMessageFa: String? = null
     private var statusTimer: Float = 0f
     private var alertFa: String? = null
@@ -133,6 +135,7 @@ class GameSimulation(
         enemyTrainTimer = 15f
         nextRaidTimer = 85f
         raidWave = 0
+        enemyLordSpawned = false
         upkeepTimer = 0f
         fogTimer = 0f
         statusMessageFa = "به قلمرو ${newEra.titleFa} خوش آمدید! کاخ را بسازید و ارتش بیارایید."
@@ -155,6 +158,7 @@ class GameSimulation(
         loadedNextRaid: Float,
         loadedRaidWave: Int,
         loadedNextEntityId: Int,
+        loadedEnemyLordSpawned: Boolean,
         loadedOutcome: GameOutcome
     ) {
         era = loadedEra
@@ -169,6 +173,7 @@ class GameSimulation(
         nextRaidTimer = loadedNextRaid
         raidWave = loadedRaidWave
         nextEntityId = loadedNextEntityId
+        enemyLordSpawned = loadedEnemyLordSpawned
         outcome = loadedOutcome
         placementBuilding = null
         activeOrderMode = null
@@ -1205,7 +1210,7 @@ class GameSimulation(
 
         // Crusader-style rival lord: one persistent, high-value commander tied to the enemy keep.
         // The marker is serialized so the lord remains identifiable after loading a save.
-        if (world.units.none { it.guardBuildingId == ENEMY_LORD_MARKER }) {
+        if (!enemyLordSpawned) {
             val kingType = UnitType.ARMORED
             val kingX = (enemyPalace.centerX + 2.4f).coerceIn(3f, world.width - 4f)
             val kingY = (enemyPalace.centerY + 1.8f).coerceIn(3f, world.height - 4f)
@@ -1225,6 +1230,7 @@ class GameSimulation(
                     guardBuildingId = ENEMY_LORD_MARKER
                 )
             )
+            enemyLordSpawned = true
             showAlert("فرمانروای دشمن وارد میدان شد!")
         }
 
