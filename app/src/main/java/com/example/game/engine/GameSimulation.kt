@@ -55,6 +55,7 @@ class GameSimulation(
         const val MAX_ENEMY_UNITS = 40
         const val MAX_PARTICLES = 180
         const val DAY_DURATION_SEC = 160f
+        const val ENEMY_LORD_MARKER = -7777
     }
 
     var era: HistoricalEra = initialEra
@@ -1201,6 +1202,55 @@ class GameSimulation(
         val enemyPalace = world.buildings.firstOrNull { it.faction == Faction.ENEMY && it.type == BuildingType.PALACE }
             ?: return
         val enemyEra = enemyPalace.era
+
+        // Crusader-style rival lord: one persistent, high-value commander tied to the enemy keep.
+        // The marker is serialized so the lord remains identifiable after loading a save.
+        if (world.units.none { it.guardBuildingId == ENEMY_LORD_MARKER }) {
+            val kingType = UnitType.ARMORED
+            val kingX = (enemyPalace.centerX + 2.4f).coerceIn(3f, world.width - 4f)
+            val kingY = (enemyPalace.centerY + 1.8f).coerceIn(3f, world.height - 4f)
+            world.units.add(
+                Unit(
+                    id = nextEntityId++,
+                    type = kingType,
+                    faction = Faction.ENEMY,
+                    x = kingX,
+                    y = kingY,
+                    hp = kingType.maxHp * 3.2f,
+                    maxHp = kingType.maxHp * 3.2f,
+                    era = enemyEra,
+                    order = OrderType.DEFEND,
+                    targetX = enemyPalace.centerX,
+                    targetY = enemyPalace.centerY,
+                    guardBuildingId = ENEMY_LORD_MARKER
+                )
+            )
+            showAlert("فرمانروای دشمن وارد میدان شد!")
+        }
+
+        // The lord protects his keep when wounded and joins assaults only while healthy.
+        val enemyLordIndex = world.units.indexOfFirst { it.guardBuildingId == ENEMY_LORD_MARKER }
+        if (enemyLordIndex >= 0) {
+            val lord = world.units[enemyLordIndex]
+            val playerTarget = world.buildings.firstOrNull {
+                it.faction == Faction.PLAYER && it.type == BuildingType.PALACE
+            }
+            if (lord.hp <= lord.maxHp * 0.32f) {
+                world.units[enemyLordIndex] = lord.copy(
+                    order = OrderType.DEFEND,
+                    targetX = enemyPalace.centerX,
+                    targetY = enemyPalace.centerY,
+                    targetBuildingId = -1
+                )
+            } else if (raidWave > 0 && playerTarget != null && lord.order != OrderType.ATTACK) {
+                world.units[enemyLordIndex] = lord.copy(
+                    order = OrderType.ATTACK,
+                    targetX = playerTarget.centerX,
+                    targetY = playerTarget.centerY,
+                    targetBuildingId = playerTarget.id
+                )
+            }
+        }
 
         // Independent enemy economy trickle
         enemyResources += ResourcePool(wood = 0, stone = 0, iron = 0, food = 0)
