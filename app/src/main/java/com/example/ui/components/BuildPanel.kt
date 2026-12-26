@@ -157,6 +157,7 @@ fun BuildPanel(
                             if (type.cost.wood > 0) CostTag("چ${type.cost.wood}", TimberWood, hud.resources.wood >= type.cost.wood)
                             if (type.cost.stone > 0) CostTag("س${type.cost.stone}", StoneLight, hud.resources.stone >= type.cost.stone)
                             if (type.cost.iron > 0) CostTag("آ${type.cost.iron}", SteelIron, hud.resources.iron >= type.cost.iron)
+                            if (type.cost.food > 0) CostTag("غ${type.cost.food}", SandstoneMuted, hud.resources.food >= type.cost.food)
                         }
                     }
                 }
