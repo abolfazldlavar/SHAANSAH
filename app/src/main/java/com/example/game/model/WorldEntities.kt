@@ -170,6 +170,7 @@ data class GameHudState(
     val speedMultiplier: Int = 1,
     val activeAlertFa: String? = null,
     val palaceLevel: Int = 1,
+    val hasMainPalace: Boolean = false,
     val selectedBuildingCanUpgrade: Boolean = false,
     val castleUpgradeBlockedBuildings: Int = 0
 )
