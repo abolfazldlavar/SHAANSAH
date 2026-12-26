@@ -220,7 +220,8 @@ fun GameScreen(viewModel: GameViewModel) {
 
                 // Placement mode hint pill
                 val placing = hud.placementBuilding
-                if (hud.placementCityBuilding != null) {
+                val cityPlacement = hud.placementCityBuilding
+                if (cityPlacement != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                             .background(ObsidianPanel.copy(alpha = 0.90f))
@@ -230,7 +231,7 @@ fun GameScreen(viewModel: GameViewModel) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "برای ساخت «${hud.placementCityBuilding.labelFa}» زمین خالی را لمس کنید",
+                            text = "برای ساخت «${cityPlacement.labelFa}» زمین خالی را لمس کنید",
                             fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TurquoiseLight
                         )
                         Row(
