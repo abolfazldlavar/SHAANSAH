@@ -28,6 +28,20 @@ enum class HistoricalEra(
     }
 }
 
+enum class GameMode(val titleFa: String, val descriptionFa: String) {
+    SANDBOX("آزاد و بقا", "بدون دشمن؛ ساخت و گسترش امپراتوری"),
+    CONQUEST("جنگ و فتح", "رقابت با لردها و فتح قلمروها"),
+    CAMPAIGN("کارزار داستانی", "مأموریت‌های مرحله‌ای با دشواری افزایشی")
+}
+
+enum class CharacterStyle(val titleFa: String) {
+    PERSIAN_RED("پارسی سرخ"),
+    ROYAL_BLUE("شاهزاده آبی"),
+    EMERALD("زمردین"),
+    PURPLE("ارغوانی"),
+    GOLD("زرین")
+}
+
 enum class Faction {
     PLAYER,
     ENEMY,
