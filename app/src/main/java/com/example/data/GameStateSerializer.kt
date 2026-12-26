@@ -2,6 +2,14 @@ package com.example.data
 
 import com.example.game.engine.GameSimulation
 import com.example.game.model.Building
+import com.example.game.model.CityBuildingType
+import com.example.game.model.CityCitizen
+import com.example.game.model.CityStructure
+import com.example.game.model.CitizenKind
+import com.example.game.model.CivilianProfession
+import com.example.game.model.CityIncident
+import com.example.game.model.CityIncidentType
+import com.example.game.model.CityWaterState
 import com.example.game.model.BuildingType
 import com.example.game.model.Faction
 import com.example.game.model.GameOutcome
@@ -158,7 +166,46 @@ object GameStateSerializer {
                 put("yield", a.yieldTimer.toDouble())
             })
         }
+
         root.put("animals", aArr)
+
+        val csArr = JSONArray()
+        sim.world.cityStructures.forEach { s ->
+            csArr.put(JSONObject().apply {
+                put("id", s.id); put("type", s.type.name); put("x", s.tileX); put("y", s.tileY)
+                put("level", s.level); put("staff", s.staff); put("capacity", s.capacity)
+            })
+        }
+        root.put("cityStructures", csArr)
+
+        val citizensArr = JSONArray()
+        sim.world.cityCitizens.forEach { citizen ->
+            citizensArr.put(JSONObject().apply {
+                put("id", citizen.id); put("kind", citizen.kind.name); put("profession", citizen.profession.name)
+                put("x", citizen.x.toDouble()); put("y", citizen.y.toDouble())
+                put("tx", citizen.targetX.toDouble()); put("ty", citizen.targetY.toDouble())
+                put("health", citizen.health); put("happiness", citizen.happiness)
+                put("home", citizen.homeBuildingId); put("work", citizen.workplaceBuildingId)
+                put("inside", citizen.isInsideBuilding); put("move", citizen.moveTimer.toDouble())
+                put("theft", citizen.theftCooldown.toDouble()); put("detained", citizen.isDetained)
+            })
+        }
+        root.put("cityCitizens", citizensArr)
+
+        val incidentsArr = JSONArray()
+        sim.world.cityIncidents.forEach { incident ->
+            incidentsArr.put(JSONObject().apply {
+                put("id", incident.id); put("type", incident.type.name)
+                put("x", incident.x.toDouble()); put("y", incident.y.toDouble())
+                put("severity", incident.severity); put("target", incident.targetCitizenId)
+                put("resolved", incident.isResolved); put("day", incident.createdAtDay)
+            })
+        }
+        root.put("cityIncidents", incidentsArr)
+        root.put("cityWater", JSONObject().apply {
+            put("stored", sim.world.cityWater.storedWater); put("demand", sim.world.cityWater.dailyDemand)
+            put("output", sim.world.cityWater.wellOutputPerDay); put("capacity", sim.world.cityWater.cisternCapacity)
+        })
 
         return root.toString()
     }
@@ -273,6 +320,60 @@ object GameStateSerializer {
                         yieldTimer = o.optDouble("yield", 0.0).toFloat()
                     ))
                 }
+            }
+
+            // Restore civic quarter state; old saves retain seed-generated defaults.
+            root.optJSONArray("cityStructures")?.let { arr ->
+                world.cityStructures.clear()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    world.cityStructures.add(CityStructure(
+                        id = o.getInt("id"),
+                        type = CityBuildingType.valueOf(o.getString("type")),
+                        tileX = o.getInt("x"), tileY = o.getInt("y"),
+                        level = o.optInt("level", 1), staff = o.optInt("staff", 1),
+                        capacity = o.optInt("capacity", 12)
+                    ))
+                }
+            }
+            root.optJSONArray("cityCitizens")?.let { arr ->
+                world.cityCitizens.clear()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val x = o.getDouble("x").toFloat()
+                    val y = o.getDouble("y").toFloat()
+                    world.cityCitizens.add(CityCitizen(
+                        id = o.getInt("id"),
+                        kind = CitizenKind.valueOf(o.getString("kind")),
+                        profession = CivilianProfession.valueOf(o.getString("profession")),
+                        x = x, y = y, targetX = o.optDouble("tx", x.toDouble()).toFloat(),
+                        targetY = o.optDouble("ty", y.toDouble()).toFloat(),
+                        health = o.optInt("health", 100), happiness = o.optInt("happiness", 50),
+                        homeBuildingId = o.optInt("home", -1), workplaceBuildingId = o.optInt("work", -1),
+                        isInsideBuilding = o.optBoolean("inside", false),
+                        moveTimer = o.optDouble("move", 0.0).toFloat(),
+                        theftCooldown = o.optDouble("theft", 0.0).toFloat(),
+                        isDetained = o.optBoolean("detained", false)
+                    ))
+                }
+            }
+            root.optJSONArray("cityIncidents")?.let { arr ->
+                world.cityIncidents.clear()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    world.cityIncidents.add(CityIncident(
+                        id = o.getInt("id"), type = CityIncidentType.valueOf(o.getString("type")),
+                        x = o.getDouble("x").toFloat(), y = o.getDouble("y").toFloat(),
+                        severity = o.optInt("severity", 1), targetCitizenId = o.optInt("target", -1),
+                        isResolved = o.optBoolean("resolved", false), createdAtDay = o.optInt("day", 1)
+                    ))
+                }
+            }
+            root.optJSONObject("cityWater")?.let { o ->
+                world.cityWater = CityWaterState(
+                    storedWater = o.optInt("stored", 0), dailyDemand = o.optInt("demand", world.cityCitizens.size * 2),
+                    wellOutputPerDay = o.optInt("output", 0), cisternCapacity = o.optInt("capacity", 0)
+                )
             }
 
             // Restore villages
