@@ -219,7 +219,8 @@ enum class BuildingType(
         buildTimeSec = 10f,
         maxHp = 350,
         footprint = 2,
-        visionRange = 6f
+        visionRange = 6f,
+        requiredCastleLevel = 4
     ),
     IRON_MINE(
         id = "iron_mine",
@@ -231,7 +232,7 @@ enum class BuildingType(
         maxHp = 360,
         footprint = 2,
         visionRange = 6f,
-        requiredCastleLevel = 2
+        requiredCastleLevel = 4
     ),
     BLACKSMITH(
         id = "blacksmith",
@@ -243,7 +244,7 @@ enum class BuildingType(
         maxHp = 320,
         footprint = 2,
         visionRange = 7f,
-        requiredCastleLevel = 3
+        requiredCastleLevel = 8
     ),
     BARRACKS(
         id = "barracks",
@@ -254,7 +255,8 @@ enum class BuildingType(
         buildTimeSec = 11f,
         maxHp = 480,
         footprint = 2,
-        visionRange = 8f
+        visionRange = 8f,
+        requiredCastleLevel = 1
     ),
     STABLE(
         id = "stable",
@@ -266,7 +268,7 @@ enum class BuildingType(
         maxHp = 440,
         footprint = 2,
         visionRange = 8f,
-        requiredCastleLevel = 3
+        requiredCastleLevel = 5
     ),
     WATCHTOWER(
         id = "watchtower",
@@ -278,7 +280,7 @@ enum class BuildingType(
         maxHp = 460,
         footprint = 1,
         visionRange = 13f,
-        requiredCastleLevel = 3
+        requiredCastleLevel = 7
     ),
     WALL(
         id = "wall",
@@ -289,7 +291,8 @@ enum class BuildingType(
         buildTimeSec = 3f,
         maxHp = 520,
         footprint = 1,
-        visionRange = 5f
+        visionRange = 5f,
+        requiredCastleLevel = 1
     ),
     GATE(
         id = "gate",
@@ -301,7 +304,7 @@ enum class BuildingType(
         maxHp = 600,
         footprint = 1,
         visionRange = 7f,
-        requiredCastleLevel = 3
+        requiredCastleLevel = 18
     ),
     PALACE(
         id = "palace",
@@ -324,11 +327,13 @@ enum class BuildingType(
     }
 
     fun upgradeCost(currentLevel: Int): ResourceCost {
-        val m = currentLevel
+        val m = currentLevel.coerceIn(1, 19)
+        val scale = 0.65f + (m - 1) * 0.28f
         return ResourceCost(
-            wood = (cost.wood * 0.7f * m).toInt().coerceAtLeast(20),
-            stone = (cost.stone * 0.7f * m).toInt().coerceAtLeast(15),
-            iron = (cost.iron * 0.8f * m).toInt() + if (currentLevel >= 2) 15 else 0
+            wood = (cost.wood * scale).toInt().coerceAtLeast(20),
+            stone = (cost.stone * scale).toInt().coerceAtLeast(15),
+            iron = (cost.iron * (0.8f + m * 0.22f)).toInt() + if (m >= 2) 10 * m else 0,
+            food = 25 * m + if (m >= 5) 15 * m else 0
         )
     }
 
