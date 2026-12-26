@@ -345,7 +345,7 @@ fun GameCanvasView(
                 }
             }
 
-            // 4. Wild animals (gazelles & camels)
+            // 4. Wild animals: use the imported animal atlas where a matching species exists.
             for (a in world.animals) {
                 val tx = a.x.toInt()
                 val ty = a.y.toInt()
@@ -355,11 +355,33 @@ fun GameCanvasView(
                 val sy = worldToScreenY(a.y)
                 val halfS = tilePx * 0.42f
                 val bob = abs(sin(a.animPhase)) * 3f
-                val bmp = sprites.getAnimal(a.kind)
+                val spriteName = when (a.kind) {
+                    2 -> "moose.png"
+                    3 -> "pig.png"
+                    4 -> "goat.png"
+                    5 -> "horse.png"
+                    6 -> "cow.png"
+                    7 -> "bear.png"
+                    8 -> "dog.png"
+                    9 -> "chicken.png"
+                    10 -> "rabbit.png"
+                    11 -> "buffalo.png"
+                    12 -> "duck.png"
+                    else -> null // Original gazelle and camel sprites remain the fallback.
+                }
                 c.save()
                 if (a.facingLeft) c.scale(-1f, 1f, sx, sy)
-                dstRect.set(sx - halfS, sy - halfS - bob, sx + halfS, sy + halfS - bob)
-                c.drawBitmap(bmp, null, dstRect, paintBitmap)
+                val rendered = spriteName?.let {
+                    thirdPartySprites.drawAnimalFitted(
+                        it, c, sx, sy + halfS * 0.48f - bob,
+                        halfS * 2.15f, halfS * 1.95f, paintBitmap
+                    )
+                } ?: false
+                if (!rendered) {
+                    val bmp = sprites.getAnimal(a.kind)
+                    dstRect.set(sx - halfS, sy - halfS - bob, sx + halfS, sy + halfS - bob)
+                    c.drawBitmap(bmp, null, dstRect, paintBitmap)
+                }
                 c.restore()
             }
 
@@ -385,11 +407,34 @@ fun GameCanvasView(
                     c.drawRect(sx - 4f, sy - 4f, sx + w + 4f, sy + h + 4f, paintStroke)
                 }
 
-                // Draw pixel art building sprite
-                val bmp = sprites.getBuilding(b.type, b.era, b.faction)
-                dstRect.set(sx, sy - h * 0.14f, sx + w, sy + h)
+                // Prefer the imported RTS structure art; retain the era/faction sprite as fallback.
+                val medievalSprite = when (b.type) {
+                    BuildingType.HOUSE -> "medievalStructure_01.png"
+                    BuildingType.WAREHOUSE -> "medievalStructure_02.png"
+                    BuildingType.FARM -> "medievalStructure_03.png"
+                    BuildingType.MILL -> "medievalStructure_04.png"
+                    BuildingType.BAKERY -> "medievalStructure_05.png"
+                    BuildingType.WOODCUTTER -> "medievalStructure_06.png"
+                    BuildingType.STONE_MINE -> "medievalStructure_07.png"
+                    BuildingType.IRON_MINE -> "medievalStructure_08.png"
+                    BuildingType.BLACKSMITH -> "medievalStructure_09.png"
+                    BuildingType.BARRACKS -> "medievalStructure_10.png"
+                    BuildingType.STABLE -> "medievalStructure_11.png"
+                    BuildingType.WATCHTOWER -> "medievalStructure_12.png"
+                    BuildingType.WALL -> "medievalStructure_13.png"
+                    BuildingType.GATE -> "medievalStructure_14.png"
+                    BuildingType.PALACE -> "medievalStructure_15.png"
+                }
                 paintBitmap.alpha = if (b.isConstructed) 255 else 155
-                c.drawBitmap(bmp, null, dstRect, paintBitmap)
+                val rendered = thirdPartySprites.drawMedievalFitted(
+                    medievalSprite, c, sx + w / 2f, sy + h,
+                    w * 1.18f, h * 1.22f, paintBitmap
+                )
+                if (!rendered) {
+                    val bmp = sprites.getBuilding(b.type, b.era, b.faction)
+                    dstRect.set(sx, sy - h * 0.14f, sx + w, sy + h)
+                    c.drawBitmap(bmp, null, dstRect, paintBitmap)
+                }
                 paintBitmap.alpha = 255
 
                 // Construction scaffolding bar
