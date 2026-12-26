@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Agriculture
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Forest
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Hardware
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.NightlightRound
@@ -85,6 +86,7 @@ fun ResourceBar(
             ResourcePill(Icons.Rounded.Landscape, hud.resources.stone.toString(), StoneLight, "سنگ")
             ResourcePill(Icons.Rounded.Hardware, hud.resources.iron.toString(), SteelIron, "آهن")
             ResourcePill(Icons.Rounded.Agriculture, hud.resources.food.toString(), WheatFood, "غذا")
+            ResourcePill(Icons.Rounded.MonetizationOn, hud.goldCoins.toString(), PersianGold, "سکه طلا")
             ResourcePill(Icons.Rounded.Groups, "${hud.population}/${hud.popCap}", TurquoiseLight, "جمعیت")
 
             Row(
