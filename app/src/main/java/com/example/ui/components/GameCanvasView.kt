@@ -29,6 +29,7 @@ import com.example.game.engine.GameSimulation
 import com.example.game.engine.SpriteSheetBank
 import com.example.game.engine.ThirdPartyAtlasBank
 import com.example.game.model.BuildingType
+import com.example.game.model.CityBuildingType
 import com.example.game.model.Faction
 import com.example.game.model.NaturalFeatureType
 import com.example.game.model.DepositType
@@ -471,6 +472,75 @@ fun GameCanvasView(
                     paintText.color = AndroidColor.rgb(246, 214, 123)
                     paintText.textSize = (15f * simulation.zoom).coerceIn(11f, 22f)
                     c.drawText("★".repeat(b.level), sx + w / 2f, sy - 14f, paintText)
+                }
+            }
+
+            // 5b. Civic quarter: use the imported medieval structure atlas and readable service labels.
+            val citySpriteByType = mapOf(
+                CityBuildingType.ROYAL_OFFICE to "medievalStructure_06.png",
+                CityBuildingType.PRISON to "medievalStructure_13.png",
+                CityBuildingType.AMUSEMENT_GARDEN to "medievalStructure_03.png",
+                CityBuildingType.CIRCUS to "medievalStructure_11.png",
+                CityBuildingType.HOSPITAL to "medievalStructure_02.png",
+                CityBuildingType.PHARMACY to "medievalStructure_04.png",
+                CityBuildingType.FIRE_STATION to "medievalStructure_08.png",
+                CityBuildingType.WELL to "medievalStructure_01.png",
+                CityBuildingType.WATER_CISTERN to "medievalStructure_07.png",
+                CityBuildingType.MOSQUE to "medievalStructure_15.png"
+            )
+            for (structure in world.cityStructures) {
+                if (structure.tileX !in minTileX - 2..maxTileX + 2 ||
+                    structure.tileY !in minTileY - 2..maxTileY + 2 ||
+                    world.fogAt(structure.tileX, structure.tileY) == 0) continue
+                val sx = worldToScreenX(structure.tileX.toFloat())
+                val sy = worldToScreenY(structure.tileY.toFloat())
+                val w = tilePx * 1.65f
+                val h = tilePx * 1.55f
+                val sprite = citySpriteByType[structure.type]
+                val rendered = sprite?.let {
+                    thirdPartySprites.drawMedievalFitted(it, c, sx + w / 2f, sy + h,
+                        w, h, paintBitmap, if (world.fogAt(structure.tileX, structure.tileY) == 1) 130 else 255)
+                } ?: false
+                if (!rendered) {
+                    paintFill.color = AndroidColor.rgb(126, 91, 61)
+                    c.drawRect(sx + tilePx * 0.18f, sy + tilePx * 0.45f,
+                        sx + tilePx * 1.45f, sy + tilePx * 1.45f, paintFill)
+                    paintFill.color = AndroidColor.rgb(93, 52, 38)
+                    c.drawRect(sx + tilePx * 0.10f, sy + tilePx * 0.35f,
+                        sx + tilePx * 1.55f, sy + tilePx * 0.60f, paintFill)
+                }
+                if (simulation.zoom >= 0.72f) {
+                    paintText.color = AndroidColor.rgb(250, 235, 202)
+                    paintText.textSize = (12f * simulation.zoom).coerceIn(9f, 16f)
+                    c.drawText(structure.type.labelFa, sx + w / 2f, sy - 3f, paintText)
+                }
+            }
+
+            // Civilians are non-combatants: children are smaller and never selected as military units.
+            for (citizen in world.cityCitizens) {
+                val tx = citizen.x.toInt()
+                val ty = citizen.y.toInt()
+                if (tx !in minTileX..maxTileX || ty !in minTileY..maxTileY || world.fogAt(tx, ty) < 2) continue
+                val sx = worldToScreenX(citizen.x)
+                val sy = worldToScreenY(citizen.y)
+                val scale = tilePx * if (citizen.kind.name == "CHILD") 0.12f else 0.17f
+                val coat = when (citizen.profession.name) {
+                    "OFFICIAL" -> AndroidColor.rgb(190, 145, 55)
+                    "THIEF" -> AndroidColor.rgb(85, 66, 94)
+                    "FIREFIGHTER" -> AndroidColor.rgb(165, 65, 48)
+                    "PHYSICIAN", "PHARMACIST" -> AndroidColor.rgb(75, 135, 125)
+                    else -> AndroidColor.rgb(128, 95, 65)
+                }
+                paintFill.color = AndroidColor.argb(90, 20, 15, 12)
+                c.drawOval(sx - scale * 0.75f, sy - scale * 0.05f, sx + scale * 0.75f, sy + scale * 0.55f, paintFill)
+                paintFill.color = coat
+                c.drawRect(sx - scale * 0.42f, sy - scale * 0.05f, sx + scale * 0.42f, sy + scale * 0.55f, paintFill)
+                paintFill.color = AndroidColor.rgb(215, 174, 132)
+                c.drawCircle(sx, sy - scale * 0.34f, scale * 0.30f, paintFill)
+                if (citizen.isDetained) {
+                    paintText.color = AndroidColor.rgb(245, 100, 80)
+                    paintText.textSize = (10f * simulation.zoom).coerceIn(8f, 13f)
+                    c.drawText("بازداشت", sx, sy - scale, paintText)
                 }
             }
 
