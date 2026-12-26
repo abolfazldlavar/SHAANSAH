@@ -45,6 +45,7 @@ object GameStateSerializer {
         root.put("outcome", sim.outcome.name)
         root.put("gold", sim.goldCoins)
         root.put("weaponTier", sim.weaponTier)
+        root.put("storePurchaseIds", JSONArray().apply { sim.appliedStorePurchaseIds.forEach { put(it) } })
 
         // Resources
         root.put("res", JSONObject().apply {
@@ -312,7 +313,10 @@ object GameStateSerializer {
                 loadedCampaignStage = root.optInt("stage", 1),
                 loadedOutcome = runCatching { GameOutcome.valueOf(root.optString("outcome", "ONGOING")) }.getOrDefault(GameOutcome.ONGOING),
                 loadedGoldCoins = root.optInt("gold", 650),
-                loadedWeaponTier = root.optInt("weaponTier", 0)
+                loadedWeaponTier = root.optInt("weaponTier", 0),
+                loadedPurchaseIds = root.optJSONArray("storePurchaseIds")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }.toSet()
+                } ?: emptySet()
             )
             true
         }.getOrDefault(false)
