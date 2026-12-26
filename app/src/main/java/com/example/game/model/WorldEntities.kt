@@ -45,7 +45,8 @@ data class Unit(
     val carryAmount: Int = 0,
     val harvestTimer: Float = 0f,
     val isSelected: Boolean = false,
-    val appearanceId: Int = -1
+    val appearanceId: Int = -1,
+    val targetAnimalId: Int = -1
 )
 
 data class ResourceNode(
@@ -77,7 +78,13 @@ data class WildAnimal(
     val targetY: Float,
     val waitTimer: Float = 0f,
     val facingLeft: Boolean = false,
-    val animPhase: Float = 0f
+    val animPhase: Float = 0f,
+    val hp: Float = 36f,
+    val maxHp: Float = 36f,
+    val isTamed: Boolean = false,
+    val ownerFaction: Faction = Faction.NEUTRAL,
+    val attackTimer: Float = 0f,
+    val yieldTimer: Float = 0f
 )
 
 data class Projectile(
