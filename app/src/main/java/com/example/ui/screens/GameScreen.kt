@@ -103,6 +103,7 @@ fun GameScreen(viewModel: GameViewModel) {
             sprites = viewModel.sprites,
             joystickVelocity = joystickVel,
             cameraSpeedMultiplier = settings.cameraSpeed,
+            graphicsQuality = settings.graphicsQuality,
             onHudRefresh = { fps ->
                 viewModel.refreshHud(fps)
                 hudTick++
