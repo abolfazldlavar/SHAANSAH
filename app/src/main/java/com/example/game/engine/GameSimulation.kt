@@ -1940,6 +1940,10 @@ class GameSimulation(
         for (v in world.villages) {
             if (v.owner == Faction.PLAYER) revealCircle(v.tileX + 1f, v.tileY + 1f, 9f)
         }
+        // Civic services also provide local visibility to their neighborhood.
+        for (structure in world.cityStructures) {
+            revealCircle(structure.tileX + 1f, structure.tileY + 1f, 6f)
+        }
         var explored = 0
         for (i in fog.indices) {
             if (fog[i].toInt() > 0) explored++
