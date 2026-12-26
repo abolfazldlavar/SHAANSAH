@@ -27,7 +27,7 @@ import com.example.ui.screens.GameScreen
 import com.example.ui.screens.GameModeSelectScreen
 import com.example.ui.screens.SaveLoadDialog
 import com.example.ui.screens.SettingsDialog
-import com.example.data.GooglePlayStoreClient
+import com.example.data.IranMarketStoreClient
 import com.example.ui.screens.TitleScreen
 import com.example.ui.theme.ShaansahTheme
 import com.example.viewmodel.AppScreen
@@ -35,12 +35,12 @@ import com.example.viewmodel.GameViewModel
 
 class MainActivity : ComponentActivity() {
     private val viewModel: GameViewModel by viewModels()
-    private lateinit var storeClient: GooglePlayStoreClient
+    private lateinit var storeClient: IranMarketStoreClient
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        storeClient = GooglePlayStoreClient(this) { grant ->
+        storeClient = IranMarketStoreClient(this) { grant ->
             runOnUiThread { viewModel.applyStoreGrant(grant) }
         }
         storeClient.connect()
