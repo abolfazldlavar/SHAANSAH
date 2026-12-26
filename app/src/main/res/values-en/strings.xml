@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">SHAANSAH</string>
+    <string name="app_subtitle">Ancient Persian Empire</string>
+    <string name="btn_new_game">New Game</string>
+    <string name="btn_continue">Continue</string>
+    <string name="btn_load_game">Load Game</string>
+    <string name="btn_settings">Settings</string>
+    <string name="era_select_title">Choose Historical Era</string>
+    <string name="era_achaemenid">Achaemenid</string>
+    <string name="era_sassanid">Sassanid</string>
+    <string name="google_web_client_id">YOUR_WEB_CLIENT_ID.apps.googleusercontent.com</string>
+    <string name="settings_title">Game Settings</string>
+    <string name="settings_graphics">Graphics Quality</string>
+    <string name="settings_language">Game Language</string>
+    <string name="settings_account">Account</string>
+    <string name="settings_google_signin">Sign in with Google</string>
+    <string name="settings_music">Ancient Persian Music</string>
+    <string name="settings_sfx">Battle and Building Sound Effects</string>
+    <string name="settings_joystick">Show Camera Joystick</string>
+    <string name="settings_camera_speed">Camera Speed: %1$d%%</string>
+    <string name="settings_confirm">Apply and Return</string>
+    <string name="settings_change">Tap to change</string>
+    <string name="google_not_connected">Google account not connected</string>
+</resources>
