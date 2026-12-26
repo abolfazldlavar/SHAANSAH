@@ -168,5 +168,8 @@ data class GameHudState(
     val hasBlacksmith: Boolean = false,
     val fpsEstimate: Int = 60,
     val speedMultiplier: Int = 1,
-    val activeAlertFa: String? = null
+    val activeAlertFa: String? = null,
+    val palaceLevel: Int = 1,
+    val selectedBuildingCanUpgrade: Boolean = false,
+    val castleUpgradeBlockedBuildings: Int = 0
 )
