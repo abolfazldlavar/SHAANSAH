@@ -75,8 +75,13 @@ class SpriteSheetBank {
     fun getBuilding(type: BuildingType, era: HistoricalEra, faction: Faction): Bitmap =
         buildingSprites[buildingKey(type, era, if (faction == Faction.ENEMY) Faction.ENEMY else Faction.PLAYER)]!!
 
-    fun getUnit(type: UnitType, era: HistoricalEra, faction: Faction): Bitmap =
-        unitSprites[unitKey(type, era, if (faction == Faction.ENEMY) Faction.ENEMY else Faction.PLAYER)]!!
+    fun getUnit(type: UnitType, era: HistoricalEra, faction: Faction, appearanceId: Int = 0): Bitmap {
+        val safeFaction = if (faction == Faction.ENEMY) Faction.ENEMY else Faction.PLAYER
+        val baseKey = unitKey(type, era, safeFaction)
+        if (appearanceId <= 0) return unitSprites[baseKey]!!
+        val styleKey = baseKey + (appearanceId.coerceIn(0, 4) + 1) * 1000
+        return unitSprites.getOrPut(styleKey) { createUnitBitmap(type, era, safeFaction, appearanceId) }
+    }
 
     fun getAnimal(kind: Int): Bitmap = animalSprites[kind] ?: animalSprites[0]!!
 
@@ -548,7 +553,8 @@ class SpriteSheetBank {
     private fun createUnitBitmap(
         type: UnitType,
         era: HistoricalEra,
-        faction: Faction
+        faction: Faction,
+        appearanceId: Int = 0
     ): Bitmap {
         val isLarge = type == UnitType.WAR_ELEPHANT || type == UnitType.CHARIOT || type == UnitType.CAVALRY
         val size = when (type) {
@@ -560,11 +566,14 @@ class SpriteSheetBank {
         val (bmp, c) = newPixelBitmap(size, size)
         val p = Paint().apply { isAntiAlias = false }
 
-        val mainColor = if (faction == Faction.PLAYER) {
-            if (era == HistoricalEra.ACHAEMENID) 0xFFC63939.toInt() else 0xFF1B8A91.toInt()
-        } else {
-            0xFF5A2A66.toInt()
+        val playerPalette = when (appearanceId.coerceIn(0, 4)) {
+            1 -> 0xFF285A9B.toInt()
+            2 -> 0xFF24734B.toInt()
+            3 -> 0xFF713A83.toInt()
+            4 -> 0xFFB88A28.toInt()
+            else -> if (era == HistoricalEra.ACHAEMENID) 0xFFC63939.toInt() else 0xFF1B8A91.toInt()
         }
+        val mainColor = if (faction == Faction.PLAYER) playerPalette else 0xFF5A2A66.toInt()
         val trimGold = if (faction == Faction.PLAYER) 0xFFE6B33E.toInt() else 0xFFFF7043.toInt()
         val skin = 0xFFD9A679.toInt()
         val steel = 0xFFD2DCE8.toInt()
