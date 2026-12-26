@@ -66,6 +66,7 @@ fun SelectionInspector(
         }
         val hpRatio = (building.hp / building.maxHp).coerceIn(0f, 1f)
         val upgCost = building.type.upgradeCost(building.level)
+        val goldCost = building.type.goldUpgradeCost(building.level)
 
         Row(
             modifier = modifier
@@ -161,6 +162,7 @@ fun SelectionInspector(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Rounded.ArrowUpward, contentDescription = "ارتقا", tint = if (hud.selectedBuildingCanUpgrade) PersianGold else SandstoneMuted, modifier = Modifier.size(20.dp))
                             Text("${upgCost.wood}چ ${upgCost.stone}س ${upgCost.iron}آ ${upgCost.food}غ", fontSize = 7.sp, color = PersianGold)
+                            Text("$goldCost سکه", fontSize = 8.sp, color = if (hud.goldCoins >= goldCost) PersianGold else RubyDanger)
                         }
                     }
                 }
