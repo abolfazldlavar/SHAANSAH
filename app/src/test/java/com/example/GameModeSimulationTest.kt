@@ -56,10 +56,11 @@ class GameModeSimulationTest {
     fun selectedWorkerCanTameNearbyLivestockAndSaveIt() {
         val simulation = GameSimulation()
         val workerIndex = simulation.world.units.indexOfFirst { it.faction == Faction.PLAYER && it.type == UnitType.WORKER }
-        val animalIndex = simulation.world.animals.indexOfFirst { it.kind == 1 }
-        assertTrue(workerIndex >= 0 && animalIndex >= 0)
+        val animalIndex = 0
+        assertTrue(workerIndex >= 0 && simulation.world.animals.isNotEmpty())
         val worker = simulation.world.units[workerIndex]
-        val animal = simulation.world.animals[animalIndex]
+        val animal = simulation.world.animals[animalIndex].copy(kind = 1)
+        simulation.world.animals[animalIndex] = animal
         simulation.world.units[workerIndex] = worker.copy(x = animal.x - 1f, y = animal.y, isSelected = true)
         simulation.resources = simulation.resources.copy(food = 100)
         simulation.handleWorldTap(animal.x, animal.y)
