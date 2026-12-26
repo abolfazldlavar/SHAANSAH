@@ -9,6 +9,7 @@ import com.example.game.model.Faction
 import com.example.game.model.GameMode
 import com.example.game.model.HistoricalEra
 import com.example.game.model.ResourcePool
+import com.example.game.model.StoreGrant
 import com.example.game.model.UnitType
 import com.example.game.model.WildAnimal
 import org.junit.Assert.assertEquals
@@ -162,6 +163,8 @@ class GameModeSimulationTest {
         val palace = simulation.playerPalace() ?: throw AssertionError("Player palace missing")
         val resourcesBeforePalaceUpgrade = simulation.resources
         val palaceCost = BuildingType.PALACE.upgradeCost(1)
+        val palaceGoldCost = BuildingType.PALACE.goldUpgradeCost(1)
+        val goldBeforePalaceUpgrade = simulation.goldCoins
         val palaceReward = simulation.castleUpgradeReward(2)
         simulation.selectedBuildingId = palace.id
         assertTrue(simulation.upgradeSelectedBuilding())
@@ -169,6 +172,7 @@ class GameModeSimulationTest {
         assertEquals(resourcesBeforePalaceUpgrade.stone - palaceCost.stone + palaceReward.stone, simulation.resources.stone)
         assertEquals(resourcesBeforePalaceUpgrade.iron - palaceCost.iron + palaceReward.iron, simulation.resources.iron)
         assertEquals(resourcesBeforePalaceUpgrade.food - palaceCost.food + palaceReward.food, simulation.resources.food)
+        assertEquals(goldBeforePalaceUpgrade - palaceGoldCost + 300, simulation.goldCoins)
         assertEquals(2, simulation.playerPalaceLevel())
         assertEquals(1, simulation.castleUpgradeBlockedBuildings())
 
@@ -212,6 +216,32 @@ class GameModeSimulationTest {
         val restored = GameSimulation()
         assertTrue(GameStateSerializer.deserializeInto(GameStateSerializer.serialize(simulation), restored))
         assertEquals(20, restored.world.buildings.first { it.id == 92001 }.level)
+    }
+
+    @Test
+    fun goldIsEarnedDailyAndVerifiedStorePurchasesAreIdempotentAcrossSaves() {
+        val simulation = GameSimulation()
+        val goldAtStart = simulation.goldCoins
+        simulation.timeOfDay = 0.999f
+        simulation.step(0.08f)
+        assertTrue(simulation.goldCoins > goldAtStart)
+
+        val grant = StoreGrant(
+            purchaseId = "verified-order-001",
+            gold = 1200, wood = 500, stone = 400, iron = 180, food = 600,
+            swordsmen = 3, archers = 2, weaponLevels = 1
+        )
+        val before = simulation.goldCoins
+        assertTrue(simulation.applyVerifiedStoreGrant(grant))
+        assertEquals(before + 1200, simulation.goldCoins)
+        assertEquals(1, simulation.weaponTier)
+        assertFalse(simulation.applyVerifiedStoreGrant(grant))
+        assertEquals(before + 1200, simulation.goldCoins)
+        val restored = GameSimulation()
+        assertTrue(GameStateSerializer.deserializeInto(GameStateSerializer.serialize(simulation), restored))
+        assertEquals(simulation.goldCoins, restored.goldCoins)
+        assertEquals(1, restored.weaponTier)
+        assertFalse(restored.applyVerifiedStoreGrant(grant))
     }
 
     @Test
