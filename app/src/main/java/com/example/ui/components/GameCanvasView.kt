@@ -28,6 +28,8 @@ import com.example.game.engine.GameSimulation
 import com.example.game.engine.SpriteSheetBank
 import com.example.game.model.BuildingType
 import com.example.game.model.Faction
+import com.example.game.model.NaturalFeatureType
+import com.example.game.model.DepositType
 import com.example.game.model.ParticleKind
 import com.example.game.model.TileType
 import com.example.game.model.UnitType
@@ -203,6 +205,90 @@ fun GameCanvasView(
                 c.drawBitmap(bmp, null, dstRect, paintBitmap)
             }
             paintBitmap.alpha = 255
+
+            // 2b. Natural scenery: distinct pixel silhouettes layered over terrain.
+            for (feature in world.naturalFeatures) {
+                if (feature.tileX !in minTileX - 2..maxTileX + 2 ||
+                    feature.tileY !in minTileY - 2..maxTileY + 2) continue
+                val fogVal = world.fogAt(feature.tileX, feature.tileY)
+                if (fogVal == 0) continue
+                val fx = worldToScreenX(feature.tileX.toFloat() + 0.5f)
+                val fy = worldToScreenY(feature.tileY.toFloat() + 0.5f)
+                val s = tilePx.coerceIn(12f, 90f)
+                paintFill.alpha = if (fogVal == 1) 115 else 255
+                when (feature.type) {
+                    NaturalFeatureType.TREE_OAK, NaturalFeatureType.TREE_CEDAR, NaturalFeatureType.DATE_PALM -> {
+                        val palm = feature.type == NaturalFeatureType.DATE_PALM
+                        val trunk = if (palm) AndroidColor.rgb(125, 82, 43) else AndroidColor.rgb(91, 61, 35)
+                        val leaves = when (feature.type) {
+                            NaturalFeatureType.TREE_OAK -> AndroidColor.rgb(47, 105, 49)
+                            NaturalFeatureType.TREE_CEDAR -> AndroidColor.rgb(31, 82, 48)
+                            else -> AndroidColor.rgb(49, 126, 62)
+                        }
+                        paintFill.color = trunk
+                        c.drawRect(fx - s * 0.07f, fy - s * 0.10f, fx + s * 0.07f, fy + s * 0.40f, paintFill)
+                        paintFill.color = leaves
+                        if (palm) {
+                            c.drawCircle(fx, fy - s * 0.28f, s * 0.22f, paintFill)
+                            for (k in 0..4) {
+                                val a = k * (Math.PI / 2.5)
+                                c.drawLine(fx, fy - s * 0.28f, fx + kotlin.math.cos(a).toFloat() * s * 0.38f,
+                                    fy - s * 0.28f + kotlin.math.sin(a).toFloat() * s * 0.20f, paintStroke.apply { color = leaves; strokeWidth = s * 0.07f })
+                            }
+                        } else {
+                            c.drawCircle(fx, fy - s * 0.20f, s * (if (feature.type == NaturalFeatureType.TREE_CEDAR) 0.34f else 0.31f), paintFill)
+                            c.drawCircle(fx - s * 0.16f, fy - s * 0.08f, s * 0.22f, paintFill)
+                            c.drawCircle(fx + s * 0.16f, fy - s * 0.08f, s * 0.22f, paintFill)
+                        }
+                    }
+                    NaturalFeatureType.FRUIT_BUSH, NaturalFeatureType.BERRY_BUSH -> {
+                        paintFill.color = AndroidColor.rgb(45, 104, 45)
+                        c.drawCircle(fx, fy, s * 0.22f, paintFill)
+                        paintFill.color = if (feature.type == NaturalFeatureType.FRUIT_BUSH) AndroidColor.rgb(222, 90, 43) else AndroidColor.rgb(103, 55, 142)
+                        c.drawCircle(fx - s * 0.10f, fy - s * 0.05f, s * 0.055f, paintFill)
+                        c.drawCircle(fx + s * 0.08f, fy - s * 0.10f, s * 0.055f, paintFill)
+                    }
+                    NaturalFeatureType.REED_BED, NaturalFeatureType.LAKE_REEDS -> {
+                        paintStroke.color = AndroidColor.rgb(102, 139, 66)
+                        paintStroke.strokeWidth = s * 0.045f
+                        for (k in -2..2) c.drawLine(fx + k * s * 0.07f, fy + s * 0.18f,
+                            fx + k * s * 0.09f, fy - s * 0.20f, paintStroke)
+                    }
+                    NaturalFeatureType.WILD_FLOWERS -> {
+                        paintFill.color = AndroidColor.rgb(238, 202, 105)
+                        for (k in -1..1) c.drawCircle(fx + k * s * 0.12f, fy - s * 0.08f, s * 0.045f, paintFill)
+                    }
+                    NaturalFeatureType.ROCK_CLUSTER -> {
+                        paintFill.color = AndroidColor.rgb(112, 111, 105)
+                        c.drawRect(fx - s * 0.22f, fy - s * 0.12f, fx + s * 0.18f, fy + s * 0.16f, paintFill)
+                        c.drawRect(fx - s * 0.08f, fy - s * 0.25f, fx + s * 0.12f, fy + s * 0.04f, paintFill)
+                    }
+                }
+                paintFill.alpha = 255
+            }
+
+            // Mineral seams are visible landmarks; extraction/building rules are added in the economy pass.
+            for (deposit in world.mineralDeposits) {
+                if (deposit.tileX !in minTileX..maxTileX || deposit.tileY !in minTileY..maxTileY) continue
+                if (world.fogAt(deposit.tileX, deposit.tileY) == 0) continue
+                val dx = worldToScreenX(deposit.tileX.toFloat() + 0.5f)
+                val dy = worldToScreenY(deposit.tileY.toFloat() + 0.5f)
+                val r = tilePx * 0.13f
+                paintFill.color = when (deposit.type) {
+                    DepositType.STONE_QUARRY -> AndroidColor.rgb(154, 151, 142)
+                    DepositType.IRON_ORE -> AndroidColor.rgb(116, 87, 75)
+                    DepositType.GOLD_ORE -> AndroidColor.rgb(238, 190, 48)
+                    DepositType.NATURAL_BITUMEN -> AndroidColor.rgb(45, 39, 34)
+                    DepositType.SALT -> AndroidColor.rgb(221, 225, 218)
+                    DepositType.CLAY -> AndroidColor.rgb(164, 103, 70)
+                }
+                c.drawCircle(dx, dy, r, paintFill)
+                c.drawRect(dx - r * 0.7f, dy - r * 0.2f, dx + r * 0.7f, dy + r * 0.45f, paintFill)
+                paintStroke.color = AndroidColor.rgb(54, 45, 35)
+                paintStroke.strokeWidth = 1.5f
+                c.drawCircle(dx, dy, r, paintStroke)
+            }
+            paintFill.alpha = 255
 
             // 3. Ancient neutral villages
             for (v in world.villages) {
