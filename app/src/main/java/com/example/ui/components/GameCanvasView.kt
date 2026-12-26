@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -26,6 +27,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import com.example.game.engine.GameSimulation
 import com.example.game.engine.SpriteSheetBank
+import com.example.game.engine.ThirdPartyAtlasBank
 import com.example.game.model.BuildingType
 import com.example.game.model.Faction
 import com.example.game.model.NaturalFeatureType
@@ -47,6 +49,8 @@ fun GameCanvasView(
     modifier: Modifier = Modifier
 ) {
     var frameTick by remember { mutableLongStateOf(0L) }
+    val appContext = LocalContext.current.applicationContext
+    val thirdPartySprites = remember(appContext) { ThirdPartyAtlasBank(appContext) }
     var viewSize by remember { mutableStateOf(IntSize(1080, 1920)) }
     var ghostTile by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
@@ -218,6 +222,18 @@ fun GameCanvasView(
                 paintFill.alpha = if (fogVal == 1) 115 else 255
                 when (feature.type) {
                     NaturalFeatureType.TREE_OAK, NaturalFeatureType.TREE_CEDAR, NaturalFeatureType.DATE_PALM -> {
+                        val spriteNames = when (feature.type) {
+                            NaturalFeatureType.TREE_OAK -> listOf("foliagePack_004.png", "foliagePack_005.png", "foliagePack_006.png", "foliagePack_007.png", "foliagePack_008.png", "foliagePack_009.png")
+                            NaturalFeatureType.TREE_CEDAR -> listOf("foliagePack_010.png", "foliagePack_011.png", "foliagePack_012.png", "foliagePack_013.png")
+                            else -> listOf("foliagePack_014.png", "foliagePack_015.png", "foliagePack_016.png", "foliagePack_017.png")
+                        }
+                        val spriteName = spriteNames[Math.floorMod(feature.variant, spriteNames.size)]
+                        val rendered = thirdPartySprites.drawFoliage(
+                            spriteName, c, fx, fy + s * 0.42f, s * 1.65f, paintBitmap,
+                            if (fogVal == 1) 115 else 255
+                        )
+                        if (!rendered) {
+
                         val palm = feature.type == NaturalFeatureType.DATE_PALM
                         val trunk = if (palm) AndroidColor.rgb(125, 82, 43) else AndroidColor.rgb(91, 61, 35)
                         val leaves = when (feature.type) {
@@ -239,6 +255,7 @@ fun GameCanvasView(
                             c.drawCircle(fx, fy - s * 0.20f, s * (if (feature.type == NaturalFeatureType.TREE_CEDAR) 0.34f else 0.31f), paintFill)
                             c.drawCircle(fx - s * 0.16f, fy - s * 0.08f, s * 0.22f, paintFill)
                             c.drawCircle(fx + s * 0.16f, fy - s * 0.08f, s * 0.22f, paintFill)
+                        }
                         }
                     }
                     NaturalFeatureType.FRUIT_BUSH, NaturalFeatureType.BERRY_BUSH -> {
