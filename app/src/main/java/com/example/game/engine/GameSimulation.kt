@@ -245,6 +245,7 @@ class GameSimulation(
         campaignStage = loadedCampaignStage.coerceIn(1, 10)
         outcome = loadedOutcome
         placementBuilding = null
+        placementCityBuilding = null
         activeOrderMode = null
         selectedBuildingId = -1
         projectiles.clear()
