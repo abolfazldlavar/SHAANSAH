@@ -473,7 +473,7 @@ class GameSimulation(
         return true
     }
 
-    /** Applies only a server-verified one-time purchase grant. */
+    /** Applies an idempotent one-time reward grant to the local game state. */
     fun applyVerifiedStoreGrant(grant: StoreGrant): Boolean {
         if (grant.purchaseId.isBlank() || grant.purchaseId in appliedStorePurchaseIds) return false
         if (grant.gold < 0 || grant.wood < 0 || grant.stone < 0 || grant.iron < 0 || grant.food < 0 ||
