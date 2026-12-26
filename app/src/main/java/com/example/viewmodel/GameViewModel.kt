@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.GameSettings
+import com.example.data.StoreCatalog
 import com.example.game.model.StoreGrant
 import com.example.data.GameStateSerializer
 import com.example.data.SaveRepository
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 enum class AppScreen {
     TITLE,
@@ -185,11 +187,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         refreshHud()
     }
 
-    fun applyStoreGrant(grant: StoreGrant) {
+    fun buyStoreProduct(productId: String) {
         if (_currentScreen.value != AppScreen.PLAYING) return
-        if (simulation.applyVerifiedStoreGrant(grant)) {
+        val product = StoreCatalog.byId(productId) ?: return
+        val transactionId = "earned-${UUID.randomUUID()}"
+        if (simulation.purchaseInGameStore(product.goldCost, product.grant, transactionId)) {
             refreshHud()
-            saveGameToSlot(0, "ذخیره خودکار پس از خرید")
+            saveGameToSlot(0, "ذخیره خودکار پس از خرید بازار")
+        } else {
+            simulation.showStatus("سکه کافی نیست یا خرید قابل انجام نیست.")
+            refreshHud()
         }
     }
 
