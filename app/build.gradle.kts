@@ -22,6 +22,31 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
+  // Build one package per Iranian marketplace; the market SDK selects the proper billing service.
+  flavorDimensions += "store"
+  productFlavors {
+    create("bazaar") {
+      dimension = "store"
+      manifestPlaceholders["marketApplicationId"] = "com.farsitel.bazaar"
+      manifestPlaceholders["marketBindAddress"] = "ir.cafebazaar.pardakht.InAppBillingService.BIND"
+      manifestPlaceholders["marketPermission"] = "com.farsitel.bazaar.permission.PAY_THROUGH_BAZAAR"
+      val publicKey = providers.gradleProperty("BAZAAR_IAB_PUBLIC_KEY")
+        .orElse(providers.environmentVariable("BAZAAR_IAB_PUBLIC_KEY")).getOrElse("")
+      buildConfigField("String", "IAB_PUBLIC_KEY", "\"$publicKey\"")
+      buildConfigField("String", "STORE_NAME", "\"کافه‌بازار\"")
+    }
+    create("myket") {
+      dimension = "store"
+      manifestPlaceholders["marketApplicationId"] = "ir.mservices.market"
+      manifestPlaceholders["marketBindAddress"] = "ir.mservices.market.InAppBillingService.BIND"
+      manifestPlaceholders["marketPermission"] = "ir.mservices.market.BILLING"
+      val publicKey = providers.gradleProperty("MYKET_IAB_PUBLIC_KEY")
+        .orElse(providers.environmentVariable("MYKET_IAB_PUBLIC_KEY")).getOrElse("")
+      buildConfigField("String", "IAB_PUBLIC_KEY", "\"$publicKey\"")
+      buildConfigField("String", "STORE_NAME", "\"مایکت\"")
+    }
+  }
+
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
   // and updating Android apps in AI Studio.
   signingConfigs {
@@ -115,7 +140,7 @@ dependencies {
   // Firebase Auth + Google Credential Manager sign-in.
   implementation(libs.firebase.auth)
   implementation(libs.firebase.functions)
-  implementation(libs.play.billing)
+  implementation(libs.myket.billing)
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)
