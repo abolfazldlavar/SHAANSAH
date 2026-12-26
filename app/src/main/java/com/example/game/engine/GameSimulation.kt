@@ -563,6 +563,40 @@ class GameSimulation(
         onSoundEvent?.invoke(SoundEvent.UI_CLICK)
     }
 
+    /** Tame nearby livestock with a selected worker; domesticated animals periodically provide food. */
+    fun tameAnimal(animalId: Int, selectedWorkers: List<Unit> = world.units.filter {
+        it.faction == Faction.PLAYER && it.isSelected && it.type == UnitType.WORKER
+    }): Boolean {
+        val animalIndex = world.animals.indexOfFirst { it.id == animalId }
+        if (animalIndex < 0) return false
+        val animal = world.animals[animalIndex]
+        if (animal.isTamed || animal.kind !in setOf(1, 4, 5, 6, 8, 9, 11, 12)) {
+            showStatus("این جانور قابل اهلی‌سازی نیست.")
+            return false
+        }
+        val nearbyWorker = selectedWorkers.firstOrNull {
+            hypot(it.x - animal.x, it.y - animal.y) <= 5.5f
+        }
+        if (nearbyWorker == null) {
+            showStatus("کارگر باید به جانور نزدیک‌تر شود؛ سپس دوباره روی آن بزنید.")
+            return false
+        }
+        if (resources.food < 15) {
+            showStatus("برای اهلی‌سازی به ۱۵ واحد غذا نیاز دارید.")
+            return false
+        }
+        resources = resources.copy(food = resources.food - 15)
+        world.animals[animalIndex] = animal.copy(
+            isTamed = true, ownerFaction = Faction.PLAYER,
+            targetX = animal.x, targetY = animal.y, waitTimer = 0f, yieldTimer = 0f
+        )
+        spawnFloatingText(animal.x, animal.y - 0.6f, "اهلی شد!", Color.rgb(130, 220, 145))
+        spawnParticles(animal.x, animal.y, 7, ParticleKind.GOLD_PLUS, Color.rgb(130, 220, 145))
+        showStatus("جانور اهلی شد؛ هر چند وقت یک‌بار غذا تولید می‌کند.")
+        onSoundEvent?.invoke(SoundEvent.UI_CLICK)
+        return true
+    }
+
     fun handleWorldTap(worldX: Float, worldY: Float) {
         if (outcome != GameOutcome.ONGOING) return
 
@@ -582,7 +616,35 @@ class GameSimulation(
             return
         }
 
-        // 3. Check if tapping a player unit
+        // 3. Context action on wildlife: selected workers tame; soldiers/hunters pursue and hunt.
+        val selectedPlayerUnits = world.units.filter { it.faction == Faction.PLAYER && it.isSelected }
+        val clickedAnimal = world.animals.firstOrNull {
+            !it.isTamed && it.hp > 0f && hypot(it.x - worldX, it.y - worldY) < 1.15f
+        }
+        if (clickedAnimal != null && selectedPlayerUnits.isNotEmpty()) {
+            val selectedWorkers = selectedPlayerUnits.filter { it.type == UnitType.WORKER }
+            if (selectedWorkers.isNotEmpty()) {
+                tameAnimal(clickedAnimal.id, selectedWorkers)
+            } else {
+                val huntable = selectedPlayerUnits.filter { it.type != UnitType.WORKER }
+                if (huntable.isNotEmpty()) {
+                    huntable.forEach { unit ->
+                        val idx = world.units.indexOfFirst { it.id == unit.id }
+                        if (idx >= 0) world.units[idx] = world.units[idx].copy(
+                            order = OrderType.ATTACK, targetAnimalId = clickedAnimal.id,
+                            targetUnitId = -1, targetBuildingId = -1,
+                            targetX = clickedAnimal.x, targetY = clickedAnimal.y
+                        )
+                    }
+                    showStatus("شکار آغاز شد؛ نیروها به دنبال حیوان می‌روند.")
+                } else {
+                    showStatus("برای شکار، یک سرباز یا کماندار انتخاب کنید.")
+                }
+            }
+            return
+        }
+
+        // 4. Check if tapping a player unit
         val clickedPlayerUnit = world.units.firstOrNull {
             it.faction == Faction.PLAYER && hypot(it.x - worldX, it.y - worldY) < 0.95f
         }
@@ -596,7 +658,7 @@ class GameSimulation(
             return
         }
 
-        // 4. If player has units selected and taps enemy / resource / open terrain -> issue smart command!
+        // 5. If player has units selected and taps enemy / resource / open terrain -> issue smart command!
         val hasSelectedUnits = world.units.any { it.faction == Faction.PLAYER && it.isSelected }
         val clickedEnemy = world.units.any { it.faction == Faction.ENEMY && hypot(it.x - worldX, it.y - worldY) < 1.3f } ||
             world.buildings.any {
@@ -610,7 +672,7 @@ class GameSimulation(
             return
         }
 
-        // 5. Check tapping a player building
+        // 6. Check tapping a player building
         val clickedPlayerBuilding = world.buildings.firstOrNull {
             it.faction == Faction.PLAYER && worldX >= it.tileX && worldX <= it.tileX + it.type.footprint &&
                 worldY >= it.tileY && worldY <= it.tileY + it.type.footprint
@@ -622,7 +684,7 @@ class GameSimulation(
             return
         }
 
-        // 6. Otherwise move selected units to tapped tile, or deselect
+        // 7. Otherwise move selected units to tapped tile, or deselect
         if (hasSelectedUnits) {
             issueOrderAt(worldX, worldY, OrderType.MOVE)
         } else {
@@ -796,6 +858,7 @@ class GameSimulation(
         val playerBlacksmith = hasConstructedBuilding(BuildingType.BLACKSMITH, Faction.PLAYER)
         val deadUnitIds = HashSet<Int>()
         val deadBuildingIds = HashSet<Int>()
+        val deadAnimalIds = HashSet<Int>()
 
         for (i in world.units.indices) {
             var u = world.units[i]
@@ -816,6 +879,9 @@ class GameSimulation(
             val atkMul = if (u.faction == Faction.PLAYER && playerBlacksmith) 1.22f else 1.0f
             var targetUnit = if (u.targetUnitId >= 0) world.units.firstOrNull { it.id == u.targetUnitId && it.hp > 0f } else null
             var targetBldg = if (u.targetBuildingId >= 0) world.buildings.firstOrNull { it.id == u.targetBuildingId && it.hp > 0f } else null
+            var targetAnimal = if (u.targetAnimalId >= 0) world.animals.firstOrNull {
+                it.id == u.targetAnimalId && !it.isTamed && it.hp > 0f
+            } else null
 
             // Auto-acquire nearby enemies for Defend, Chase, Guard, Idle
             if (targetUnit == null && targetBldg == null &&
@@ -882,6 +948,34 @@ class GameSimulation(
                 } else {
                     u = moveToward(u, targetBldg.centerX, targetBldg.centerY, dt)
                 }
+            } else if (targetAnimal != null) {
+                val dist = hypot(targetAnimal.x - u.x, targetAnimal.y - u.y)
+                if (dist <= u.type.range + 0.25f) {
+                    u = u.copy(facingLeft = targetAnimal.x < u.x)
+                    if (attackTimer <= 0f) {
+                        attackTimer = u.type.attackCooldown
+                        val damage = (u.type.attack * atkMul).coerceAtLeast(1f)
+                        val updated = targetAnimal.copy(hp = targetAnimal.hp - damage, waitTimer = 0f)
+                        val animalIndex = world.animals.indexOfFirst { it.id == targetAnimal.id }
+                        if (animalIndex >= 0) {
+                            if (updated.hp <= 0f) {
+                                deadAnimalIds.add(updated.id)
+                                resources = resources.copy(food = resources.food + if (updated.kind in 5..6 || updated.kind == 11) 24 else 12)
+                                spawnFloatingText(updated.x, updated.y - 0.5f, "+غذا", Color.rgb(130, 220, 145))
+                                spawnParticles(updated.x, updated.y, 6, ParticleKind.DUST, Color.rgb(170, 135, 95))
+                                showStatus("شکار موفق بود؛ گوشت به انبار غذا افزوده شد.")
+                            } else {
+                                world.animals[animalIndex] = updated
+                                // Wounded prey panics and tries to escape.
+                                val fleeX = (updated.x + (updated.x - u.x) * 4f).coerceIn(3f, world.width - 4f)
+                                val fleeY = (updated.y + (updated.y - u.y) * 4f).coerceIn(3f, world.height - 4f)
+                                world.animals[animalIndex] = updated.copy(targetX = fleeX, targetY = fleeY, waitTimer = 0.1f)
+                            }
+                        }
+                    }
+                } else {
+                    u = moveToward(u, targetAnimal.x, targetAnimal.y, dt)
+                }
             } else {
                 // Move to ordered position
                 val distToTarget = hypot(u.targetX - u.x, u.targetY - u.y)
@@ -905,6 +999,14 @@ class GameSimulation(
 
         if (deadUnitIds.isNotEmpty()) {
             world.units.removeAll { it.id in deadUnitIds }
+        }
+        if (deadAnimalIds.isNotEmpty()) {
+            world.animals.removeAll { it.id in deadAnimalIds }
+            world.units.indices.forEach { idx ->
+                if (world.units[idx].targetAnimalId in deadAnimalIds) {
+                    world.units[idx] = world.units[idx].copy(targetAnimalId = -1, order = OrderType.DEFEND)
+                }
+            }
         }
         if (deadBuildingIds.isNotEmpty()) {
             val destroyed = world.buildings.filter { it.id in deadBuildingIds }
@@ -1215,9 +1317,72 @@ class GameSimulation(
 
     private fun updateAnimals(dt: Float) {
         for (i in world.animals.indices) {
-            val a = world.animals[i]
+            var a = world.animals[i]
+            if (a.isTamed && a.ownerFaction == Faction.PLAYER) {
+                val yield = a.yieldTimer + dt
+                if (yield >= 24f) {
+                    resources = resources.copy(food = resources.food + if (a.kind == 9 || a.kind == 12) 5 else 10)
+                    spawnFloatingText(a.x, a.y - 0.5f, "+غذا", Color.rgb(130, 220, 145))
+                    a = a.copy(yieldTimer = 0f)
+                } else a = a.copy(yieldTimer = yield)
+                world.animals[i] = a.copy(targetX = a.x, targetY = a.y, animPhase = a.animPhase + dt * 1.5f)
+                continue
+            }
+
+            // Wolves and lions actively hunt nearby units; bears retaliate only at close range.
+            val predator = a.kind == 13 || a.kind == 14 || a.kind == 7
+            val aggroRange = when (a.kind) { 14 -> 9f; 13 -> 7f; 7 -> 2.8f; else -> 0f }
+            val victim = if (predator) world.units
+                .filter { it.faction == Faction.PLAYER && it.hp > 0f }
+                .minByOrNull { hypot(it.x - a.x, it.y - a.y) }
+                ?.takeIf { hypot(it.x - a.x, it.y - a.y) <= aggroRange } else null
+            if (victim != null) {
+                val distance = hypot(victim.x - a.x, victim.y - a.y)
+                val timer = (a.attackTimer - dt).coerceAtLeast(0f)
+                if (distance <= 1.25f && timer <= 0f) {
+                    val damage = if (a.kind == 14) 19f else if (a.kind == 13) 12f else 15f
+                    val unitIndex = world.units.indexOfFirst { it.id == victim.id }
+                    if (unitIndex >= 0) {
+                        val target = world.units[unitIndex]
+                        world.units[unitIndex] = target.copy(hp = target.hp - damage)
+                        if (isNearCamera(a.x, a.y)) showAlert(
+                            if (a.kind == 14) "شیر به نیروهای شما حمله کرده است!" else if (a.kind == 13) "گله گرگ‌ها به نیروهای شما حمله کرده است!" else "خرس از قلمرو خود دفاع می‌کند!"
+                        , 2.5f)
+                    }
+                    a = a.copy(attackTimer = 1.8f)
+                } else {
+                    a = a.copy(attackTimer = timer)
+                }
+                if (distance > 1.0f && a.kind != 7) {
+                    val d = distance.coerceAtLeast(0.01f)
+                    a = a.copy(
+                        x = a.x + (victim.x - a.x) / d * 1.05f * dt,
+                        y = a.y + (victim.y - a.y) / d * 1.05f * dt,
+                        facingLeft = victim.x < a.x,
+                        animPhase = a.animPhase + dt * 4f
+                    )
+                }
+                world.animals[i] = a
+                continue
+            }
+
+            // Prey flee from nearby soldiers; livestock wanders calmly until tamed.
+            val nearbyThreat = if (a.kind in setOf(0, 2, 4, 10)) world.units
+                .filter { it.faction == Faction.PLAYER && it.type != UnitType.WORKER }
+                .minByOrNull { hypot(it.x - a.x, it.y - a.y) }
+                ?.takeIf { hypot(it.x - a.x, it.y - a.y) < 5f } else null
+            if (nearbyThreat != null) {
+                val dx = a.x - nearbyThreat.x
+                val dy = a.y - nearbyThreat.y
+                val d = hypot(dx, dy).coerceAtLeast(0.01f)
+                a = a.copy(
+                    targetX = (a.x + dx / d * 6f).coerceIn(3f, world.width - 4f),
+                    targetY = (a.y + dy / d * 6f).coerceIn(3f, world.height - 4f),
+                    waitTimer = 0f
+                )
+            }
             if (a.waitTimer > 0f) {
-                world.animals[i] = a.copy(waitTimer = a.waitTimer - dt)
+                world.animals[i] = a.copy(waitTimer = (a.waitTimer - dt).coerceAtLeast(0f), animPhase = a.animPhase + dt * 2f)
                 continue
             }
             val dx = a.targetX - a.x
@@ -1229,13 +1394,14 @@ class GameSimulation(
                 world.animals[i] = a.copy(
                     targetX = if (world.tileAt(tx.toInt(), ty.toInt()).walkable) tx else a.x,
                     targetY = if (world.tileAt(tx.toInt(), ty.toInt()).walkable) ty else a.y,
-                    waitTimer = 1.5f + rng.nextFloat() * 3f
+                    waitTimer = 1.5f + rng.nextFloat() * 3f,
+                    animPhase = a.animPhase + dt * 2f
                 )
             } else {
-                val step = 0.8f * dt
+                val step = if (nearbyThreat != null) 1.8f else 0.8f
                 world.animals[i] = a.copy(
-                    x = a.x + (dx / d) * step,
-                    y = a.y + (dy / d) * step,
+                    x = a.x + (dx / d) * step * dt,
+                    y = a.y + (dy / d) * step * dt,
                     facingLeft = dx < 0,
                     animPhase = a.animPhase + dt * 4f
                 )
