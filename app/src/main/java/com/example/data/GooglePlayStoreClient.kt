@@ -2,183 +2,168 @@ package com.example.data
 
 import android.app.Activity
 import android.content.Context
-import com.android.billingclient.api.BillingClient
-import com.android.billingclient.api.BillingClientStateListener
-import com.android.billingclient.api.BillingFlowParams
-import com.android.billingclient.api.BillingResult
-import com.android.billingclient.api.PendingPurchasesParams
-import com.android.billingclient.api.ProductDetails
-import com.android.billingclient.api.PurchasesUpdatedListener
-import com.android.billingclient.api.QueryProductDetailsParams
-import com.android.billingclient.api.Purchase
+import com.example.BuildConfig
 import com.example.game.model.StoreGrant
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.functions.FirebaseFunctions
+import ir.myket.billingclient.IabHelper
+import ir.myket.billingclient.util.Inventory
+import ir.myket.billingclient.util.Purchase
+import java.security.MessageDigest
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Google Play one-time product client. Purchased entitlements are only applied after
- * the Firebase callable verifies the purchase token against Google Play Developer API.
+ * Iranian marketplace billing adapter.
+ *
+ * The official Myket Billing Client supports Bazaar/Myket market flavors.
+ * Purchases are signature-checked by IabHelper using the flavor's RSA public key,
+ * then consumed before a consumable grant is delivered to the local game save.
  */
-class GooglePlayStoreClient(
+class IranMarketStoreClient(
     context: Context,
     private val onVerifiedGrant: (StoreGrant) -> Unit
-) : PurchasesUpdatedListener {
+) {
     private val appContext = context.applicationContext
     private val _offers = MutableStateFlow(
         StoreCatalog.products.map { spec ->
-            StoreOffer(spec.productId, spec.titleFa, spec.descriptionFa, "در حال دریافت قیمت…", false)
+            StoreOffer(spec.productId, spec.titleFa, spec.descriptionFa, "در انتظار اتصال به فروشگاه", false)
         }
     )
     val offers: StateFlow<List<StoreOffer>> = _offers.asStateFlow()
 
-    private val _status = MutableStateFlow("در حال اتصال به فروشگاه Google Play…")
+    private val _status = MutableStateFlow("فروشگاه ${BuildConfig.STORE_NAME} آماده اتصال است.")
     val status: StateFlow<String> = _status.asStateFlow()
-    private val productDetails = mutableMapOf<String, ProductDetails>()
-
-    private val billingClient = BillingClient.newBuilder(appContext)
-        .setListener(this)
-        .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
-        .enableAutoServiceReconnection()
-        .build()
+    private var helper: IabHelper? = null
+    private var connected = false
 
     fun connect() {
-        if (billingClient.isReady) {
-            queryProducts()
+        if (connected) {
+            queryInventory()
             return
         }
-        billingClient.startConnection(object : BillingClientStateListener {
-            override fun onBillingSetupFinished(result: BillingResult) {
-                if (result.responseCode == BillingClient.BillingResponseCode.OK) queryProducts()
-                else _status.value = "اتصال به فروشگاه برقرار نشد: ${result.debugMessage}"
+        if (BuildConfig.IAB_PUBLIC_KEY.isBlank() || BuildConfig.IAB_PUBLIC_KEY.startsWith("YOUR_")) {
+            _status.value = "کلید عمومی پرداخت ${BuildConfig.STORE_NAME} تنظیم نشده است؛ آن را در تنظیمات ساخت وارد کنید."
+            return
+        }
+        runCatching {
+            IabHelper(appContext, BuildConfig.IAB_PUBLIC_KEY).also { client ->
+                client.enableDebugLogging(BuildConfig.DEBUG, "ShaansahBilling")
+                helper = client
+                client.startSetup { result ->
+                    if (result.isSuccess) {
+                        connected = true
+                        _status.value = "اتصال به ${BuildConfig.STORE_NAME} برقرار شد."
+                        queryInventory()
+                    } else {
+                        _status.value = "اتصال به فروشگاه ناموفق بود: ${result.message}"
+                    }
+                }
             }
-            override fun onBillingServiceDisconnected() {
-                _status.value = "اتصال فروشگاه قطع شد؛ برای تلاش دوباره فروشگاه را باز کنید."
-            }
-        })
+        }.onFailure {
+            _status.value = "راه‌اندازی پرداخت انجام نشد: ${it.localizedMessage ?: "خطای ناشناخته"}"
+        }
     }
 
-    fun refresh() = connect()
+    fun refresh() {
+        if (connected) queryInventory() else connect()
+    }
 
-    private fun queryProducts() {
-        val requested = StoreCatalog.products.map { spec ->
-            QueryProductDetailsParams.Product.newBuilder()
-                .setProductId(spec.productId)
-                .setProductType(BillingClient.ProductType.INAPP)
-                .build()
-        }
-        val params = QueryProductDetailsParams.newBuilder().setProductList(requested).build()
-        billingClient.queryProductDetailsAsync(params) { result, queryResult ->
-            if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-                _status.value = "دریافت فهرست فروشگاه ناموفق بود: ${result.debugMessage}"
-                return@queryProductDetailsAsync
+    private fun queryInventory() {
+        val client = helper ?: return
+        client.queryInventoryAsync(true, StoreCatalog.products.map { it.productId }) { result, inventory ->
+            if (!result.isSuccess || inventory == null) {
+                _status.value = "دریافت محصولات فروشگاه ناموفق بود: ${result.message}"
+                return@queryInventoryAsync
             }
-            productDetails.clear()
-            queryResult.productDetailsList.forEach { productDetails[it.productId] = it }
             _offers.value = StoreCatalog.products.map { spec ->
-                val details = productDetails[spec.productId]
-                val price = details?.oneTimePurchaseOfferDetails?.formattedPrice
-                    ?: details?.oneTimePurchaseOfferDetailsList?.firstOrNull()?.formattedPrice
-                    ?: "در کنسول فروشگاه تعریف نشده"
-                StoreOffer(spec.productId, spec.titleFa, spec.descriptionFa, price, details != null)
+                val details = inventory.getSkuDetails(spec.productId)
+                StoreOffer(
+                    spec.productId, spec.titleFa, spec.descriptionFa,
+                    details?.price ?: "در پنل فروشگاه ثبت نشده",
+                    details != null
+                )
             }
-            _status.value = if (productDetails.isEmpty()) {
-                "محصولی در Google Play Console ثبت نشده است؛ شناسه‌ها را مطابق راهنمای فروشگاه ایجاد کنید."
+            _status.value = if (_offers.value.any { it.available }) {
+                "قیمت‌ها از ${BuildConfig.STORE_NAME} دریافت شدند."
             } else {
-                "فروشگاه آماده است. قیمت‌ها از Google Play دریافت شده‌اند."
+                "محصولی در پنل ${BuildConfig.STORE_NAME} ثبت نشده است."
+            }
+
+            // Recover a completed purchase if the app closed before consumption.
+            StoreCatalog.products.forEach { spec ->
+                val pending = inventory.getPurchase(spec.productId)
+                if (pending != null) consumeAndGrant(pending)
             }
         }
     }
 
     fun buy(activity: Activity, productId: String) {
-        if (runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull() == null) {
-            _status.value = "برای خرید و ثبت امن دارایی‌ها ابتدا با حساب Google وارد شوید."
+        val client = helper
+        if (!connected || client == null) {
+            _status.value = "فروشگاه متصل نیست؛ ابتدا قیمت‌ها را تازه‌سازی کنید."
+            connect()
             return
         }
-        val details = productDetails[productId]
-        if (details == null) {
-            _status.value = "این محصول فعلاً در فروشگاه فعال نیست."
-            queryProducts()
+        if (StoreCatalog.byId(productId) == null) {
+            _status.value = "شناسه محصول معتبر نیست."
             return
         }
-        val productParamsBuilder = BillingFlowParams.ProductDetailsParams.newBuilder()
-            .setProductDetails(details)
-        val offerToken = details.oneTimePurchaseOfferDetailsList?.firstOrNull()?.offerToken
-        if (!offerToken.isNullOrBlank()) productParamsBuilder.setOfferToken(offerToken)
-        val flowParams = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(listOf(productParamsBuilder.build()))
-            .build()
-        val result = billingClient.launchBillingFlow(activity, flowParams)
-        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-            _status.value = "شروع پرداخت ناموفق بود: ${result.debugMessage}"
-        } else {
-            _status.value = "پنجره پرداخت Google Play باز شد."
-        }
-    }
-
-    override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
-        when (result.responseCode) {
-            BillingClient.BillingResponseCode.OK -> {
-                purchases.orEmpty().forEach { purchase ->
-                    if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) verifyPurchase(purchase)
-                    else if (purchase.purchaseState == Purchase.PurchaseState.PENDING) {
-                        _status.value = "پرداخت در انتظار تکمیل است؛ تا تأیید نهایی چیزی به حساب اضافه نمی‌شود."
-                    }
-                }
+        val payload = UUID.randomUUID().toString()
+        client.launchPurchaseFlow(activity, productId, { result, purchase ->
+            if (!result.isSuccess || purchase == null) {
+                _status.value = if (result.message.contains("cancel", ignoreCase = true)) {
+                    "خرید لغو شد."
+                } else "خرید ناموفق بود: ${result.message}"
+                return@launchPurchaseFlow
             }
-            BillingClient.BillingResponseCode.USER_CANCELED -> _status.value = "خرید لغو شد."
-            else -> _status.value = "پرداخت انجام نشد: ${result.debugMessage}"
-        }
+            if (purchase.developerPayload != payload) {
+                _status.value = "اعتبارسنجی اطلاعات سفارش ناموفق بود."
+                return@launchPurchaseFlow
+            }
+            consumeAndGrant(purchase)
+        }, payload)
     }
 
-    private fun verifyPurchase(purchase: Purchase) {
-        val productId = purchase.products.firstOrNull() ?: run {
-            _status.value = "شناسه محصول در رسید خرید پیدا نشد."
-            return
-        }
-        _status.value = "پرداخت دریافت شد؛ در حال اعتبارسنجی امن رسید…"
-        val payload = hashMapOf(
-            "productId" to productId,
-            "purchaseToken" to purchase.purchaseToken,
-            "packageName" to appContext.packageName
-        )
-        val verificationTask = runCatching {
-            FirebaseFunctions.getInstance().getHttpsCallable("verifyAndFulfillPlayPurchase").call(payload)
-        }.getOrElse { error ->
-            _status.value = "تنظیمات Firebase کامل نیست: ${error.localizedMessage ?: "خطای اتصال"}"
-            return
-        }
-        verificationTask.addOnSuccessListener { result ->
-                val data = result.data as? Map<*, *>
-                val grantMap = data?.get("grant") as? Map<*, *>
-                if (grantMap == null) {
-                    _status.value = "سرور رسید را تأیید نکرد؛ دارایی به حساب اضافه نشد."
-                    return@addOnSuccessListener
-                }
-                val grant = StoreGrant(
-                    purchaseId = data?.get("purchaseId") as? String ?: "",
-                    gold = grantMap.number("gold"),
-                    wood = grantMap.number("wood"),
-                    stone = grantMap.number("stone"),
-                    iron = grantMap.number("iron"),
-                    food = grantMap.number("food"),
-                    swordsmen = grantMap.number("swordsmen"),
-                    archers = grantMap.number("archers"),
-                    weaponLevels = grantMap.number("weaponLevels")
+    private fun consumeAndGrant(purchase: Purchase) {
+        val client = helper ?: return
+        val product = StoreCatalog.byId(purchase.sku) ?: return
+        client.consumeAsync(purchase) { consumed, result ->
+            if (!result.isSuccess || consumed == null) {
+                _status.value = "تأیید/مصرف خرید کامل نشد؛ برای جلوگیری از گم‌شدن خرید دوباره تلاش کنید."
+                return@consumeAsync
+            }
+            val token = consumed.token
+            if (token.isBlank()) {
+                _status.value = "رسید خرید معتبر نیست و پاداشی اعمال نشد."
+                return@consumeAsync
+            }
+            val purchaseId = sha256(token)
+            val grant = when (product.productId) {
+                "shaansah_coins_pouch" -> StoreGrant(purchaseId = purchaseId, gold = 1_200)
+                "shaansah_coins_chest" -> StoreGrant(purchaseId = purchaseId, gold = 6_500)
+                "shaansah_coins_treasury" -> StoreGrant(purchaseId = purchaseId, gold = 15_000)
+                "shaansah_resource_chest" -> StoreGrant(
+                    purchaseId = purchaseId, wood = 500, stone = 400, iron = 180, food = 600
                 )
-                onVerifiedGrant(grant)
-                _status.value = "خرید تأیید شد و دارایی‌ها به امپراتوری اضافه شدند."
+                "shaansah_royal_army" -> StoreGrant(
+                    purchaseId = purchaseId, swordsmen = 3, archers = 2
+                )
+                "shaansah_weapon_arsenal" -> StoreGrant(purchaseId = purchaseId, weaponLevels = 1)
+                else -> return@consumeAsync
             }
-            .addOnFailureListener { error ->
-                _status.value = "اعتبارسنجی خرید انجام نشد: ${error.localizedMessage ?: "خطای سرور"}"
-            }
+            onVerifiedGrant(grant)
+            _status.value = "خرید در ${BuildConfig.STORE_NAME} تأیید شد و پاداش به بازی افزوده شد."
+        }
     }
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
+            .joinToString("") { "%02x".format(it) }
 
     fun close() {
-        if (billingClient.isReady) billingClient.endConnection()
+        runCatching { helper?.dispose() }
+        helper = null
+        connected = false
     }
-
-    private fun Map<*, *>.number(key: String): Int = (this[key] as? Number)?.toInt() ?: 0
 }
