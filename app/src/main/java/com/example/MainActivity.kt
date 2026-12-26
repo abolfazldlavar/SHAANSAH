@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
                 val showSave by viewModel.showSaveDialog.collectAsStateWithLifecycle()
                 val showSettings by viewModel.showSettingsDialog.collectAsStateWithLifecycle()
                 val settings by viewModel.settings.collectAsStateWithLifecycle()
-                var googleAccountStatus by remember { mutableStateOf("حساب گوگل متصل نیست") }
+                var googleAccountStatus by remember { mutableStateOf(getString(R.string.google_not_connected)) }
                 LaunchedEffect(settings.language) {
                     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(settings.language))
                 }
