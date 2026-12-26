@@ -104,13 +104,12 @@ class GameModeSimulationTest {
     @Test
     fun tamedDogGuardsAgainstNearbyPredatorsWithoutProducingFood() {
         val simulation = GameSimulation()
-        val dogIndex = simulation.world.animals.indexOfFirst { it.kind == 8 }
-        assertTrue(dogIndex >= 0)
-        val dog = simulation.world.animals[dogIndex].copy(
-            x = 40f, y = 40f, isTamed = true, ownerFaction = Faction.PLAYER,
+        val dog = WildAnimal(
+            id = 99003, kind = 8, x = 40f, y = 40f, targetX = 40f, targetY = 40f,
+            isTamed = true, ownerFaction = Faction.PLAYER,
             hp = 36f, maxHp = 36f, yieldTimer = 23.9f
         )
-        simulation.world.animals[dogIndex] = dog
+        simulation.world.animals.add(dog)
         simulation.world.animals.add(WildAnimal(
             id = 99002, kind = 13, x = 41.1f, y = 40f, targetX = 41.1f, targetY = 40f,
             hp = 30f, maxHp = 30f
