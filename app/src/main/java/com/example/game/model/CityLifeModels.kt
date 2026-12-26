@@ -4,17 +4,23 @@ package com.example.game.model
  * Domain model for the living imperial city. These definitions are the stable
  * vocabulary for the simulation, save format and renderer integration.
  */
-enum class CityBuildingType(val labelFa: String, val category: CityBuildingCategory) {
-    ROYAL_OFFICE("اداره مأموران", CityBuildingCategory.GOVERNANCE),
-    PRISON("زندان", CityBuildingCategory.JUSTICE),
-    AMUSEMENT_GARDEN("شهربازی و باغ شادی", CityBuildingCategory.LEISURE),
-    CIRCUS("سیرک", CityBuildingCategory.LEISURE),
-    HOSPITAL("بیمارستان", CityBuildingCategory.HEALTH),
-    PHARMACY("داروخانه", CityBuildingCategory.HEALTH),
-    FIRE_STATION("ایستگاه آتش‌نشانی", CityBuildingCategory.SAFETY),
-    WELL("چاه آب", CityBuildingCategory.WATER),
-    WATER_CISTERN("آب‌انبار", CityBuildingCategory.WATER),
-    MOSQUE("مسجد", CityBuildingCategory.CULTURE)
+enum class CityBuildingType(
+    val labelFa: String,
+    val category: CityBuildingCategory,
+    val cost: ResourceCost,
+    val goldCost: Int,
+    val descriptionFa: String
+) {
+    ROYAL_OFFICE("اداره مأموران", CityBuildingCategory.GOVERNANCE, ResourceCost(wood = 55, stone = 35), 20, "گشت‌زنی و رسیدگی به گزارش جرم"),
+    PRISON("زندان", CityBuildingCategory.JUSTICE, ResourceCost(wood = 65, stone = 75), 20, "نگهداری مجرمان بازداشت‌شده"),
+    AMUSEMENT_GARDEN("شهربازی و باغ شادی", CityBuildingCategory.LEISURE, ResourceCost(wood = 85, stone = 35, food = 20), 55, "افزایش شادی و جذب جمعیت"),
+    CIRCUS("سیرک", CityBuildingCategory.LEISURE, ResourceCost(wood = 90, stone = 30, food = 25), 55, "نمایش و تفریح شهروندان"),
+    HOSPITAL("بیمارستان", CityBuildingCategory.HEALTH, ResourceCost(wood = 80, stone = 90, iron = 10), 45, "درمان بیماران و مجروحان"),
+    PHARMACY("داروخانه", CityBuildingCategory.HEALTH, ResourceCost(wood = 45, stone = 30, iron = 5), 20, "تأمین دارو برای بیمارستان"),
+    FIRE_STATION("ایستگاه آتش‌نشانی", CityBuildingCategory.SAFETY, ResourceCost(wood = 70, stone = 60, iron = 8), 45, "اعزام نیرو برای مهار آتش"),
+    WELL("چاه آب", CityBuildingCategory.WATER, ResourceCost(wood = 25, stone = 20), 20, "تولید آب روزانه"),
+    WATER_CISTERN("آب‌انبار", CityBuildingCategory.WATER, ResourceCost(wood = 45, stone = 65), 20, "افزایش ذخیره آب شهر"),
+    MOSQUE("مسجد", CityBuildingCategory.CULTURE, ResourceCost(wood = 65, stone = 80), 35, "خدمت اجتماعی و افزایش همبستگی")
 }
 
 enum class CityBuildingCategory {
