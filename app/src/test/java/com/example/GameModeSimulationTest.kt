@@ -5,6 +5,7 @@ import com.example.game.engine.GameSimulation
 import com.example.game.model.Building
 import com.example.game.model.BuildingType
 import com.example.game.model.CharacterStyle
+import com.example.game.model.CityBuildingType
 import com.example.game.model.CityIncident
 import com.example.game.model.CityIncidentType
 import com.example.game.model.CivilianProfession
@@ -292,6 +293,32 @@ class GameModeSimulationTest {
         assertEquals(simulation.world.cityCitizens.size, restored.world.cityCitizens.size)
         assertEquals(simulation.world.cityIncidents.size, restored.world.cityIncidents.size)
         assertEquals(simulation.world.cityWater, restored.world.cityWater)
+    }
+
+
+    @Test
+    fun civicBuildingsRequireResourcesAndGoldAndAreSaved() {
+        val simulation = GameSimulation()
+        simulation.resources = ResourcePool(wood = 5000, stone = 5000, iron = 5000, food = 5000)
+        val beforeGold = simulation.goldCoins
+        val site = (5 until 90).flatMap { y -> (5 until 90).map { x -> x to y } }
+            .first { (x, y) ->
+                simulation.world.tileAt(x, y).walkable &&
+                    simulation.world.cityStructures.none { x < it.tileX + 2 && x + 2 > it.tileX && y < it.tileY + 2 && y + 2 > it.tileY } &&
+                    simulation.world.buildings.none { x < it.tileX + it.type.footprint && x + 2 > it.tileX && y < it.tileY + it.type.footprint && y + 2 > it.tileY }
+            }
+        assertTrue(simulation.buildCityStructure(CityBuildingType.WATER_CISTERN, site.first, site.second))
+        assertEquals(beforeGold - 20, simulation.goldCoins)
+        assertTrue(simulation.world.cityStructures.any {
+            it.type == CityBuildingType.WATER_CISTERN && it.tileX == site.first && it.tileY == site.second
+        })
+        assertFalse(simulation.buildCityStructure(CityBuildingType.WATER_CISTERN, site.first, site.second))
+
+        val restored = GameSimulation()
+        assertTrue(GameStateSerializer.deserializeInto(GameStateSerializer.serialize(simulation), restored))
+        assertTrue(restored.world.cityStructures.any {
+            it.type == CityBuildingType.WATER_CISTERN && it.tileX == site.first && it.tileY == site.second
+        })
     }
 
     @Test
