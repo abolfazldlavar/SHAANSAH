@@ -78,6 +78,7 @@ class GameSimulation(
         private set
     var weaponTier: Int = 0
         private set
+    val appliedStorePurchaseIds: MutableSet<String> = linkedSetOf()
     var enemyResources: ResourcePool = ResourcePool(wood = 200, stone = 150, iron = 80, food = 200)
     var dayNumber: Int = 1
     var timeOfDay: Float = 0.30f // pleasant morning start
@@ -160,6 +161,7 @@ class GameSimulation(
         }
         goldCoins = 650
         weaponTier = 0
+        appliedStorePurchaseIds.clear()
         enemyResources = ResourcePool(wood = 220, stone = 160, iron = 90, food = 220)
         dayNumber = 1
         timeOfDay = 0.30f
@@ -205,7 +207,8 @@ class GameSimulation(
         loadedCampaignStage: Int,
         loadedOutcome: GameOutcome,
         loadedGoldCoins: Int = 650,
-        loadedWeaponTier: Int = 0
+        loadedWeaponTier: Int = 0,
+        loadedPurchaseIds: Set<String> = emptySet()
     ) {
         era = loadedEra
         world = loadedWorld
@@ -215,6 +218,8 @@ class GameSimulation(
         resources = loadedResources
         goldCoins = loadedGoldCoins.coerceAtLeast(0)
         weaponTier = loadedWeaponTier.coerceIn(0, 5)
+        appliedStorePurchaseIds.clear()
+        appliedStorePurchaseIds.addAll(loadedPurchaseIds)
         enemyResources = loadedEnemyResources
         dayNumber = loadedDay
         timeOfDay = loadedTimeOfDay
@@ -434,8 +439,10 @@ class GameSimulation(
 
     /** Applies only a server-verified one-time purchase grant. */
     fun applyVerifiedStoreGrant(grant: StoreGrant): Boolean {
+        if (grant.purchaseId.isBlank() || grant.purchaseId in appliedStorePurchaseIds) return false
         if (grant.gold < 0 || grant.wood < 0 || grant.stone < 0 || grant.iron < 0 || grant.food < 0 ||
             grant.swordsmen < 0 || grant.archers < 0 || grant.weaponLevels < 0) return false
+        appliedStorePurchaseIds.add(grant.purchaseId)
         goldCoins += grant.gold
         resources += ResourcePool(grant.wood, grant.stone, grant.iron, grant.food)
         weaponTier = (weaponTier + grant.weaponLevels).coerceAtMost(5)
