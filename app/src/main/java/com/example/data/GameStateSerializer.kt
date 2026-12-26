@@ -99,6 +99,7 @@ object GameStateSerializer {
                 put("ct", u.carryType?.name ?: "")
                 put("ca", u.carryAmount)
                 put("tn", u.targetNodeId)
+                put("gb", u.guardBuildingId)
             })
         }
         root.put("units", uArr)
@@ -197,7 +198,8 @@ object GameStateSerializer {
                         workerState = runCatching { WorkerState.valueOf(o.optString("ws", "IDLE")) }.getOrDefault(WorkerState.IDLE),
                         carryType = if (ctStr.isNotEmpty()) runCatching { ResourceType.valueOf(ctStr) }.getOrNull() else null,
                         carryAmount = o.optInt("ca", 0),
-                        targetNodeId = o.optInt("tn", -1)
+                        targetNodeId = o.optInt("tn", -1),
+                        guardBuildingId = o.optInt("gb", -1)
                     )
                 )
             }
