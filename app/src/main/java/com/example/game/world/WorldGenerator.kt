@@ -237,6 +237,9 @@ object WorldGenerator {
 
         val mineralDeposits = mutableListOf<MineralDeposit>()
         var depositId = 1
+        // Guaranteed strategic deposits make gold and bitumen discoverable in every generated map.
+        mineralDeposits.add(MineralDeposit(depositId++, DepositType.GOLD_ORE, 84, 84, 1500, 1500, 3))
+        mineralDeposits.add(MineralDeposit(depositId++, DepositType.NATURAL_BITUMEN, 58, 88, 1250, 1250, 2))
         val depositCandidates = (4 until WORLD_SIZE - 4).flatMap { y ->
             (4 until WORLD_SIZE - 4).map { x -> x to y }
         }.shuffled(rng)
