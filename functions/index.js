@@ -33,7 +33,7 @@ async function getPublisher() {
 }
 
 exports.verifyAndFulfillPlayPurchase = onCall(
-  { secrets: [PLAY_SERVICE_ACCOUNT_JSON], enforceAppCheck: true },
+  { secrets: [PLAY_SERVICE_ACCOUNT_JSON] },
   async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Sign in before purchasing.");
     const { productId, purchaseToken, packageName } = request.data || {};
