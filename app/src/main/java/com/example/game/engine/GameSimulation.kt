@@ -962,6 +962,7 @@ class GameSimulation(
                         if (animalIndex >= 0) {
                             if (updated.hp <= 0f) {
                                 deadAnimalIds.add(updated.id)
+                                world.animals[animalIndex] = updated.copy(hp = 0f)
                                 resources = resources.copy(food = resources.food + if (updated.kind in 5..6 || updated.kind == 11) 24 else 12)
                                 spawnFloatingText(updated.x, updated.y - 0.5f, "+غذا", Color.rgb(130, 220, 145))
                                 spawnParticles(updated.x, updated.y, 6, ParticleKind.DUST, Color.rgb(170, 135, 95))
@@ -1369,7 +1370,7 @@ class GameSimulation(
             }
 
             // Prey flee from nearby soldiers; livestock wanders calmly until tamed.
-            val nearbyThreat = if (a.kind in setOf(0, 2, 4, 10)) world.units
+            val nearbyThreat = if ((a.kind == 0 || a.kind == 2 || a.kind == 4 || a.kind == 10)) world.units
                 .filter { it.faction == Faction.PLAYER && it.type != UnitType.WORKER }
                 .minByOrNull { hypot(it.x - a.x, it.y - a.y) }
                 ?.takeIf { hypot(it.x - a.x, it.y - a.y) < 5f } else null
