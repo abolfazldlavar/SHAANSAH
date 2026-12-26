@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.game.engine.SpriteSheetBank
 import com.example.game.model.BuildingCategory
+import com.example.game.model.CityBuildingType
 import com.example.game.model.BuildingType
 import com.example.game.model.Faction
 import com.example.game.model.GameHudState
@@ -57,10 +58,12 @@ fun BuildPanel(
     hud: GameHudState,
     sprites: SpriteSheetBank,
     onSelectBuilding: (BuildingType) -> Unit,
+    onSelectCityBuilding: (CityBuildingType) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedCategory by remember { mutableStateOf<BuildingCategory?>(null) }
+    var showCityBuildings by remember { mutableStateOf(false) }
     val buildings = remember(selectedCategory) {
         if (selectedCategory == null) BuildingType.entries
         else BuildingType.entries.filter { it.category == selectedCategory }
@@ -88,11 +91,16 @@ fun BuildPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CategoryChip(
-                    label = "همه (${BuildingType.entries.size})",
-                    selected = selectedCategory == null,
-                    onClick = { selectedCategory = null }
+                    label = "قلعه و اقتصاد",
+                    selected = !showCityBuildings,
+                    onClick = { showCityBuildings = false; selectedCategory = null }
                 )
-                BuildingCategory.entries.forEach { cat ->
+                CategoryChip(
+                    label = "خدمات شهری (${CityBuildingType.entries.size})",
+                    selected = showCityBuildings,
+                    onClick = { showCityBuildings = true }
+                )
+                if (!showCityBuildings) BuildingCategory.entries.forEach { cat ->
                     CategoryChip(
                         label = cat.labelFa,
                         selected = selectedCategory == cat,
@@ -120,8 +128,40 @@ fun BuildPanel(
             color = PersianGold
         )
 
-        // Scrollable building cards
-        Row(
+        // Scrollable fort / economy buildings or civic service buildings.
+        if (showCityBuildings) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CityBuildingType.entries.forEach { type ->
+                    val affordable = type.cost.canAfford(hud.resources) && hud.goldCoins >= type.goldCost
+                    val selected = hud.placementCityBuilding == type
+                    Column(
+                        modifier = Modifier.width(116.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) PersianGold.copy(alpha = 0.24f) else BronzeSurface)
+                            .border(1.dp, if (selected) PersianGold else BronzeBorder, RoundedCornerShape(10.dp))
+                            .clickable(enabled = affordable) { onSelectCityBuilding(type) }
+                            .padding(7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(type.labelFa, color = if (affordable) ParchmentText else SandstoneMuted,
+                            fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                        Text(type.descriptionFa, color = SandstoneMuted, fontSize = 9.sp,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("🪙 ${type.goldCost}", color = if (hud.goldCoins >= type.goldCost) PersianGold else RubyDanger,
+                            fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (type.cost.wood > 0) CostTag("چ${type.cost.wood}", TimberWood, hud.resources.wood >= type.cost.wood)
+                            if (type.cost.stone > 0) CostTag("س${type.cost.stone}", StoneLight, hud.resources.stone >= type.cost.stone)
+                            if (type.cost.iron > 0) CostTag("آ${type.cost.iron}", SteelIron, hud.resources.iron >= type.cost.iron)
+                        }
+                    }
+                }
+            }
+        } else Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
