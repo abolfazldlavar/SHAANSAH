@@ -25,3 +25,6 @@ The imported sets are not assumed to share the exact same art scale or camera pr
 - https://github.com/Tiddybub/2d-assets
 - https://github.com/Tiddybub/2d-assets/blob/main/README.md
 - Individual original source and CC0 license notices are preserved in each pack directory.
+
+
+Tamed player dogs act as guards against nearby wolves, lions and bears; dogs do not generate livestock food.
