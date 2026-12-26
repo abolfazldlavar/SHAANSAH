@@ -132,5 +132,44 @@ class ThirdPartyAtlasBank(context: Context) {
         alpha: Int = 255
     ): Boolean = draw("animals", spriteName, canvas, destination, paint, alpha)
 
+    /** Draw a sprite without distorting its source aspect ratio, fitted inside a world-space box. */
+    private fun drawFitted(
+        atlasId: String,
+        spriteName: String,
+        canvas: Canvas,
+        centerX: Float,
+        baselineY: Float,
+        maxWidth: Float,
+        maxHeight: Float,
+        paint: Paint,
+        alpha: Int
+    ): Boolean {
+        val atlas = atlases[atlasId] ?: return false
+        val source = atlas.regions[spriteName] ?: return false
+        val scale = minOf(
+            maxWidth / source.width().toFloat(),
+            maxHeight / source.height().toFloat()
+        ).coerceAtLeast(0.01f)
+        val width = source.width() * scale
+        val height = source.height() * scale
+        val destination = RectF(
+            centerX - width / 2f,
+            baselineY - height,
+            centerX + width / 2f,
+            baselineY
+        )
+        return draw(atlasId, spriteName, canvas, destination, paint, alpha)
+    }
+
+    fun drawMedievalFitted(
+        spriteName: String, canvas: Canvas, centerX: Float, baselineY: Float,
+        maxWidth: Float, maxHeight: Float, paint: Paint, alpha: Int = 255
+    ): Boolean = drawFitted("medieval", spriteName, canvas, centerX, baselineY, maxWidth, maxHeight, paint, alpha)
+
+    fun drawAnimalFitted(
+        spriteName: String, canvas: Canvas, centerX: Float, baselineY: Float,
+        maxWidth: Float, maxHeight: Float, paint: Paint, alpha: Int = 255
+    ): Boolean = drawFitted("animals", spriteName, canvas, centerX, baselineY, maxWidth, maxHeight, paint, alpha)
+
     fun spriteNames(atlasId: String): Set<String> = atlases[atlasId]?.regions?.keys ?: emptySet()
 }
