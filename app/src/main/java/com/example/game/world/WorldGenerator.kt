@@ -1,6 +1,13 @@
 package com.example.game.world
 
 import com.example.game.model.Building
+import com.example.game.model.CityBuildingType
+import com.example.game.model.CityCitizen
+import com.example.game.model.CityStructure
+import com.example.game.model.CitizenKind
+import com.example.game.model.CivilianProfession
+import com.example.game.model.CityIncident
+import com.example.game.model.CityWaterState
 import com.example.game.model.BuildingType
 import com.example.game.model.Faction
 import com.example.game.model.HistoricalEra
@@ -36,7 +43,11 @@ class GeneratedWorld(
     val villages: MutableList<NeutralVillage>,
     val animals: MutableList<WildAnimal>,
     val naturalFeatures: MutableList<NaturalFeature>,
-    val mineralDeposits: MutableList<MineralDeposit>
+    val mineralDeposits: MutableList<MineralDeposit>,
+    val cityStructures: MutableList<CityStructure>,
+    val cityCitizens: MutableList<CityCitizen>,
+    val cityIncidents: MutableList<CityIncident>,
+    var cityWater: CityWaterState
 ) {
     fun tileAt(x: Int, y: Int): TileType {
         if (x < 0 || y < 0 || x >= width || y >= height) return TileType.MOUNTAIN
@@ -369,6 +380,53 @@ object WorldGenerator {
             }
         }
 
+        // 11. A living civic quarter around the royal estate.
+        // Structures and citizens are generated from the world seed for reproducible saves.
+        val cityStructures = mutableListOf(
+            CityStructure(1, CityBuildingType.ROYAL_OFFICE, 26, 72, staff = 2, capacity = 8),
+            CityStructure(2, CityBuildingType.PRISON, 29, 72, staff = 2, capacity = 10),
+            CityStructure(3, CityBuildingType.AMUSEMENT_GARDEN, 33, 72, staff = 2, capacity = 24),
+            CityStructure(4, CityBuildingType.CIRCUS, 36, 72, staff = 3, capacity = 30),
+            CityStructure(5, CityBuildingType.HOSPITAL, 26, 77, staff = 3, capacity = 16),
+            CityStructure(6, CityBuildingType.PHARMACY, 29, 77, staff = 2, capacity = 10),
+            CityStructure(7, CityBuildingType.FIRE_STATION, 32, 77, staff = 3, capacity = 8),
+            CityStructure(8, CityBuildingType.WELL, 35, 77, staff = 1, capacity = 30),
+            CityStructure(9, CityBuildingType.WATER_CISTERN, 38, 77, staff = 1, capacity = 50),
+            CityStructure(10, CityBuildingType.MOSQUE, 31, 67, staff = 2, capacity = 35)
+        )
+        val cityCitizens = mutableListOf<CityCitizen>()
+        val citizenKinds = listOf(
+            CitizenKind.MAN, CitizenKind.WOMAN, CitizenKind.CHILD, CitizenKind.ELDER
+        )
+        val professions = listOf(
+            CivilianProfession.FARMER, CivilianProfession.MERCHANT,
+            CivilianProfession.CRAFTSMAN, CivilianProfession.PHYSICIAN,
+            CivilianProfession.PHARMACIST, CivilianProfession.OFFICIAL,
+            CivilianProfession.FIREFIGHTER, CivilianProfession.PERFORMER,
+            CivilianProfession.CLERIC, CivilianProfession.THIEF,
+            CivilianProfession.GUARD
+        )
+        repeat(28) { index ->
+            val px = 25.5f + rng.nextFloat() * 13f
+            val py = 68.5f + rng.nextFloat() * 12f
+            val kind = citizenKinds[index % citizenKinds.size]
+            val profession = when {
+                kind == CitizenKind.CHILD -> CivilianProfession.CRAFTSMAN
+                index == 9 || index == 21 -> CivilianProfession.THIEF
+                index % 13 == 0 -> CivilianProfession.OFFICIAL
+                else -> professions[index % professions.size]
+            }
+            cityCitizens.add(CityCitizen(
+                id = 1_000 + index, kind = kind, profession = profession,
+                x = px, y = py, targetX = px, targetY = py,
+                health = 75 + rng.nextInt(26), happiness = 45 + rng.nextInt(36),
+                moveTimer = rng.nextFloat() * 3f
+            ))
+        }
+        val cityIncidents = mutableListOf<CityIncident>()
+        val cityWater = CityWaterState(storedWater = 35, dailyDemand = cityCitizens.size * 2,
+            wellOutputPerDay = 18, cisternCapacity = 50)
+
         // Remove any resource nodes overlapping initial buildings
         nodes.removeAll { n ->
             buildings.any { b ->
@@ -391,7 +449,11 @@ object WorldGenerator {
             villages = villages,
             animals = animals,
             naturalFeatures = naturalFeatures,
-            mineralDeposits = mineralDeposits
+            mineralDeposits = mineralDeposits,
+            cityStructures = cityStructures,
+            cityCitizens = cityCitizens,
+            cityIncidents = cityIncidents,
+            cityWater = cityWater
         )
     }
 
