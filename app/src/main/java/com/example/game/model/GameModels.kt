@@ -137,7 +137,8 @@ enum class BuildingType(
     val footprint: Int = 2, // in tiles (1x1 or 2x2)
     val visionRange: Float = 8f,
     val popBonus: Int = 0,
-    val isDropOff: Boolean = false
+    val isDropOff: Boolean = false,
+    val requiredCastleLevel: Int = 1
 ) {
     HOUSE(
         id = "house",
@@ -183,7 +184,8 @@ enum class BuildingType(
         buildTimeSec = 9f,
         maxHp = 260,
         footprint = 2,
-        visionRange = 7f
+        visionRange = 7f,
+        requiredCastleLevel = 2
     ),
     BAKERY(
         id = "bakery",
@@ -194,7 +196,8 @@ enum class BuildingType(
         buildTimeSec = 8f,
         maxHp = 260,
         footprint = 1,
-        visionRange = 6f
+        visionRange = 6f,
+        requiredCastleLevel = 2
     ),
     WOODCUTTER(
         id = "woodcutter",
@@ -227,7 +230,8 @@ enum class BuildingType(
         buildTimeSec = 11f,
         maxHp = 360,
         footprint = 2,
-        visionRange = 6f
+        visionRange = 6f,
+        requiredCastleLevel = 2
     ),
     BLACKSMITH(
         id = "blacksmith",
@@ -238,7 +242,8 @@ enum class BuildingType(
         buildTimeSec = 10f,
         maxHp = 320,
         footprint = 2,
-        visionRange = 7f
+        visionRange = 7f,
+        requiredCastleLevel = 3
     ),
     BARRACKS(
         id = "barracks",
@@ -260,7 +265,8 @@ enum class BuildingType(
         buildTimeSec = 12f,
         maxHp = 440,
         footprint = 2,
-        visionRange = 8f
+        visionRange = 8f,
+        requiredCastleLevel = 3
     ),
     WATCHTOWER(
         id = "watchtower",
@@ -271,7 +277,8 @@ enum class BuildingType(
         buildTimeSec = 9f,
         maxHp = 460,
         footprint = 1,
-        visionRange = 13f
+        visionRange = 13f,
+        requiredCastleLevel = 3
     ),
     WALL(
         id = "wall",
@@ -293,7 +300,8 @@ enum class BuildingType(
         buildTimeSec = 6f,
         maxHp = 600,
         footprint = 1,
-        visionRange = 7f
+        visionRange = 7f,
+        requiredCastleLevel = 3
     ),
     PALACE(
         id = "palace",
