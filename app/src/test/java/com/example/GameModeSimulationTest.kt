@@ -8,6 +8,7 @@ import com.example.game.model.Faction
 import com.example.game.model.GameMode
 import com.example.game.model.HistoricalEra
 import com.example.game.model.UnitType
+import com.example.game.model.WildAnimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,6 +50,47 @@ class GameModeSimulationTest {
         assertTrue(simulation.world.units.any {
             it.guardBuildingId == GameSimulation.ENEMY_LORD_MARKER
         })
+    }
+
+    @Test
+    fun selectedWorkerCanTameNearbyLivestockAndSaveIt() {
+        val simulation = GameSimulation()
+        val workerIndex = simulation.world.units.indexOfFirst { it.faction == Faction.PLAYER && it.type == UnitType.WORKER }
+        val animalIndex = simulation.world.animals.indexOfFirst { it.kind == 1 }
+        assertTrue(workerIndex >= 0 && animalIndex >= 0)
+        val worker = simulation.world.units[workerIndex]
+        val animal = simulation.world.animals[animalIndex]
+        simulation.world.units[workerIndex] = worker.copy(x = animal.x - 1f, y = animal.y, isSelected = true)
+        simulation.resources = simulation.resources.copy(food = 100)
+        simulation.handleWorldTap(animal.x, animal.y)
+        assertTrue(simulation.world.animals.first { it.id == animal.id }.isTamed)
+        assertEquals(Faction.PLAYER, simulation.world.animals.first { it.id == animal.id }.ownerFaction)
+        assertEquals(85, simulation.resources.food)
+
+        val restored = GameSimulation()
+        assertTrue(GameStateSerializer.deserializeInto(GameStateSerializer.serialize(simulation), restored))
+        assertTrue(restored.world.animals.first { it.id == animal.id }.isTamed)
+    }
+
+    @Test
+    fun selectedSoldierReceivesHuntTargetAndPredatorCanDamageUnits() {
+        val simulation = GameSimulation()
+        val soldierIndex = simulation.world.units.indexOfFirst { it.faction == Faction.PLAYER && it.type == UnitType.ARMORED }
+        assertTrue(soldierIndex >= 0)
+        val prey = simulation.world.animals.first { !it.isTamed }
+        val soldier = simulation.world.units[soldierIndex]
+        simulation.world.units[soldierIndex] = soldier.copy(x = prey.x - 1f, y = prey.y, isSelected = true)
+        simulation.handleWorldTap(prey.x, prey.y)
+        assertEquals(prey.id, simulation.world.units.first { it.id == soldier.id }.targetAnimalId)
+
+        val victimIndex = simulation.world.units.indexOfFirst { it.faction == Faction.PLAYER && it.type == UnitType.WORKER }
+        val victim = simulation.world.units[victimIndex]
+        simulation.world.units[victimIndex] = victim.copy(x = 40f, y = 40f, hp = 55f)
+        simulation.world.animals.add(WildAnimal(
+            id = 99001, kind = 13, x = 40.2f, y = 40f, targetX = 40.2f, targetY = 40f
+        ))
+        repeat(30) { simulation.step(0.08f) }
+        assertTrue(simulation.world.units.first { it.id == victim.id }.hp < 55f)
     }
 
     @Test
