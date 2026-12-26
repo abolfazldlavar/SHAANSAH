@@ -70,7 +70,12 @@ data class CityCitizen(
     val workplaceBuildingId: Int = -1,
     val health: Int = 100,
     val happiness: Int = 50,
-    val isInsideBuilding: Boolean = false
+    val isInsideBuilding: Boolean = false,
+    val targetX: Float = x,
+    val targetY: Float = y,
+    val moveTimer: Float = 0f,
+    val theftCooldown: Float = 0f,
+    val isDetained: Boolean = false
 )
 
 /** Incident records let the simulation create dispatchable tasks for services. */
@@ -81,7 +86,8 @@ data class CityIncident(
     val y: Float,
     val severity: Int = 1,
     val targetCitizenId: Int = -1,
-    val isResolved: Boolean = false
+    val isResolved: Boolean = false,
+    val createdAtDay: Int = 1
 )
 
 data class CityWaterState(
@@ -99,3 +105,16 @@ data class CityServiceState(
     val capacity: Int = 0,
     val activeStaff: Int = 0
 )
+
+
+/** Placed civic service building. These are separate from military/industrial fort buildings. */
+data class CityStructure(
+    val id: Int,
+    val type: CityBuildingType,
+    val tileX: Int,
+    val tileY: Int,
+    val level: Int = 1,
+    val staff: Int = 1,
+    val capacity: Int = 12
+)
+
