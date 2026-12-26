@@ -1,0 +1,301 @@
+package com.example.game.world
+
+import com.example.game.model.Building
+import com.example.game.model.BuildingType
+import com.example.game.model.Faction
+import com.example.game.model.HistoricalEra
+import com.example.game.model.NeutralVillage
+import com.example.game.model.OrderType
+import com.example.game.model.ResourceNode
+import com.example.game.model.ResourceType
+import com.example.game.model.TileType
+import com.example.game.model.Unit
+import com.example.game.model.UnitType
+import com.example.game.model.WildAnimal
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.random.Random
+
+class GeneratedWorld(
+    val width: Int,
+    val height: Int,
+    val chunkSize: Int,
+    val seed: Long,
+    val tiles: Array<TileType>,
+    val variants: ByteArray,
+    val fog: ByteArray, // 0 = unexplored, 1 = explored, 2 = visible
+    val resourceNodes: MutableList<ResourceNode>,
+    val buildings: MutableList<Building>,
+    val units: MutableList<Unit>,
+    val villages: MutableList<NeutralVillage>,
+    val animals: MutableList<WildAnimal>
+) {
+    fun tileAt(x: Int, y: Int): TileType {
+        if (x < 0 || y < 0 || x >= width || y >= height) return TileType.MOUNTAIN
+        return tiles[y * width + x]
+    }
+
+    fun variantAt(x: Int, y: Int): Int {
+        if (x < 0 || y < 0 || x >= width || y >= height) return 0
+        return variants[y * width + x].toInt() and 0xFF
+    }
+
+    fun fogAt(x: Int, y: Int): Int {
+        if (x < 0 || y < 0 || x >= width || y >= height) return 0
+        return fog[y * width + x].toInt()
+    }
+}
+
+object WorldGenerator {
+    const val WORLD_SIZE = 96
+    const val CHUNK_SIZE = 16 // 6x6 = 36 chunks
+
+    fun generate(era: HistoricalEra, seed: Long = System.currentTimeMillis()): GeneratedWorld {
+        val rng = Random(seed)
+        val tiles = Array(WORLD_SIZE * WORLD_SIZE) { TileType.PLAINS }
+        val variants = ByteArray(WORLD_SIZE * WORLD_SIZE) { rng.nextInt(3).toByte() }
+        val fog = ByteArray(WORLD_SIZE * WORLD_SIZE) { 0 }
+
+        // 1. Base biomes across ancient Persia map
+        // SW corner = fertile player plains, NE corner = enemy fortress highlands,
+        // Center = winding Persian river + oasis, NW = Zagros mountains, SE = golden desert
+        for (y in 0 until WORLD_SIZE) {
+            for (x in 0 until WORLD_SIZE) {
+                val nx = x.toFloat() / WORLD_SIZE
+                val ny = y.toFloat() / WORLD_SIZE
+                val n1 = sin(x * 0.09 + seed * 0.001) * cos(y * 0.08 + seed * 0.002)
+                val n2 = sin((x + y) * 0.06) * 0.5 + cos((x - y) * 0.11) * 0.5
+
+                val idx = y * WORLD_SIZE + x
+                tiles[idx] = when {
+                    // Map border mountains
+                    x <= 1 || y <= 1 || x >= WORLD_SIZE - 2 || y >= WORLD_SIZE - 2 -> TileType.MOUNTAIN
+                    // NW Zagros Mountain range
+                    nx < 0.34f && ny < 0.36f && n1 + n2 > 0.25 -> TileType.MOUNTAIN
+                    // Central eastern small rocky hills
+                    hypot(x - 68f, y - 54f) < 6f + n1 * 2 -> TileType.MOUNTAIN
+                    // SE desert & sand dunes
+                    nx > 0.52f && ny > 0.56f -> if (n2 > 0.2) TileType.SAND_DUNE else TileType.DESERT
+                    // Fertile green player valley (SW)
+                    hypot(x - 20f, y - 74f) < 22f -> TileType.GRASS
+                    // Enemy highland plains (NE)
+                    hypot(x - 76f, y - 20f) < 18f -> TileType.PLAINS
+                    // Lush forests
+                    n1 > 0.25 && n2 > -0.15 -> TileType.FOREST_GROUND
+                    n1 > -0.15 -> TileType.GRASS
+                    else -> TileType.PLAINS
+                }
+            }
+        }
+
+        // 2. Carve winding Persian river from north-west to south-east with shallow ford crossings
+        for (y in 2 until WORLD_SIZE - 2) {
+            val cx = (WORLD_SIZE * 0.5 + sin(y * 0.085) * 11.0 + cos(y * 0.04) * 4.0).toInt()
+            val isFord = (y in 24..28) || (y in 47..52) || (y in 70..75)
+            val halfW = if (isFord) 0 else 2
+            for (dx in -halfW..halfW) {
+                val tx = (cx + dx).coerceIn(2, WORLD_SIZE - 3)
+                if (!isFord) {
+                    tiles[y * WORLD_SIZE + tx] = if (abs(dx) == 0) TileType.DEEP_WATER else TileType.WATER
+                }
+                // Lush banks
+                for (bx in listOf(-halfW - 1, -halfW - 2, halfW + 1, halfW + 2)) {
+                    val rx = tx + bx
+                    if (rx in 2 until WORLD_SIZE - 2) {
+                        val rIdx = y * WORLD_SIZE + rx
+                        if (tiles[rIdx] != TileType.WATER && tiles[rIdx] != TileType.DEEP_WATER) {
+                            tiles[rIdx] = TileType.GRASS
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Desert Oasis lake in SE
+        val ox = 69
+        val oy = 74
+        for (y in oy - 6..oy + 6) {
+            for (x in ox - 7..ox + 7) {
+                val d = hypot((x - ox).toFloat(), (y - oy).toFloat())
+                if (d < 3.0f) {
+                    tiles[y * WORLD_SIZE + x] = TileType.WATER
+                } else if (d < 6.2f) {
+                    tiles[y * WORLD_SIZE + x] = TileType.OASIS_GRASS
+                }
+            }
+        }
+
+        // 4. Carve Royal Road (جاده شاهی) linking player estate, center ford, and enemy fort
+        val roadPoints = listOf(22 to 73, 35 to 60, 48 to 50, 62 to 36, 75 to 22)
+        for (i in 0 until roadPoints.size - 1) {
+            var x = roadPoints[i].first
+            var y = roadPoints[i].second
+            val tx = roadPoints[i + 1].first
+            val ty = roadPoints[i + 1].second
+            while (x != tx || y != ty) {
+                if (x in 2 until WORLD_SIZE - 2 && y in 2 until WORLD_SIZE - 2) {
+                    val idx = y * WORLD_SIZE + x
+                    if (tiles[idx] != TileType.WATER && tiles[idx] != TileType.DEEP_WATER) {
+                        tiles[idx] = TileType.ROAD
+                    }
+                }
+                if (abs(tx - x) > abs(ty - y)) x += if (tx > x) 1 else -1
+                else y += if (ty > y) 1 else -1
+            }
+        }
+
+        // Clear flat buildable area around player start (18, 72) and enemy fort (74, 18)
+        clearFlatArea(tiles, 20, 74, 11, TileType.GRASS)
+        clearFlatArea(tiles, 76, 20, 11, TileType.PLAINS)
+
+        val nodes = mutableListOf<ResourceNode>()
+        var nodeId = 1
+
+        // 5. Place guaranteed starter resources close to player base so economy kicks off fast
+        val starterWood = listOf(11 to 68, 12 to 69, 13 to 68, 11 to 71, 12 to 72, 10 to 74, 12 to 78, 13 to 79)
+        starterWood.forEach { (x, y) ->
+            nodes.add(ResourceNode(nodeId++, ResourceType.WOOD, x, y, 220, 220, rng.nextInt(2)))
+        }
+        val starterStone = listOf(27 to 81, 28 to 81, 29 to 80, 28 to 82)
+        starterStone.forEach { (x, y) ->
+            nodes.add(ResourceNode(nodeId++, ResourceType.STONE, x, y, 360, 360, 0))
+        }
+        val starterIron = listOf(13 to 83, 14 to 83, 15 to 84)
+        starterIron.forEach { (x, y) ->
+            nodes.add(ResourceNode(nodeId++, ResourceType.IRON, x, y, 300, 300, 0))
+        }
+        val starterFood = listOf(26 to 69, 27 to 69, 26 to 70)
+        starterFood.forEach { (x, y) ->
+            nodes.add(ResourceNode(nodeId++, ResourceType.FOOD, x, y, 240, 240, 0))
+        }
+
+        // Scatter open world forests, stone & iron mines, palm oases
+        val occupied = nodes.map { it.tileX to it.tileY }.toMutableSet()
+        for (y in 4 until WORLD_SIZE - 4) {
+            for (x in 4 until WORLD_SIZE - 4) {
+                if (hypot(x - 20f, y - 74f) < 11f || hypot(x - 76f, y - 20f) < 11f) continue
+                val t = tiles[y * WORLD_SIZE + x]
+                if ((x to y) in occupied) continue
+                when (t) {
+                    TileType.FOREST_GROUND -> if (rng.nextFloat() < 0.34f) {
+                        nodes.add(ResourceNode(nodeId++, ResourceType.WOOD, x, y, 200, 200, 0))
+                        occupied.add(x to y)
+                    }
+                    TileType.OASIS_GRASS -> if (rng.nextFloat() < 0.25f) {
+                        nodes.add(ResourceNode(nodeId++, ResourceType.WOOD, x, y, 180, 180, 1))
+                        occupied.add(x to y)
+                    }
+                    TileType.PLAINS -> {
+                        val r = rng.nextFloat()
+                        if (r < 0.012f) {
+                            nodes.add(ResourceNode(nodeId++, ResourceType.STONE, x, y, 340, 340, 0))
+                            occupied.add(x to y)
+                        } else if (r < 0.020f) {
+                            nodes.add(ResourceNode(nodeId++, ResourceType.IRON, x, y, 280, 280, 0))
+                            occupied.add(x to y)
+                        }
+                    }
+                    else -> {}
+                }
+            }
+        }
+
+        // 6. Ancient neutral villages across open world (capturable!)
+        val villages = mutableListOf(
+            NeutralVillage(1, "شوش باستان", 32, 34, Faction.NEUTRAL),
+            NeutralVillage(2, "واحه ری", 67, 70, Faction.NEUTRAL),
+            NeutralVillage(3, "دهکده اکباتان", 56, 56, Faction.NEUTRAL)
+        )
+        villages.forEach { v ->
+            clearFlatArea(tiles, v.tileX + 1, v.tileY + 1, 3, TileType.PLAINS)
+            nodes.removeAll { hypot((it.tileX - v.tileX).toFloat(), (it.tileY - v.tileY).toFloat()) < 3.5f }
+        }
+
+        // 7. Player starting royal estate
+        val buildings = mutableListOf<Building>()
+        var bid = 1
+        buildings.add(Building(bid++, BuildingType.PALACE, Faction.PLAYER, 18, 72, BuildingType.PALACE.maxHp.toFloat(), BuildingType.PALACE.maxHp.toFloat(), 1, 1f, era = era))
+        buildings.add(Building(bid++, BuildingType.WAREHOUSE, Faction.PLAYER, 15, 73, BuildingType.WAREHOUSE.maxHp.toFloat(), BuildingType.WAREHOUSE.maxHp.toFloat(), 1, 1f, era = era))
+        buildings.add(Building(bid++, BuildingType.HOUSE, Faction.PLAYER, 22, 75, BuildingType.HOUSE.maxHp.toFloat(), BuildingType.HOUSE.maxHp.toFloat(), 1, 1f, era = era))
+        buildings.add(Building(bid++, BuildingType.FARM, Faction.PLAYER, 22, 71, BuildingType.FARM.maxHp.toFloat(), BuildingType.FARM.maxHp.toFloat(), 1, 1f, era = era))
+        buildings.add(Building(bid++, BuildingType.WATCHTOWER, Faction.PLAYER, 24, 68, BuildingType.WATCHTOWER.maxHp.toFloat(), BuildingType.WATCHTOWER.maxHp.toFloat(), 1, 1f, era = era))
+
+        // 8. Enemy rival citadel (opposite era style for visual contrast!)
+        val enemyEra = if (era == HistoricalEra.ACHAEMENID) HistoricalEra.SASSANID else HistoricalEra.ACHAEMENID
+        buildings.add(Building(bid++, BuildingType.PALACE, Faction.ENEMY, 75, 17, 1300f, 1300f, 1, 1f, era = enemyEra))
+        buildings.add(Building(bid++, BuildingType.BARRACKS, Faction.ENEMY, 71, 20, 440f, 440f, 1, 1f, era = enemyEra))
+        buildings.add(Building(bid++, BuildingType.WATCHTOWER, Faction.ENEMY, 69, 24, 400f, 400f, 1, 1f, era = enemyEra))
+        buildings.add(Building(bid++, BuildingType.WATCHTOWER, Faction.ENEMY, 78, 25, 400f, 400f, 1, 1f, era = enemyEra))
+        // Enemy forward camp guarding the mid-map road
+        buildings.add(Building(bid++, BuildingType.WATCHTOWER, Faction.ENEMY, 58, 36, 360f, 360f, 1, 1f, era = enemyEra))
+
+        // 9. Starting units
+        val units = mutableListOf<Unit>()
+        var uid = 1
+        // 3 Player workers ready to auto-gather
+        units.add(Unit(uid++, UnitType.WORKER, Faction.PLAYER, 16.5f, 71.5f, 55f, 55f, era = era))
+        units.add(Unit(uid++, UnitType.WORKER, Faction.PLAYER, 17.5f, 76.5f, 55f, 55f, era = era))
+        units.add(Unit(uid++, UnitType.WORKER, Faction.PLAYER, 21.5f, 77.2f, 55f, 55f, era = era))
+        // Starting royal guard squad (with era flair!)
+        units.add(Unit(uid++, UnitType.SPEARMAN, Faction.PLAYER, 23.5f, 69.8f, 95f, 95f, era = era, order = OrderType.DEFEND, targetX = 23.5f, targetY = 69.8f))
+        units.add(Unit(uid++, UnitType.ARCHER, Faction.PLAYER, 22.2f, 69.2f, 75f, 75f, era = era, order = OrderType.DEFEND, targetX = 22.2f, targetY = 69.2f))
+        units.add(Unit(uid++, UnitType.ARMORED, Faction.PLAYER, 24.5f, 70.6f, 230f, 230f, era = era, order = OrderType.DEFEND, targetX = 24.5f, targetY = 70.6f))
+
+        // Enemy defenders
+        units.add(Unit(uid++, UnitType.SWORDSMAN, Faction.ENEMY, 72.5f, 23.5f, 105f, 105f, era = enemyEra, order = OrderType.DEFEND, targetX = 72.5f, targetY = 23.5f))
+        units.add(Unit(uid++, UnitType.SPEARMAN, Faction.ENEMY, 74.0f, 24.5f, 95f, 95f, era = enemyEra, order = OrderType.DEFEND, targetX = 74.0f, targetY = 24.5f))
+        units.add(Unit(uid++, UnitType.ARCHER, Faction.ENEMY, 70.5f, 23.0f, 75f, 75f, era = enemyEra, order = OrderType.DEFEND, targetX = 70.5f, targetY = 23.0f))
+        units.add(Unit(uid++, UnitType.SWORDSMAN, Faction.ENEMY, 59.0f, 38.0f, 100f, 100f, era = enemyEra, order = OrderType.DEFEND, targetX = 59.0f, targetY = 38.0f))
+        units.add(Unit(uid++, UnitType.ARCHER, Faction.ENEMY, 57.5f, 37.5f, 70f, 70f, era = enemyEra, order = OrderType.DEFEND, targetX = 57.5f, targetY = 37.5f))
+
+        // 10. Peaceful wild animals roaming the open world
+        val animals = mutableListOf<WildAnimal>()
+        for (i in 1..14) {
+            val ax = rng.nextInt(10, WORLD_SIZE - 10).toFloat()
+            val ay = rng.nextInt(10, WORLD_SIZE - 10).toFloat()
+            val t = tiles[ay.toInt() * WORLD_SIZE + ax.toInt()]
+            if (t.walkable) {
+                val kind = if (t == TileType.DESERT || t == TileType.SAND_DUNE) 1 else 0
+                animals.add(WildAnimal(i, kind, ax, ay, ax, ay, rng.nextFloat() * 2f))
+            }
+        }
+
+        // Remove any resource nodes overlapping initial buildings
+        nodes.removeAll { n ->
+            buildings.any { b ->
+                n.tileX in b.tileX until (b.tileX + b.type.footprint) &&
+                    n.tileY in b.tileY until (b.tileY + b.type.footprint)
+            }
+        }
+
+        return GeneratedWorld(
+            width = WORLD_SIZE,
+            height = WORLD_SIZE,
+            chunkSize = CHUNK_SIZE,
+            seed = seed,
+            tiles = tiles,
+            variants = variants,
+            fog = fog,
+            resourceNodes = nodes,
+            buildings = buildings,
+            units = units,
+            villages = villages,
+            animals = animals
+        )
+    }
+
+    private fun clearFlatArea(tiles: Array<TileType>, cx: Int, cy: Int, r: Int, fill: TileType) {
+        for (y in (cy - r)..(cy + r)) {
+            for (x in (cx - r)..(cx + r)) {
+                if (x in 2 until WORLD_SIZE - 2 && y in 2 until WORLD_SIZE - 2) {
+                    val t = tiles[y * WORLD_SIZE + x]
+                    if (t != TileType.ROAD) {
+                        tiles[y * WORLD_SIZE + x] = fill
+                    }
+                }
+            }
+        }
+    }
+}

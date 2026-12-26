@@ -1,0 +1,260 @@
+package com.example.data
+
+import com.example.game.engine.GameSimulation
+import com.example.game.model.Building
+import com.example.game.model.BuildingType
+import com.example.game.model.Faction
+import com.example.game.model.GameOutcome
+import com.example.game.model.HistoricalEra
+import com.example.game.model.NeutralVillage
+import com.example.game.model.OrderType
+import com.example.game.model.ResourceNode
+import com.example.game.model.ResourcePool
+import com.example.game.model.ResourceType
+import com.example.game.model.Unit
+import com.example.game.model.UnitType
+import com.example.game.model.WorkerState
+import com.example.game.world.WorldGenerator
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Compact, reflection-free org.json serializer for full offline RTS world state.
+ * Stores map seed, fog-of-war, resources, buildings, units, resource nodes, villages, camera, and AI timers.
+ */
+object GameStateSerializer {
+
+    fun serialize(sim: GameSimulation): String {
+        val root = JSONObject()
+        root.put("v", 1)
+        root.put("era", sim.era.id)
+        root.put("seed", sim.world.seed)
+        root.put("camX", sim.cameraX.toDouble())
+        root.put("camY", sim.cameraY.toDouble())
+        root.put("zoom", sim.zoom.toDouble())
+        root.put("day", sim.dayNumber)
+        root.put("tod", sim.timeOfDay.toDouble())
+        root.put("nextId", sim.nextEntityId)
+        root.put("nextRaid", sim.nextRaidTimer.toDouble())
+        root.put("outcome", sim.outcome.name)
+
+        // Resources
+        root.put("res", JSONObject().apply {
+            put("w", sim.resources.wood)
+            put("s", sim.resources.stone)
+            put("i", sim.resources.iron)
+            put("f", sim.resources.food)
+        })
+        root.put("eres", JSONObject().apply {
+            put("w", sim.enemyResources.wood)
+            put("s", sim.enemyResources.stone)
+            put("i", sim.enemyResources.iron)
+            put("f", sim.enemyResources.food)
+        })
+
+        // Fog of war packed into hex string (each byte 0/1/2)
+        val fogChars = CharArray(sim.world.fog.size) { idx ->
+            when (sim.world.fog[idx].toInt()) {
+                2 -> '2'
+                1 -> '1'
+                else -> '0'
+            }
+        }
+        root.put("fog", String(fogChars))
+
+        // Buildings
+        val bArr = JSONArray()
+        sim.world.buildings.forEach { b ->
+            bArr.put(JSONObject().apply {
+                put("id", b.id)
+                put("t", b.type.id)
+                put("f", b.faction.name)
+                put("x", b.tileX)
+                put("y", b.tileY)
+                put("hp", b.hp.toDouble())
+                put("mhp", b.maxHp.toDouble())
+                put("lv", b.level)
+                put("bp", b.buildProgress.toDouble())
+                put("era", b.era.id)
+            })
+        }
+        root.put("buildings", bArr)
+
+        // Units
+        val uArr = JSONArray()
+        sim.world.units.forEach { u ->
+            uArr.put(JSONObject().apply {
+                put("id", u.id)
+                put("t", u.type.id)
+                put("f", u.faction.name)
+                put("x", u.x.toDouble())
+                put("y", u.y.toDouble())
+                put("hp", u.hp.toDouble())
+                put("mhp", u.maxHp.toDouble())
+                put("era", u.era.id)
+                put("ord", u.order.name)
+                put("tx", u.targetX.toDouble())
+                put("ty", u.targetY.toDouble())
+                put("ws", u.workerState.name)
+                put("ct", u.carryType?.name ?: "")
+                put("ca", u.carryAmount)
+                put("tn", u.targetNodeId)
+            })
+        }
+        root.put("units", uArr)
+
+        // Resource nodes
+        val nArr = JSONArray()
+        sim.world.resourceNodes.forEach { n ->
+            nArr.put(JSONObject().apply {
+                put("id", n.id)
+                put("t", n.type.name)
+                put("x", n.tileX)
+                put("y", n.tileY)
+                put("a", n.amount)
+                put("ma", n.maxAmount)
+                put("v", n.variant)
+            })
+        }
+        root.put("nodes", nArr)
+
+        // Villages
+        val vArr = JSONArray()
+        sim.world.villages.forEach { v ->
+            vArr.put(JSONObject().apply {
+                put("id", v.id)
+                put("n", v.nameFa)
+                put("x", v.tileX)
+                put("y", v.tileY)
+                put("o", v.owner.name)
+                put("p", v.captureProgress.toDouble())
+            })
+        }
+        root.put("villages", vArr)
+
+        return root.toString()
+    }
+
+    fun deserializeInto(json: String, sim: GameSimulation): Boolean {
+        return runCatching {
+            val root = JSONObject(json)
+            val era = HistoricalEra.fromId(root.getString("era"))
+            val seed = root.getLong("seed")
+            val world = WorldGenerator.generate(era, seed)
+
+            // Restore fog
+            val fogStr = root.optString("fog", "")
+            if (fogStr.length == world.fog.size) {
+                for (i in fogStr.indices) {
+                    world.fog[i] = when (fogStr[i]) {
+                        '2' -> 2.toByte()
+                        '1' -> 1.toByte()
+                        else -> 0.toByte()
+                    }
+                }
+            }
+
+            // Restore buildings
+            world.buildings.clear()
+            val bArr = root.getJSONArray("buildings")
+            for (i in 0 until bArr.length()) {
+                val o = bArr.getJSONObject(i)
+                world.buildings.add(
+                    Building(
+                        id = o.getInt("id"),
+                        type = BuildingType.fromId(o.getString("t")),
+                        faction = Faction.valueOf(o.getString("f")),
+                        tileX = o.getInt("x"),
+                        tileY = o.getInt("y"),
+                        hp = o.getDouble("hp").toFloat(),
+                        maxHp = o.getDouble("mhp").toFloat(),
+                        level = o.optInt("lv", 1),
+                        buildProgress = o.optDouble("bp", 1.0).toFloat(),
+                        era = HistoricalEra.fromId(o.optString("era", era.id))
+                    )
+                )
+            }
+
+            // Restore units
+            world.units.clear()
+            val uArr = root.getJSONArray("units")
+            for (i in 0 until uArr.length()) {
+                val o = uArr.getJSONObject(i)
+                val ctStr = o.optString("ct", "")
+                world.units.add(
+                    Unit(
+                        id = o.getInt("id"),
+                        type = UnitType.fromId(o.getString("t")),
+                        faction = Faction.valueOf(o.getString("f")),
+                        x = o.getDouble("x").toFloat(),
+                        y = o.getDouble("y").toFloat(),
+                        hp = o.getDouble("hp").toFloat(),
+                        maxHp = o.getDouble("mhp").toFloat(),
+                        era = HistoricalEra.fromId(o.optString("era", era.id)),
+                        order = runCatching { OrderType.valueOf(o.optString("ord", "IDLE")) }.getOrDefault(OrderType.IDLE),
+                        targetX = o.optDouble("tx", o.getDouble("x")).toFloat(),
+                        targetY = o.optDouble("ty", o.getDouble("y")).toFloat(),
+                        workerState = runCatching { WorkerState.valueOf(o.optString("ws", "IDLE")) }.getOrDefault(WorkerState.IDLE),
+                        carryType = if (ctStr.isNotEmpty()) runCatching { ResourceType.valueOf(ctStr) }.getOrNull() else null,
+                        carryAmount = o.optInt("ca", 0),
+                        targetNodeId = o.optInt("tn", -1)
+                    )
+                )
+            }
+
+            // Restore nodes
+            world.resourceNodes.clear()
+            val nArr = root.getJSONArray("nodes")
+            for (i in 0 until nArr.length()) {
+                val o = nArr.getJSONObject(i)
+                world.resourceNodes.add(
+                    ResourceNode(
+                        id = o.getInt("id"),
+                        type = ResourceType.valueOf(o.getString("t")),
+                        tileX = o.getInt("x"),
+                        tileY = o.getInt("y"),
+                        amount = o.getInt("a"),
+                        maxAmount = o.getInt("ma"),
+                        variant = o.optInt("v", 0)
+                    )
+                )
+            }
+
+            // Restore villages
+            world.villages.clear()
+            val vArr = root.getJSONArray("villages")
+            for (i in 0 until vArr.length()) {
+                val o = vArr.getJSONObject(i)
+                world.villages.add(
+                    NeutralVillage(
+                        id = o.getInt("id"),
+                        nameFa = o.getString("n"),
+                        tileX = o.getInt("x"),
+                        tileY = o.getInt("y"),
+                        owner = Faction.valueOf(o.getString("o")),
+                        captureProgress = o.optDouble("p", 0.0).toFloat()
+                    )
+                )
+            }
+
+            val resObj = root.getJSONObject("res")
+            val eresObj = root.getJSONObject("eres")
+            sim.restoreFromWorld(
+                loadedEra = era,
+                loadedWorld = world,
+                camX = root.optDouble("camX", 20.0).toFloat(),
+                camY = root.optDouble("camY", 74.0).toFloat(),
+                loadedZoom = root.optDouble("zoom", 1.05).toFloat(),
+                loadedResources = ResourcePool(resObj.getInt("w"), resObj.getInt("s"), resObj.getInt("i"), resObj.getInt("f")),
+                loadedEnemyResources = ResourcePool(eresObj.getInt("w"), eresObj.getInt("s"), eresObj.getInt("i"), eresObj.getInt("f")),
+                loadedDay = root.optInt("day", 1),
+                loadedTimeOfDay = root.optDouble("tod", 0.3).toFloat(),
+                loadedNextRaid = root.optDouble("nextRaid", 85.0).toFloat(),
+                loadedRaidWave = 0,
+                loadedNextEntityId = root.optInt("nextId", 1000),
+                loadedOutcome = runCatching { GameOutcome.valueOf(root.optString("outcome", "ONGOING")) }.getOrDefault(GameOutcome.ONGOING)
+            )
+            true
+        }.getOrDefault(false)
+    }
+}

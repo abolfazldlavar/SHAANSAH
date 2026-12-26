@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">شاهنشاه</string>
+    <string name="app_subtitle">امپراتوری ایران باستان</string>
+    <string name="btn_new_game">بازی جدید</string>
+    <string name="btn_continue">ادامه بازی</string>
+    <string name="btn_load_game">بارگذاری</string>
+    <string name="btn_settings">تنظیمات</string>
+    <string name="era_select_title">انتخاب دوره تاریخی</string>
+    <string name="era_achaemenid">هخامنشیان</string>
+    <string name="era_sassanid">ساسانیان</string>
+</resources>
