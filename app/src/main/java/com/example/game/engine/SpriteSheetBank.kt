@@ -39,8 +39,8 @@ class SpriteSheetBank {
             }
         }
         // Generate wild animals
-        animalSprites[0] = createAnimalBitmap(0) // Gazelle
-        animalSprites[1] = createAnimalBitmap(1) // Camel
+        // Native procedural fallback sprites for wildlife species not present in the imported atlas.
+        for (kind in 0..14) animalSprites[kind] = createAnimalBitmap(kind)
         // Village sprite
         villageSprite = createVillageBitmap()
 
