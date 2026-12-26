@@ -248,6 +248,32 @@ class GameSimulation(
     fun hasConstructedBuilding(type: BuildingType, faction: Faction = Faction.PLAYER): Boolean =
         world.buildings.any { it.faction == faction && it.type == type && it.isConstructed }
 
+    fun playerPalace(): Building? = world.buildings.firstOrNull {
+        it.faction == Faction.PLAYER && it.type == BuildingType.PALACE
+    }
+
+    fun playerPalaceLevel(): Int = playerPalace()?.level ?: 1
+
+    fun isBuildingUnlocked(type: BuildingType): Boolean = type.requiredCastleLevel <= playerPalaceLevel()
+
+    fun castleUpgradeBlockedBuildings(): Int {
+        val palace = playerPalace() ?: return 0
+        return world.buildings.count {
+            it.faction == Faction.PLAYER && it.type != BuildingType.PALACE &&
+                (!it.isConstructed || it.level < palace.level)
+        }
+    }
+
+    fun canUpgradeBuilding(building: Building?): Boolean {
+        if (building == null || !building.isConstructed || building.level >= 3) return false
+        val palace = playerPalace() ?: return false
+        return if (building.type == BuildingType.PALACE) {
+            building.level == palace.level && castleUpgradeBlockedBuildings() == 0
+        } else {
+            building.level < palace.level
+        }
+    }
+
     fun canPlaceBuilding(type: BuildingType, tileX: Int, tileY: Int): Boolean {
         val fp = type.footprint
         if (tileX < 2 || tileY < 2 || tileX + fp >= world.width - 2 || tileY + fp >= world.height - 2) return false
@@ -276,6 +302,11 @@ class GameSimulation(
     }
 
     fun placeBuilding(type: BuildingType, tileX: Int, tileY: Int): Boolean {
+        if (!isBuildingUnlocked(type)) {
+            showStatus("برای ساخت ${type.eraDisplayLabel(era)} ابتدا قلعه را به سطح ${type.requiredCastleLevel} ارتقا دهید.")
+            onSoundEvent?.invoke(SoundEvent.ERROR)
+            return false
+        }
         if (!resources.let { type.cost.canAfford(it) }) {
             showStatus("منابع کافی برای ساخت ${type.eraDisplayLabel(era)} ندارید!")
             onSoundEvent?.invoke(SoundEvent.ERROR)
@@ -319,8 +350,25 @@ class GameSimulation(
         val idx = world.buildings.indexOfFirst { it.id == selectedBuildingId && it.faction == Faction.PLAYER }
         if (idx < 0) return false
         val b = world.buildings[idx]
+        val palace = playerPalace()
+        if (palace == null) {
+            showStatus("قلعه اصلی پیدا نشد.")
+            return false
+        }
         if (!b.canUpgrade) {
             showStatus("این ساختمان به حداکثر سطح ارتقا رسیده است.")
+            return false
+        }
+        if (b.type == BuildingType.PALACE) {
+            val blocked = castleUpgradeBlockedBuildings()
+            if (blocked > 0) {
+                showStatus("برای ارتقای قلعه، $blocked ساختمان را به سطح ${b.level} برسانید و ساخت‌وسازهای ناتمام را تکمیل کنید.")
+                onSoundEvent?.invoke(SoundEvent.ERROR)
+                return false
+            }
+        } else if (b.level >= palace.level) {
+            showStatus("ابتدا قلعه اصلی را به سطح ${b.level + 1} ارتقا دهید.")
+            onSoundEvent?.invoke(SoundEvent.ERROR)
             return false
         }
         val cost = b.type.upgradeCost(b.level)
@@ -1697,7 +1745,10 @@ class GameSimulation(
             hasBlacksmith = hasConstructedBuilding(BuildingType.BLACKSMITH),
             fpsEstimate = fps,
             speedMultiplier = speedMultiplier,
-            activeAlertFa = alertFa
+            activeAlertFa = alertFa,
+            palaceLevel = playerPalaceLevel(),
+            selectedBuildingCanUpgrade = canUpgradeBuilding(selectedB),
+            castleUpgradeBlockedBuildings = castleUpgradeBlockedBuildings()
         )
     }
 }
