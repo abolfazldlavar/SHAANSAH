@@ -151,6 +151,12 @@ fun GameScreen(viewModel: GameViewModel) {
                                 color = PersianGold
                             )
                             Text(
+                                text = viewModel.simulation.gameMode.titleFa +
+                                    if (viewModel.simulation.gameMode == com.example.game.model.GameMode.CAMPAIGN) " • مرحله ${viewModel.simulation.campaignStage}" else "",
+                                fontSize = 10.sp,
+                                color = TurquoiseLight
+                            )
+                            Text(
                                 text = "کشف: ${hud.exploredPercent}٪",
                                 fontSize = 10.sp,
                                 color = TurquoiseLight
@@ -160,11 +166,13 @@ fun GameScreen(viewModel: GameViewModel) {
                                 fontSize = 10.sp,
                                 color = ParchmentText
                             )
-                            Text(
-                                text = "هجوم: ${hud.nextRaidSeconds}ث",
-                                fontSize = 10.sp,
-                                color = if (hud.nextRaidSeconds < 20) CrimsonBanner else SandstoneMuted
-                            )
+                            if (viewModel.simulation.gameMode != com.example.game.model.GameMode.SANDBOX) {
+                                Text(
+                                    text = "هجوم: ${hud.nextRaidSeconds}ث",
+                                    fontSize = 10.sp,
+                                    color = if (hud.nextRaidSeconds < 20) CrimsonBanner else SandstoneMuted
+                                )
+                            }
                         }
 
                         // Camera Quick Zoom & Jump
