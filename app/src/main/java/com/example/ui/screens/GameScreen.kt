@@ -388,6 +388,8 @@ fun GameScreen(viewModel: GameViewModel, storeClient: GooglePlayStoreClient) {
                 offers = storeOffers,
                 status = storeStatus,
                 language = settings.language,
+                canReceiveArmy = hud.population + 5 <= hud.popCap && hud.population + 5 <= 65,
+                weaponTier = hud.weaponTier,
                 onBuy = { productId -> activity?.let { storeClient.buy(it, productId) } },
                 onRefresh = { storeClient.refresh() },
                 onDismiss = { showStore = false }
