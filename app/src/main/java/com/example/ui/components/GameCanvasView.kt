@@ -53,6 +53,7 @@ fun GameCanvasView(
     var frameTick by remember { mutableLongStateOf(0L) }
     val appContext = LocalContext.current.applicationContext
     val thirdPartySprites = remember(appContext) { ThirdPartyAtlasBank(appContext) }
+    val citizenSpriteNames = remember { (1..24).map { "medievalUnit_\${it.toString().padStart(2, '0')}.png" } }
     var viewSize by remember { mutableStateOf(IntSize(1080, 1920)) }
     var ghostTile by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
@@ -522,20 +523,31 @@ fun GameCanvasView(
                 if (tx !in minTileX..maxTileX || ty !in minTileY..maxTileY || world.fogAt(tx, ty) < 2) continue
                 val sx = worldToScreenX(citizen.x)
                 val sy = worldToScreenY(citizen.y)
-                val scale = tilePx * if (citizen.kind.name == "CHILD") 0.12f else 0.17f
-                val coat = when (citizen.profession.name) {
-                    "OFFICIAL" -> AndroidColor.rgb(190, 145, 55)
-                    "THIEF" -> AndroidColor.rgb(85, 66, 94)
-                    "FIREFIGHTER" -> AndroidColor.rgb(165, 65, 48)
-                    "PHYSICIAN", "PHARMACIST" -> AndroidColor.rgb(75, 135, 125)
-                    else -> AndroidColor.rgb(128, 95, 65)
-                }
+                val child = citizen.kind.name == "CHILD"
+                val spriteScale = tilePx * if (child) 0.72f else 1.02f
+                val spriteIndex = Math.floorMod(citizen.id, citizenSpriteNames.size)
+                val spriteName = citizenSpriteNames[spriteIndex]
                 paintFill.color = AndroidColor.argb(90, 20, 15, 12)
-                c.drawOval(sx - scale * 0.75f, sy - scale * 0.05f, sx + scale * 0.75f, sy + scale * 0.55f, paintFill)
-                paintFill.color = coat
-                c.drawRect(sx - scale * 0.42f, sy - scale * 0.05f, sx + scale * 0.42f, sy + scale * 0.55f, paintFill)
-                paintFill.color = AndroidColor.rgb(215, 174, 132)
-                c.drawCircle(sx, sy - scale * 0.34f, scale * 0.30f, paintFill)
+                c.drawOval(sx - spriteScale * 0.34f, sy - spriteScale * 0.02f,
+                    sx + spriteScale * 0.34f, sy + spriteScale * 0.18f, paintFill)
+                val renderedCitizen = thirdPartySprites.drawMedievalFitted(
+                    spriteName, c, sx, sy + spriteScale * 0.10f,
+                    spriteScale * 0.82f, spriteScale * 1.10f, paintBitmap
+                )
+                if (!renderedCitizen) {
+                    val coat = when (citizen.profession.name) {
+                        "OFFICIAL" -> AndroidColor.rgb(190, 145, 55)
+                        "THIEF" -> AndroidColor.rgb(85, 66, 94)
+                        "FIREFIGHTER" -> AndroidColor.rgb(165, 65, 48)
+                        "PHYSICIAN", "PHARMACIST" -> AndroidColor.rgb(75, 135, 125)
+                        else -> AndroidColor.rgb(128, 95, 65)
+                    }
+                    paintFill.color = coat
+                    c.drawRect(sx - spriteScale * 0.22f, sy - spriteScale * 0.35f,
+                        sx + spriteScale * 0.22f, sy + spriteScale * 0.18f, paintFill)
+                    paintFill.color = AndroidColor.rgb(215, 174, 132)
+                    c.drawCircle(sx, sy - spriteScale * 0.52f, spriteScale * 0.16f, paintFill)
+                }
                 if (citizen.isDetained) {
                     paintText.color = AndroidColor.rgb(245, 100, 80)
                     paintText.textSize = (10f * simulation.zoom).coerceIn(8f, 13f)
