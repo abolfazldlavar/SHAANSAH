@@ -36,6 +36,7 @@ object GameStateSerializer {
         root.put("tod", sim.timeOfDay.toDouble())
         root.put("nextId", sim.nextEntityId)
         root.put("nextRaid", sim.nextRaidTimer.toDouble())
+        root.put("lordSpawned", sim.enemyLordSpawned)
         root.put("outcome", sim.outcome.name)
 
         // Resources
@@ -254,6 +255,7 @@ object GameStateSerializer {
                 loadedNextRaid = root.optDouble("nextRaid", 85.0).toFloat(),
                 loadedRaidWave = 0,
                 loadedNextEntityId = root.optInt("nextId", 1000),
+                loadedEnemyLordSpawned = root.optBoolean("lordSpawned", world.units.any { it.guardBuildingId == GameSimulation.ENEMY_LORD_MARKER }),
                 loadedOutcome = runCatching { GameOutcome.valueOf(root.optString("outcome", "ONGOING")) }.getOrDefault(GameOutcome.ONGOING)
             )
             true
