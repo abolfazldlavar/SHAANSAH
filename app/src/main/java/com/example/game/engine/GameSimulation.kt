@@ -265,7 +265,7 @@ class GameSimulation(
     }
 
     fun canUpgradeBuilding(building: Building?): Boolean {
-        if (building == null || !building.isConstructed || building.level >= 3) return false
+        if (building == null || building.faction != Faction.PLAYER || !building.isConstructed || building.level >= 3) return false
         val palace = playerPalace() ?: return false
         return if (building.type == BuildingType.PALACE) {
             building.level == palace.level && castleUpgradeBlockedBuildings() == 0
