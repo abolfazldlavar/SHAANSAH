@@ -328,6 +328,11 @@ class GameSimulation(
             !(tileX + fp <= b.tileX || tileX >= b.tileX + bfp || tileY + fp <= b.tileY || tileY >= b.tileY + bfp)
         }
         if (overlapsBuilding) return false
+        val overlapsCivic = world.cityStructures.any { s ->
+            !(tileX + fp <= s.tileX || tileX >= s.tileX + 2 ||
+                tileY + fp <= s.tileY || tileY >= s.tileY + 2)
+        }
+        if (overlapsCivic) return false
 
         // No overlap with resource nodes unless it's a mine
         if (type != BuildingType.STONE_MINE && type != BuildingType.IRON_MINE && type != BuildingType.WOODCUTTER) {
@@ -946,8 +951,12 @@ class GameSimulation(
 
     /** Build an additional civic service structure on clear walkable land. */
     fun buildCityStructure(type: CityBuildingType, tileX: Int, tileY: Int): Boolean {
-        if (tileX !in 2 until world.width - 2 || tileY !in 2 until world.height - 2 ||
-            !world.tileAt(tileX, tileY).walkable
+        if (tileX !in 2 until world.width - 3 || tileY !in 2 until world.height - 3 ||
+            (tileY until tileY + 2).any { y ->
+                (tileX until tileX + 2).any { x ->
+                    !world.tileAt(x, y).buildable || world.fogAt(x, y) == 0
+                }
+            }
         ) {
             showStatus("برای ساخت خدمات شهری، زمین هموار و قابل ساخت انتخاب کنید.")
             return false
