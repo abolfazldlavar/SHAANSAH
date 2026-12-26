@@ -6,6 +6,8 @@ import com.example.game.model.BuildingType
 import com.example.game.model.Faction
 import com.example.game.model.FloatingText
 import com.example.game.model.GameHudState
+import com.example.game.model.GameMode
+import com.example.game.model.CharacterStyle
 import com.example.game.model.GameOutcome
 import com.example.game.model.HistoricalEra
 import com.example.game.model.NeutralVillage
@@ -56,6 +58,7 @@ class GameSimulation(
         const val MAX_PARTICLES = 180
         const val DAY_DURATION_SEC = 160f
         const val ENEMY_LORD_MARKER = -7777
+        const val PLAYER_LORD_MARKER = -7778
     }
 
     var era: HistoricalEra = initialEra
@@ -76,6 +79,12 @@ class GameSimulation(
     var isPaused: Boolean = false
     var speedMultiplier: Int = 1
     var outcome: GameOutcome = GameOutcome.ONGOING
+    var gameMode: GameMode = GameMode.CONQUEST
+        private set
+    var characterStyle: CharacterStyle = CharacterStyle.PERSIAN_RED
+        private set
+    var campaignStage: Int = 1
+        private set
 
     // UI selection & modes
     var placementBuilding: BuildingType? = null
@@ -108,9 +117,35 @@ class GameSimulation(
         resetNewGame(initialEra)
     }
 
-    fun resetNewGame(newEra: HistoricalEra, seed: Long = System.currentTimeMillis()) {
+    fun resetNewGame(
+        newEra: HistoricalEra,
+        seed: Long = System.currentTimeMillis(),
+        mode: GameMode = GameMode.CONQUEST,
+        style: CharacterStyle = CharacterStyle.PERSIAN_RED,
+        stage: Int = 1
+    ) {
         era = newEra
+        gameMode = mode
+        characterStyle = style
+        campaignStage = stage.coerceIn(1, 10)
         world = WorldGenerator.generate(newEra, seed)
+        if (mode == GameMode.SANDBOX) {
+            world.buildings.removeAll { it.faction == Faction.ENEMY }
+            world.units.removeAll { it.faction == Faction.ENEMY }
+        } else {
+            val playerPalace = world.buildings.firstOrNull { it.faction == Faction.PLAYER && it.type == BuildingType.PALACE }
+            if (playerPalace != null) {
+                val heroType = UnitType.ARMORED
+                world.units.add(Unit(
+                    id = 999, type = heroType, faction = Faction.PLAYER,
+                    x = playerPalace.centerX + 2.2f, y = playerPalace.centerY + 1.4f,
+                    hp = heroType.maxHp * 2.5f, maxHp = heroType.maxHp * 2.5f,
+                    era = newEra, order = OrderType.DEFEND,
+                    targetX = playerPalace.centerX, targetY = playerPalace.centerY,
+                    guardBuildingId = PLAYER_LORD_MARKER, appearanceId = style.ordinal
+                ))
+            }
+        }
         cameraX = 20f
         cameraY = 74f
         zoom = 1.05f
@@ -132,8 +167,8 @@ class GameSimulation(
         particles.clear()
         floatingTexts.clear()
         nextEntityId = 1000
-        enemyTrainTimer = 15f
-        nextRaidTimer = 85f
+        enemyTrainTimer = (15f - (campaignStage - 1) * 1.5f).coerceAtLeast(7f)
+        nextRaidTimer = if (mode == GameMode.CAMPAIGN) (85f - (campaignStage - 1) * 9f).coerceAtLeast(28f) else 85f
         raidWave = 0
         enemyLordSpawned = false
         upkeepTimer = 0f
@@ -159,6 +194,9 @@ class GameSimulation(
         loadedRaidWave: Int,
         loadedNextEntityId: Int,
         loadedEnemyLordSpawned: Boolean,
+        loadedGameMode: GameMode,
+        loadedCharacterStyle: CharacterStyle,
+        loadedCampaignStage: Int,
         loadedOutcome: GameOutcome
     ) {
         era = loadedEra
@@ -174,6 +212,9 @@ class GameSimulation(
         raidWave = loadedRaidWave
         nextEntityId = loadedNextEntityId
         enemyLordSpawned = loadedEnemyLordSpawned
+        gameMode = loadedGameMode
+        characterStyle = loadedCharacterStyle
+        campaignStage = loadedCampaignStage.coerceIn(1, 10)
         outcome = loadedOutcome
         placementBuilding = null
         activeOrderMode = null
@@ -656,10 +697,10 @@ class GameSimulation(
         // Check victory / defeat
         val playerPalaces = world.buildings.count { it.faction == Faction.PLAYER && it.type == BuildingType.PALACE }
         val enemyPalaces = world.buildings.count { it.faction == Faction.ENEMY && it.type == BuildingType.PALACE }
-        if (enemyPalaces == 0) {
+        if (gameMode != GameMode.SANDBOX && enemyPalaces == 0) {
             outcome = GameOutcome.VICTORY
             onSoundEvent?.invoke(SoundEvent.VICTORY)
-        } else if (playerPalaces == 0) {
+        } else if (gameMode != GameMode.SANDBOX && playerPalaces == 0) {
             outcome = GameOutcome.DEFEAT
             onSoundEvent?.invoke(SoundEvent.DEFEAT)
         }
@@ -1204,6 +1245,7 @@ class GameSimulation(
     }
 
     private fun updateEnemyAI(dt: Float) {
+        if (gameMode == GameMode.SANDBOX) return
         val enemyPalace = world.buildings.firstOrNull { it.faction == Faction.ENEMY && it.type == BuildingType.PALACE }
             ?: return
         val enemyEra = enemyPalace.era
