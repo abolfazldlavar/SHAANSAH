@@ -569,6 +569,7 @@ fun GameCanvasView(
             // 8. Particles (fire, smoke, sparks, dust, rubble)
             if (qualityLevel >= 2) for ((particleIndex, pt) in simulation.particles.withIndex()) {
                 if (qualityLevel == 2 && particleIndex % 2 != 0) continue
+                if (qualityLevel == 3 && particleIndex % 6 == 0) continue
                 val sx = worldToScreenX(pt.x)
                 val sy = worldToScreenY(pt.y)
                 val alpha = ((pt.life / pt.maxLife).coerceIn(0f, 1f) * 235).toInt()
