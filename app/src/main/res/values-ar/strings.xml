@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">شاهنشاه</string>
+    <string name="app_subtitle">الإمبراطورية الفارسية القديمة</string>
+    <string name="btn_new_game">لعبة جديدة</string>
+    <string name="btn_continue">متابعة</string>
+    <string name="btn_load_game">تحميل اللعبة</string>
+    <string name="btn_settings">الإعدادات</string>
+    <string name="era_select_title">اختر الحقبة التاريخية</string>
+    <string name="era_achaemenid">الأخمينية</string>
+    <string name="era_sassanid">الساسانية</string>
+    <string name="google_web_client_id">YOUR_WEB_CLIENT_ID.apps.googleusercontent.com</string>
+    <string name="settings_title">إعدادات اللعبة</string>
+    <string name="settings_graphics">جودة الرسومات</string>
+    <string name="settings_language">لغة اللعبة</string>
+    <string name="settings_account">الحساب</string>
+    <string name="settings_google_signin">تسجيل الدخول باستخدام Google</string>
+    <string name="settings_music">الموسيقى الفارسية القديمة</string>
+    <string name="settings_sfx">مؤثرات المعارك والبناء</string>
+    <string name="settings_joystick">إظهار عصا تحريك الكاميرا</string>
+    <string name="settings_camera_speed">سرعة الكاميرا: %1$d%%</string>
+    <string name="settings_confirm">تطبيق والعودة</string>
+    <string name="settings_change">اضغط للتغيير</string>
+    <string name="google_not_connected">حساب Google غير متصل</string>
+</resources>
