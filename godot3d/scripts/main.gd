@@ -630,58 +630,6 @@ func _build_build_panel() -> void:
 	v.add_child(place)
 	build_panel.visible = false
 
-func _build_settings_panel() -> void:
-	settings_panel = PanelContainer.new()
-	settings_panel.position = Vector2(12,166)
-	settings_panel.custom_minimum_size = Vector2(280,220)
-	main_layer.add_child(settings_panel)
-	var v := VBoxContainer.new()
-	settings_panel.add_child(v)
-	var heading := Label.new()
-	heading.text = "تنظیمات بازی"
-	heading.add_theme_font_size_override("font_size",18)
-	v.add_child(heading)
-	var zoom_label := Label.new()
-	zoom_label.text = "میزان زوم دوربین"
-	v.add_child(zoom_label)
-	var zoom := HSlider.new()
-	zoom.min_value = CAMERA_MIN_ZOOM
-	zoom.max_value = CAMERA_MAX_ZOOM
-	zoom.value = camera_distance
-	zoom.value_changed.connect(_set_zoom)
-	v.add_child(zoom)
-	var close := Button.new()
-	close.text = "بستن"
-	close.pressed.connect(func(): settings_panel.visible = false)
-	v.add_child(close)
-	settings_panel.visible = false
-
-func _toggle_build_panel() -> void:
-	build_panel.visible = not build_panel.visible
-	settings_panel.visible = false
-
-func _toggle_settings_panel() -> void:
-	settings_panel.visible = not settings_panel.visible
-	build_panel.visible = false
-
-func _select_building(item: String) -> void:
-	selected_building = item
-
-func _place_selected_building() -> void:
-	build_count += 1
-	var pos := camera_pivot + Vector3(5.0+float(build_count%3)*3.5,0,5.0+float(build_count/3)*3.5)
-	var colors := {"خانه":Color(0.73,0.53,0.34),"مزرعه":Color(0.35,0.58,0.25),"بازار":Color(0.76,0.65,0.42),"آسیاب":Color(0.68,0.57,0.40),"پادگان":Color(0.42,0.45,0.49),"کارگاه آهنگری":Color(0.38,0.39,0.42),"برج نگهبانی":Color(0.60,0.58,0.53)}
-	var root := Node3D.new()
-	root.position = pos
-	add_child(root)
-	_box(root,Vector3(4.0,2.8,4.0),Vector3(0,1.4,0),colors.get(selected_building,Color.SANDY_BROWN))
-	_box(root,Vector3(4.6,0.45,4.6),Vector3(0,2.95,0),Color(0.35,0.19,0.12))
-	build_panel.visible = false
-
-func _set_zoom(value: float) -> void:
-	camera_distance = clampf(value,CAMERA_MIN_ZOOM,CAMERA_MAX_ZOOM)
-	_update_camera()
-
 func _center_camera() -> void:
 	camera_pivot = Vector3.ZERO
 	_update_camera()
