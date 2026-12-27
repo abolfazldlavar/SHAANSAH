@@ -1,6 +1,7 @@
 extends SceneTree
 
 const SettlementSimulation = preload("res://scripts/settlement_simulation.gd")
+const KingdomSystems = preload("res://scripts/kingdom_systems.gd")
 var failed := false
 
 func _initialize() -> void:
@@ -134,6 +135,33 @@ func _run() -> void:
 	_check(int(herd.animals["گوسفند"]) + int(herd.animals["گاو"]) + int(herd.animals["خوک"]) + int(herd.animals["مرغ"]) > 3, "livestock breeding in a stocked pen")
 	_check(herd.season_index >= 0 and herd.season_index <= 3, "season state is bounded")
 	herd.queue_free()
+	var systems = KingdomSystems.new()
+	systems.setup(battle_win if is_instance_valid(battle_win) else needs)
+	# Use a fresh simulation fixture for independent gameplay-system checks.
+	var system_sim = SettlementSimulation.new()
+	root.add_child(system_sim)
+	systems.setup(system_sim)
+	system_sim.resources["tools"] = 2
+	var hunt_result: Dictionary = systems.hunt("گوزن")
+	_check(bool(hunt_result.get("ok", false)), "hunting consumes provisions and grants meat and hide")
+	_check(int(system_sim.resources.get("leather", 0)) == 3, "hunting grants leather")
+	system_sim.buildings["کارگاه آهنگری"] = 1
+	system_sim.resources["iron"] = 6
+	system_sim.resources["wood"] = 4
+	_check(bool(systems.craft_equipment("سلاح").get("ok", false)), "blacksmith crafts weapons")
+	_check(int(system_sim.resources.get("weapons", 0)) == 1, "crafted weapon enters inventory")
+	system_sim.resources["gold"] = 30
+	_check(bool(systems.negotiate("اتحاد شمال", "هدیه").get("ok", false)), "diplomatic gift improves faction relation")
+	_check(int(systems.relations["اتحاد شمال"]) == 12, "diplomatic relation persists in runtime")
+	system_sim.buildings["بندر و اسکله"] = 1
+	system_sim.ships = 1
+	system_sim.resources["gold"] = 30
+	system_sim.resources["food"] = 30
+	_check(bool(systems.explore("جزیره زمرد").get("ok", false)), "ship expedition discovers a region")
+	_check(systems.discovered_regions.has("جزیره زمرد"), "discovered island is added to map state")
+	_check(not bool(systems.claim_quest("کاوشگر").get("ok", true)) == false, "explorer quest can be claimed after discovery")
+	system_sim.queue_free()
+	systems.queue_free()
 	if failed:
 		push_error("Settlement simulation validation failed.")
 		quit(1)

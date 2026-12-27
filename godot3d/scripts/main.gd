@@ -7,6 +7,7 @@ const VUENA := "res://assets/vuena/"
 const ADVENTURERS := "res://assets/adventurers/addons/kaykit_character_pack_adventures/Characters/gltf/"
 const SettlementSimulation = preload("res://scripts/settlement_simulation.gd")
 const FarmAndHarbor = preload("res://scripts/farm_and_harbor.gd")
+const KingdomSystems = preload("res://scripts/kingdom_systems.gd")
 
 var camera: Camera3D
 var camera_pivot := Vector3.ZERO
@@ -16,6 +17,7 @@ var last_pointer := Vector2.ZERO
 var hud_label: Label
 var simulation
 var farm_system: Node
+var kingdom_systems: Node
 var unit_nodes: Array[Node3D] = []
 var animals_nodes: Array[Node3D] = []
 var unit_legs: Array[Array] = []
@@ -57,6 +59,9 @@ func _ready() -> void:
 	_spawn_wildlife()
 	farm_system = FarmAndHarbor.new()
 	add_child(farm_system)
+	kingdom_systems = KingdomSystems.new()
+	kingdom_systems.setup(simulation)
+	add_child(kingdom_systems)
 	simulation.state_changed.connect(_sync_livestock_visuals)
 	_sync_livestock_visuals()
 	_update_camera()
@@ -334,7 +339,7 @@ func _build_hud() -> void:
 	var toolbar := HBoxContainer.new()
 	toolbar.add_theme_constant_override("separation", 7)
 	toolbar_scroll.add_child(toolbar)
-	for tab in ["ساختمان‌ها", "اقتصاد", "مردم", "ارتش", "دامداری", "حیوانات", "دریا و کشتی", "مدیریت"]:
+	for tab in ["ساختمان‌ها", "اقتصاد", "مردم", "ارتش", "دامداری", "حیوانات", "دریا و کشتی", "ماجراجویی", "مدیریت"]:
 		_add_toolbar_button(toolbar, tab, _open_catalog.bind(tab))
 	_add_toolbar_button(toolbar, "تنظیمات", _toggle_settings_panel)
 	_add_toolbar_button(toolbar, "ذخیره", _on_save_pressed)
@@ -478,6 +483,24 @@ func _catalog_items(tab: String) -> Array:
 				{"name":"ملوان", "detail":"خدمه کشتی", "cost":"غذا"},
 				{"name":"سوار کردن مسافر", "detail":"افزودن مسافر به کشتی", "cost":"ظرفیت آزاد"},
 				{"name":"پیاده کردن مسافر", "detail":"کاهش تعداد مسافران", "cost":"اقدام فوری"}
+			]
+		"ماجراجویی":
+			return [
+				{"name":"شکار گوزن", "detail":"شکار در جنگل؛ دریافت گوشت و پوست", "cost":"ابزار/سلاح + ۱ غذا"},
+				{"name":"شکار خرگوش", "detail":"شکار کوچک و کم‌هزینه", "cost":"ابزار/سلاح + ۱ غذا"},
+				{"name":"شکار گراز وحشی", "detail":"شکار دشوار در دشت‌های کشف‌شده", "cost":"ابزار/سلاح + ۱ غذا"},
+				{"name":"ساخت ابزار", "detail":"تولید ابزار در آهنگری", "cost":"۲ آهن + ۲ چوب"},
+				{"name":"ساخت سلاح", "detail":"تولید سلاح در آهنگری", "cost":"۳ آهن + ۲ چوب"},
+				{"name":"ساخت زره", "detail":"تولید زره در زره‌سازی", "cost":"۴ آهن + ۲ پوست"},
+				{"name":"هدیه به اتحاد شمال", "detail":"بهبود رابطه دیپلماتیک", "cost":"۱۲ طلا"},
+				{"name":"تجارت با امارت ساحلی", "detail":"اعزام هیئت تجاری", "cost":"۵ غذا"},
+				{"name":"پیمان با قبیله کوهستان", "detail":"نیازمند رابطه مثبت", "cost":"رابطه ۳۵+"},
+				{"name":"اکتشاف جزیره زمرد", "detail":"کشف جزیره و یافتن یادگار کمیاب", "cost":"کشتی + ۱۸ طلا + ۱۲ غذا"},
+				{"name":"اکتشاف دشت‌های دوردست", "detail":"گشودن زیستگاه جانوران بزرگ", "cost":"کشتی + ۱۲ طلا + ۸ غذا"},
+				{"name":"اکتشاف سواحل جنوبی", "detail":"گسترش نقشه دریایی", "cost":"کشتی + ۱۵ طلا + ۱۰ غذا"},
+				{"name":"دریافت پاداش شکارچی ماهر", "detail":"۳ شکار موفق", "cost":"مأموریت"},
+				{"name":"دریافت پاداش بازرگان جوان", "detail":"۳ معامله موفق", "cost":"مأموریت"},
+				{"name":"دریافت پاداش کاوشگر", "detail":"کشف یک منطقه", "cost":"مأموریت"}
 			]
 		"مدیریت":
 			return [
@@ -649,6 +672,27 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 			message += _start_raid_battle()
 		"نمای کلی قلمرو":
 			message += "جمعیت: %d | مزرعه: %d | گوسفند: %d | گاو: %d | کشتی: %d" % [unit_nodes.size(), simulation.farms, simulation.sheep, simulation.cows, simulation.ships]
+		"شکار گوزن", "شکار خرگوش", "شکار گراز وحشی":
+			var species := {"شکار گوزن":"گوزن","شکار خرگوش":"خرگوش","شکار گراز وحشی":"گراز وحشی"}[item_name]
+			var result: Dictionary = kingdom_systems.hunt(species)
+			message += str(result.get("message", ""))
+		"ساخت ابزار", "ساخت سلاح", "ساخت زره":
+			var equipment := {"ساخت ابزار":"ابزار","ساخت سلاح":"سلاح","ساخت زره":"زره"}[item_name]
+			var craft_result: Dictionary = kingdom_systems.craft_equipment(equipment)
+			message += str(craft_result.get("message", ""))
+		"هدیه به اتحاد شمال", "تجارت با امارت ساحلی", "پیمان با قبیله کوهستان":
+			var faction := {"هدیه به اتحاد شمال":"اتحاد شمال","تجارت با امارت ساحلی":"امارت ساحلی","پیمان با قبیله کوهستان":"قبیله کوهستان"}[item_name]
+			var action := {"هدیه به اتحاد شمال":"هدیه","تجارت با امارت ساحلی":"تجارت","پیمان با قبیله کوهستان":"پیمان"}[item_name]
+			var diplomacy_result: Dictionary = kingdom_systems.negotiate(faction, action)
+			message += str(diplomacy_result.get("message", ""))
+		"اکتشاف جزیره زمرد", "اکتشاف دشت‌های دوردست", "اکتشاف سواحل جنوبی":
+			var region := {"اکتشاف جزیره زمرد":"جزیره زمرد","اکتشاف دشت‌های دوردست":"دشت‌های دوردست","اکتشاف سواحل جنوبی":"سواحل جنوبی"}[item_name]
+			var explore_result: Dictionary = kingdom_systems.explore(region)
+			message += str(explore_result.get("message", ""))
+		"دریافت پاداش شکارچی ماهر", "دریافت پاداش بازرگان جوان", "دریافت پاداش کاوشگر":
+			var quest := item_name.replace("دریافت پاداش ", "")
+			var quest_result: Dictionary = kingdom_systems.claim_quest(quest)
+			message += str(quest_result.get("message", ""))
 		_:
 			message += "در فهرست شاهنشاه ثبت شد؛ عملکرد کامل این مورد هنوز باید توسعه یابد."
 	catalog_status.text = message
@@ -1161,10 +1205,15 @@ func _refresh_hud() -> void:
 	hud_label.text = "چوب %d/%d  غذا %d/%d  سنگ %d/%d  طلا %d/%d\nجمعیت %d/%d  محبوبیت %d  روز %d  کمبود غذا %d روز  فصل %s\nگندم %d  آرد %d  نان %d  پشم %d  شیر %d  تخم‌مرغ %d\nآهن %d  ابزار %d  سلاح %d  زره %d" % [int(r.get("wood",0)),simulation.storage_capacity("wood"),int(r.get("food",0)),simulation.storage_capacity("food"),int(r.get("stone",0)),simulation.storage_capacity("stone"),int(r.get("gold",0)),simulation.storage_capacity("gold"),simulation.population,simulation.housing_capacity,simulation.popularity,simulation.game_day,simulation.days_without_food,simulation.season_name(),int(r.get("wheat",0)),int(r.get("flour",0)),int(r.get("bread",0)),int(r.get("wool",0)),int(r.get("milk",0)),int(r.get("eggs",0)),int(r.get("iron",0)),int(r.get("tools",0)),int(r.get("weapons",0)),int(r.get("armor",0))]
 
 func _on_save_pressed() -> void:
-	if simulation.save_game(): hud_label.text += "\nذخیره شد."
+	var saved := simulation.save_game()
+	if kingdom_systems != null:
+		saved = kingdom_systems.save_state() and saved
+	if saved: hud_label.text += "\nذخیره کامل شد."
 
 func _on_load_pressed() -> void:
 	if simulation.load_game():
+		if kingdom_systems != null:
+			kingdom_systems.load_state()
 		_restore_placed_buildings()
 		hud_label.text += "\nبارگذاری شد."
 
