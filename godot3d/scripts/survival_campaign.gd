@@ -240,6 +240,15 @@ func rest() -> Dictionary:
 	state_changed.emit()
 	return {"ok":true,"message":"گروه استراحت کرد و بخشی از توانش بازیابی شد."}
 
+func apply_combat_damage(amount: float) -> void:
+	if not expedition_active:
+		return
+	health = maxf(0.0,health - amount * 0.18)
+	if health <= 0.0:
+		status_message = "گروه در نبرد از پا افتاده؛ عقب‌نشینی و درمان ضروری است."
+		story_event.emit(status_message)
+	state_changed.emit()
+
 func heal() -> Dictionary:
 	if int(inventory.get("bandage",0)) <= 0: return {"ok":false,"message":"بانداژ در موجودی نیست."}
 	inventory.bandage = int(inventory.bandage) - 1

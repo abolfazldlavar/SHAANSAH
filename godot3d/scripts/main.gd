@@ -1079,6 +1079,8 @@ func _process_combat(delta: float) -> void:
 				if survival_campaign != null and int(survival_campaign.inventory.get("iron_armor",0)) > 0:
 					incoming_damage *= 0.68
 				target.set_meta("health", float(target.get_meta("health",100.0)) - incoming_damage)
+				if survival_campaign != null:
+					survival_campaign.apply_combat_damage(incoming_damage)
 				_play_unit_animation(_find_animation_player(enemy), false, "attack")
 				_play_unit_animation(_find_animation_player(target), false, "hit")
 				enemy.set_meta("attack_clock", 1.15)
@@ -1117,6 +1119,10 @@ func _process_combat(delta: float) -> void:
 			var cooldown := float(soldier.get_meta("attack_clock",0.0)) - delta
 			if cooldown <= 0.0:
 				var damage := float(soldier.get_meta("attack_damage",22.0))
+				if survival_campaign != null and (survival_campaign.hunger < 25.0 or survival_campaign.thirst < 25.0):
+					damage *= 0.78
+				if survival_campaign != null and survival_campaign.stamina < 20.0:
+					damage *= 0.88
 				if survival_campaign != null:
 					if int(survival_campaign.inventory.get("iron_sword",0)) > 0:
 						damage += 12.0
