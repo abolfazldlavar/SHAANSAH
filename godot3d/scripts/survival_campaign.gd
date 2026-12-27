@@ -1,0 +1,207 @@
+extends Node
+signal state_changed
+signal story_event(message: String)
+
+const SAVE_PATH := "user://shahanshah_survival.json"
+const MAX_CARRY := 80
+const RECIPES := {
+	"تبر سنگی":{"cost":{"wood":3,"stone":3,"fiber":2},"output":"stone_axe","amount":1},
+	"کلنگ سنگی":{"cost":{"wood":3,"stone":4,"fiber":2},"output":"stone_pickaxe","amount":1},
+	"نیزه شکار":{"cost":{"wood":3,"stone":2,"fiber":1},"output":"hunting_spear","amount":1},
+	"کمان ساده":{"cost":{"wood":4,"fiber":3},"output":"simple_bow","amount":1},
+	"تیر":{"cost":{"wood":1,"stone":1,"fiber":1},"output":"arrows","amount":5},
+	"مشعل":{"cost":{"wood":2,"fiber":2},"output":"torch","amount":2},
+	"بانداژ":{"cost":{"herbs":2,"fiber":1},"output":"bandage","amount":1},
+	"پادزهر":{"cost":{"herbs":3,"mushrooms":1},"output":"antidote","amount":1},
+	"شنل گرم":{"cost":{"hide":4,"fiber":3},"output":"warm_cloak","amount":1},
+	"چادر":{"cost":{"wood":4,"fiber":5,"hide":2},"output":"tent","amount":1},
+	"کیت آتش":{"cost":{"wood":3,"stone":2},"output":"campfire_kit","amount":1},
+	"قمقمه":{"cost":{"leather":2,"fiber":2},"output":"waterskin","amount":1}
+}
+const STORY_CHAPTERS := [
+	{"id":"prologue","title":"بازماندهٔ تاج","objective":"ویرانه‌های نخستین شاه را پیدا کن"},
+	{"id":"crystal_cave","title":"زمزمهٔ سنگ","objective":"غار بلور را کشف کن"},
+	{"id":"ember_core","title":"قلب آتش","objective":"به دهانهٔ آتشفشان برس"},
+	{"id":"silent_marsh","title":"نفس مرداب","objective":"سه گیاه دارویی از مرداب جمع کن"},
+	{"id":"frozen_crown","title":"تاج یخ","objective":"قلهٔ برفی را با شنل گرم کشف کن"},
+	{"id":"last_oath","title":"سوگند آخر","objective":"به ویرانه‌ها بازگرد و پیمان کهن را کامل کن"}
+]
+var health := 100.0
+var hunger := 100.0
+var thirst := 100.0
+var stamina := 100.0
+var warmth := 100.0
+var expedition_active := false
+var inventory: Dictionary = {"food":8,"water":8,"wood":0,"stone":0,"fiber":0,"herbs":0,"mushrooms":0,"hide":0,"leather":0,"stone_axe":0,"stone_pickaxe":0,"hunting_spear":0,"simple_bow":0,"arrows":0,"torch":0,"bandage":1,"antidote":0,"warm_cloak":0,"tent":0,"campfire_kit":0,"waterskin":0}
+var discovered_regions: Array[String] = ["دره پادشاهی"]
+var visited_pois: Array[String] = []
+var current_chapter := 0
+var survival_clock := 0.0
+var last_region := ""
+var last_biome := ""
+var status_message := "برای آغاز بقا، گروهی را به سفر اعزام کن."
+
+func begin_expedition() -> Dictionary:
+	if expedition_active:
+		return {"ok":false,"message":"گروه هم‌اکنون در سفر است."}
+	expedition_active = true
+	status_message = "گروه اعزام شد؛ مراقب آب، غذا و شرایط اقلیمی باش."
+	story_event.emit(status_message)
+	state_changed.emit()
+	return {"ok":true,"message":status_message}
+
+func end_expedition() -> Dictionary:
+	expedition_active = false
+	status_message = "گروه به اردوگاه بازگشت."
+	state_changed.emit()
+	return {"ok":true,"message":status_message}
+
+func update_expedition(delta: float, position: Vector3, biome: String, region: String, moving: bool) -> void:
+	if not expedition_active:
+		return
+	survival_clock += delta
+	last_biome = biome
+	if region != last_region:
+		last_region = region
+		if region not in discovered_regions:
+			discovered_regions.append(region)
+			status_message = "منطقهٔ تازه کشف شد: " + region
+			story_event.emit(status_message)
+		_check_region_objective(region)
+	if survival_clock >= 8.0:
+		survival_clock = fmod(survival_clock, 8.0)
+		hunger = maxf(0.0,hunger - 1.15)
+		thirst = maxf(0.0,thirst - 1.8)
+		if moving: stamina = maxf(0.0,stamina - 2.2)
+		else: stamina = minf(100.0,stamina + 1.0)
+		match biome:
+			"قله‌های برفی":
+				warmth = maxf(0.0,warmth - (0.6 if int(inventory.get("warm_cloak",0)) > 0 else 3.2))
+			"آتشفشانی":
+				warmth = maxf(0.0,warmth - 2.0)
+			"باتلاق":
+				if int(inventory.get("antidote",0)) <= 0 and randf() < 0.12:
+					health = maxf(0.0,health - 2.0)
+			_:
+				warmth = minf(100.0,warmth + 0.8)
+		if hunger <= 0.0 or thirst <= 0.0: health = maxf(0.0,health - (4.0 if thirst <= 0.0 else 2.0))
+		if warmth <= 0.0: health = maxf(0.0,health - 3.0)
+		state_changed.emit()
+
+func visit_poi(poi_name: String) -> void:
+	if not expedition_active or poi_name in visited_pois: return
+	visited_pois.append(poi_name)
+	status_message = "مکان اسرارآمیز کشف شد: " + poi_name
+	story_event.emit(status_message)
+	match poi_name:
+		"ویرانه داستانی":
+			if current_chapter == 0: _advance_chapter()
+		"غار":
+			if current_chapter == 1: _advance_chapter()
+		"آتشفشان":
+			if current_chapter == 2: _advance_chapter()
+		"مرداب":
+			if current_chapter == 3 and int(inventory.get("herbs",0)) >= 3: _advance_chapter()
+		"قله برفی":
+			if current_chapter == 4 and int(inventory.get("warm_cloak",0)) > 0: _advance_chapter()
+	state_changed.emit()
+
+func _check_region_objective(region: String) -> void:
+	if current_chapter == 2 and region == "قلب آتش": visit_poi("آتشفشان")
+	if current_chapter == 4 and region == "تاج یخ" and int(inventory.get("warm_cloak",0)) > 0: visit_poi("قله برفی")
+	if current_chapter == 5 and region == "دره پادشاهی": _advance_chapter()
+
+func _advance_chapter() -> void:
+	current_chapter = mini(current_chapter + 1,STORY_CHAPTERS.size()-1)
+	status_message = "فصل تازه: " + str(STORY_CHAPTERS[current_chapter].title)
+	story_event.emit(status_message)
+
+func gather(resource: String, amount: int = 1) -> Dictionary:
+	if not expedition_active: return {"ok":false,"message":"برای جمع‌آوری باید گروه در سفر باشد."}
+	if resource not in ["wood","stone","fiber","herbs","mushrooms","water","food"]: return {"ok":false,"message":"این منبع در دسترس نیست."}
+	if resource == "herbs" and last_biome not in ["باتلاق","جنگل کهن"]: return {"ok":false,"message":"گیاه دارویی در این زیست‌بوم پیدا نمی‌شود."}
+	if resource == "mushrooms" and last_biome != "جنگل کهن": return {"ok":false,"message":"قارچ فقط در جنگل کهن یافت می‌شود."}
+	if resource == "water" and last_biome not in ["ساحل","باتلاق","چمنزار"]: return {"ok":false,"message":"منبع آب در نزدیکی گروه نیست."}
+	if _inventory_count() + amount > MAX_CARRY: return {"ok":false,"message":"ظرفیت بار گروه پر است."}
+	inventory[resource] = int(inventory.get(resource,0)) + amount
+	status_message = "جمع‌آوری انجام شد: %s × %d" % [resource,amount]
+	if resource == "herbs" and current_chapter == 3 and int(inventory.herbs) >= 3: _advance_chapter()
+	state_changed.emit()
+	return {"ok":true,"message":status_message}
+
+func craft(item_name: String) -> Dictionary:
+	if not RECIPES.has(item_name): return {"ok":false,"message":"دستور ساخت ناشناخته است."}
+	var recipe: Dictionary = RECIPES[item_name]
+	var cost: Dictionary = recipe.cost
+	for resource in cost:
+		if int(inventory.get(resource,0)) < int(cost[resource]): return {"ok":false,"message":"مواد اولیه کافی نیست: " + str(resource)}
+	if _inventory_count() >= MAX_CARRY: return {"ok":false,"message":"ظرفیت بار گروه پر است."}
+	for resource in cost: inventory[resource] = int(inventory[resource]) - int(cost[resource])
+	var output := str(recipe.output)
+	inventory[output] = int(inventory.get(output,0)) + int(recipe.amount)
+	status_message = item_name + " ساخته شد."
+	state_changed.emit()
+	return {"ok":true,"message":status_message}
+
+func consume(item: String) -> Dictionary:
+	var key := "food" if item == "غذا" else "water"
+	if int(inventory.get(key,0)) <= 0: return {"ok":false,"message":"ذخیرهٔ این خوراکی تمام شده است."}
+	inventory[key] = int(inventory[key]) - 1
+	if key == "food": hunger = minf(100.0,hunger + 32.0)
+	else: thirst = minf(100.0,thirst + 38.0)
+	state_changed.emit()
+	return {"ok":true,"message":"مصرف شد؛ وضعیت گروه بهتر شد."}
+
+func rest() -> Dictionary:
+	if not expedition_active: return {"ok":false,"message":"گروه در سفر نیست."}
+	if int(inventory.get("campfire_kit",0)) <= 0 and int(inventory.get("tent",0)) <= 0: return {"ok":false,"message":"برای استراحت امن به چادر یا کیت آتش نیاز داری."}
+	stamina = minf(100.0,stamina + 45.0)
+	health = minf(100.0,health + 8.0)
+	warmth = minf(100.0,warmth + 12.0)
+	state_changed.emit()
+	return {"ok":true,"message":"گروه استراحت کرد و بخشی از توانش بازیابی شد."}
+
+func heal() -> Dictionary:
+	if int(inventory.get("bandage",0)) <= 0: return {"ok":false,"message":"بانداژ در موجودی نیست."}
+	inventory.bandage = int(inventory.bandage) - 1
+	health = minf(100.0,health + 28.0)
+	state_changed.emit()
+	return {"ok":true,"message":"زخم‌ها پانسمان شد."}
+
+func get_status_line() -> String:
+	return "سلامت %.0f | گرسنگی %.0f | تشنگی %.0f | توان %.0f | گرما %.0f" % [health,hunger,thirst,stamina,warmth]
+
+func get_chapter_line() -> String:
+	var chapter: Dictionary = STORY_CHAPTERS[current_chapter]
+	return "%s — %s" % [str(chapter.title),str(chapter.objective)]
+
+func _inventory_count() -> int:
+	var total := 0
+	for key in inventory: total += int(inventory[key])
+	return total
+
+func save_state() -> void:
+	var data := {"health":health,"hunger":hunger,"thirst":thirst,"stamina":stamina,"warmth":warmth,"inventory":inventory,"discovered_regions":discovered_regions,"visited_pois":visited_pois,"current_chapter":current_chapter}
+	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
+	if file != null: file.store_string(JSON.stringify(data))
+
+func load_state() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH): return false
+	var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
+	if file == null: return false
+	var data: Variant = JSON.parse_string(file.get_as_text())
+	if typeof(data) != TYPE_DICTIONARY: return false
+	health = float(data.get("health",100.0))
+	hunger = float(data.get("hunger",100.0))
+	thirst = float(data.get("thirst",100.0))
+	stamina = float(data.get("stamina",100.0))
+	warmth = float(data.get("warmth",100.0))
+	var saved_inventory: Variant = data.get("inventory",{})
+	if typeof(saved_inventory) == TYPE_DICTIONARY:
+		for key in saved_inventory: inventory[key] = int(saved_inventory[key])
+	discovered_regions.clear()
+	for region in data.get("discovered_regions",[]): discovered_regions.append(str(region))
+	visited_pois.clear()
+	for poi in data.get("visited_pois",[]): visited_pois.append(str(poi))
+	current_chapter = clampi(int(data.get("current_chapter",0)),0,STORY_CHAPTERS.size()-1)
+	return true
