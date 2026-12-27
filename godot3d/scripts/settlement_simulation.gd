@@ -43,6 +43,7 @@ const BUILDING_REQUIREMENTS := {
 const WORKER_REQUIREMENTS := {
 	"چوب‌بُر":"کلبه چوب‌بُر",
 	"کشاورز":"مزرعه",
+	"آسیابان":"آسیاب",
 	"نانوا":"نانوایی",
 	"آهنگر":"کارگاه آهنگری",
 	"تاجر":"بازار",
@@ -71,7 +72,7 @@ const ANIMAL_COSTS := {
 	"اسب":{"gold":18,"food":8},
 	"مرغ":{"gold":4,"food":2}
 }
-var resources: Dictionary = {"wood":120,"food":80,"stone":60,"gold":35}
+var resources: Dictionary = {"wood":120,"food":80,"stone":60,"gold":35,"wheat":0,"flour":0,"bread":0,"wool":0,"milk":0,"eggs":0,"leather":0,"iron":0,"tools":0,"weapons":0,"armor":0}
 var buildings: Dictionary = {"قلعه و دژ":1,"خانه":2,"مزرعه":1,"بازار":1,"پادگان":1}
 var workers: Dictionary = {"دهقان":2,"چوب‌بُر":1,"کشاورز":1}
 var army: Dictionary = {"شوالیه":2}
@@ -104,12 +105,25 @@ func _process(delta: float) -> void:
 		_advance_day()
 
 func _produce_resources() -> void:
-	var food_gain := int(buildings.get("مزرعه", farms)) * 2
-	food_gain += int(animals.get("گوسفند", sheep)) + int(animals.get("گاو", cows)) * 2
-	food_gain += int(animals.get("مرغ", chickens))
-	food_gain += int(workers.get("کشاورز", 0)) * 2
-	if int(buildings.get("آسیاب", 0)) > 0 and int(buildings.get("نانوایی", 0)) > 0:
-		food_gain += int(workers.get("نانوا", 0))
+	var farms_count := int(buildings.get("مزرعه", farms))
+	var farmer_count := int(workers.get("کشاورز", 0))
+	var wheat_gain := farms_count + farmer_count
+	resources["wheat"] = int(resources.get("wheat",0)) + wheat_gain
+	var food_gain := farmer_count + int(animals.get("گوسفند", sheep)) + int(animals.get("گاو", cows)) * 2 + int(animals.get("مرغ", chickens))
+	var miller_count := int(workers.get("آسیابان",0))
+	if miller_count > 0 and int(buildings.get("آسیاب",0)) > 0:
+		var milled := mini(int(resources.get("wheat",0)),miller_count)
+		resources["wheat"] = int(resources.get("wheat",0)) - milled
+		resources["flour"] = int(resources.get("flour",0)) + milled
+	var baker_count := int(workers.get("نانوا",0))
+	if baker_count > 0 and int(buildings.get("نانوایی",0)) > 0:
+		var baked := mini(int(resources.get("flour",0)),baker_count)
+		resources["flour"] = int(resources.get("flour",0)) - baked
+		resources["bread"] = int(resources.get("bread",0)) + baked
+		food_gain += baked
+	resources["wool"] = int(resources.get("wool",0)) + int(animals.get("گوسفند",sheep))
+	resources["milk"] = int(resources.get("milk",0)) + int(animals.get("گاو",cows))
+	resources["eggs"] = int(resources.get("eggs",0)) + int(animals.get("مرغ",chickens))
 	var wood_gain := int(workers.get("چوب‌بُر", 0))
 	var stone_gain := int(workers.get("سنگ‌بُر", 0))
 	var gold_gain := int(workers.get("تاجر", 0))
@@ -162,7 +176,7 @@ func build_structure(name: String) -> bool:
 	return true
 
 func hire_worker(role: String) -> bool:
-	if role not in ["شهروند","دهقان","چوب‌بُر","سنگ‌بُر","کشاورز","نانوا","آهنگر","تاجر","کشیش","ملوان"]:
+	if role not in ["شهروند","دهقان","چوب‌بُر","سنگ‌بُر","کشاورز","آسیابان","نانوا","آهنگر","تاجر","کشیش","ملوان"]:
 		return false
 	if population >= housing_capacity:
 		return false
