@@ -109,9 +109,15 @@ jobs:
           "$HOME/godot/godot" --version
 
       - name: Install Blender and pixel sprite baking dependencies
+        timeout-minutes: 12
         run: |
-          sudo apt-get update
-          sudo apt-get install -y blender python3-pil python3-numpy
+          set -euo pipefail
+          APT_OPTIONS=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
+          echo "Refreshing Ubuntu package indexes with bounded retries..."
+          timeout 5m sudo apt-get "${APT_OPTIONS[@]}" update
+          echo "Installing Blender and sprite baking dependencies..."
+          timeout 7m sudo apt-get "${APT_OPTIONS[@]}" install -y --no-install-recommends blender python3-pil python3-numpy
+          blender --version | head -n 2
 
       - name: Download CC0 Quaternius nature and survival asset packs
         shell: bash
