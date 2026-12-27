@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 			var direction := offset.normalized()
 			actor.position += direction * wander_speeds[i] * delta
 			actor.rotation.y = atan2(direction.x, direction.z)
-			_set_animal_animation(i, "walk")
+			_set_animal_animation(i, "run" if role == "predator" or (role == "prey" and threat != null) else "walk")
 		else:
 			actor.rotation.y = float(actor.get_meta("base_rot", 0.0)) + sin(clock * 0.7 + float(i)) * 0.035
 			_set_animal_animation(i, "idle")
