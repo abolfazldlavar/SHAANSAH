@@ -51,6 +51,34 @@ func _sphere(parent: Node3D, pos: Vector3, size: Vector3, color: Color) -> MeshI
 	shape.rings = 10
 	return _mesh(parent, shape, pos, size, color)
 
+func spawn_animal(kind: String, pos: Vector3) -> Node3D:
+	var coat := Color(0.88,0.84,0.72)
+	var accent := Color(0.20,0.18,0.16)
+	var size_value := 0.82
+	match kind:
+		"گاو":
+			coat = Color(0.88,0.84,0.72)
+			accent = Color(0.20,0.18,0.16)
+			size_value = 1.0
+		"گوسفند":
+			coat = Color(0.91,0.88,0.76)
+			accent = Color(0.35,0.29,0.24)
+		"خوک":
+			coat = Color(0.86,0.49,0.48)
+			accent = Color(0.53,0.25,0.25)
+		"مرغ":
+			coat = Color(0.91,0.84,0.62)
+			accent = Color(0.72,0.24,0.12)
+			size_value = 0.48
+		"اسب":
+			coat = Color(0.48,0.27,0.16)
+			accent = Color(0.16,0.11,0.09)
+			size_value = 0.92
+		_:
+			return null
+	_spawn_animal(kind,pos,coat,accent,size_value)
+	return animated_roots.back()
+
 func _spawn_farm() -> void:
 	_spawn_animal("گاو", Vector3(13.0, 0.08, 15.0), Color(0.88, 0.84, 0.72), Color(0.20, 0.18, 0.16), 1.0)
 	_spawn_animal("گوسفند", Vector3(16.0, 0.08, 15.8), Color(0.91, 0.88, 0.76), Color(0.35, 0.29, 0.24), 0.78)
