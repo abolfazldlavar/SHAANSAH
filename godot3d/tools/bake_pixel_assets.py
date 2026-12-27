@@ -33,6 +33,10 @@ def arguments():
     parser.add_argument("--render-size", type=int, default=512)
     parser.add_argument("--cell-size", type=int, default=192)
     parser.add_argument("--palette-colors", type=int, default=40)
+    parser.add_argument("--animation-frames", type=int, default=4,
+                        help="Samples per rigged animation clip (0 disables animation baking)")
+    parser.add_argument("--max-actions", type=int, default=4,
+                        help="Maximum animation clips exported per rigged model")
     return parser.parse_args(argv)
 
 
@@ -191,6 +195,89 @@ def quantize_and_scale(source_path, target_path, cell_size, colors):
     palette.save(target_path, optimize=True)
 
 
+def collect_rig_actions(objects, limit):
+    """Return unique actions actually attached to imported armatures."""
+    actions = []
+    seen = set()
+    for obj in objects:
+        if obj.type != "ARMATURE" or obj.animation_data is None:
+            continue
+        candidates = []
+        if obj.animation_data.action is not None:
+            candidates.append(obj.animation_data.action)
+        for track in obj.animation_data.nla_tracks:
+            for strip in track.strips:
+                if strip.action is not None:
+                    candidates.append(strip.action)
+        for action in candidates:
+            if action.name not in seen and action.frame_range[1] > action.frame_range[0]:
+                seen.add(action.name)
+                actions.append(action)
+    actions.sort(key=lambda action: action.name.lower())
+    return actions[:max(0, limit)]
+
+
+def safe_filename(value):
+    cleaned = "".join(ch.lower() if ch.isalnum() else "_" for ch in value)
+    while "__" in cleaned:
+        cleaned = cleaned.replace("__", "_")
+    return cleaned.strip("_") or "animation"
+
+
+def bake_animation_sheets(item, imported, root, camera, args, output_root, stem, target_dir):
+    if args.animation_frames < 2 or item["group"] not in ("characters", "wildlife", "farm_animals"):
+        return []
+    armatures = [obj for obj in imported if obj.type == "ARMATURE"]
+    actions = collect_rig_actions(imported, args.max_actions)
+    if not armatures or not actions:
+        return []
+
+    scene = bpy.context.scene
+    result = []
+    temp = os.path.join(output_root, "_animation_frame.png")
+    for action in actions:
+        for armature in armatures:
+            armature.animation_data_create()
+            armature.animation_data.action = action
+        start_frame, end_frame = action.frame_range
+        sample_frames = [
+            int(round(start_frame + (end_frame - start_frame) * index / (args.animation_frames - 1)))
+            for index in range(args.animation_frames)
+        ]
+        sheet = Image.new(
+            "RGBA",
+            (args.cell_size * args.animation_frames, args.cell_size * item["views"]),
+            (0, 0, 0, 0),
+        )
+        for direction in range(item["views"]):
+            root.rotation_euler.z = math.radians(direction * 45.0)
+            for frame_index, frame_number in enumerate(sample_frames):
+                scene.frame_set(frame_number)
+                scene.render.filepath = temp
+                bpy.ops.render.render(write_still=True)
+                quantized = os.path.join(output_root, "_anim_%02d_%02d.png" % (direction, frame_index))
+                quantize_and_scale(temp, quantized, args.cell_size, args.palette_colors)
+                frame_image = Image.open(quantized).convert("RGBA")
+                sheet.alpha_composite(frame_image, (frame_index * args.cell_size, direction * args.cell_size))
+                frame_image.close()
+                os.remove(quantized)
+        scene.frame_set(scene.frame_start)
+        action_slug = safe_filename(action.name)
+        target = os.path.join(target_dir, "%s_%s_8dir_anim.png" % (stem.lower(), action_slug))
+        sheet.save(target, optimize=True)
+        result.append({
+            "name": action.name,
+            "sprite_sheet": os.path.relpath(target, output_root).replace(os.sep, "/"),
+            "frames": len(sample_frames),
+            "frame_numbers": sample_frames,
+            "directions": item["views"],
+            "fps": 8,
+            "layout": "horizontal frames; one row per direction, clockwise 45-degree direction order",
+            "loop": not any(token in action.name.lower() for token in ("attack", "hit", "death", "die")),
+        })
+    return result
+
+
 def bake_one(item, camera, args, output_root):
     path = item["path"]
     imported = import_model(path)
@@ -200,7 +287,7 @@ def bake_one(item, camera, args, output_root):
         dimensions = maximum - minimum
         largest = max(dimensions.x, dimensions.y, dimensions.z, 0.5)
         root = parent_and_center(imported, center)
-        camera.data.ortho_scale = largest * 1.65
+        camera.data.ortho_scale = largest * 1.9
         aim_camera(camera, largest * 2.8)
 
         frames = []
@@ -225,6 +312,8 @@ def bake_one(item, camera, args, output_root):
         os.makedirs(target_dir, exist_ok=True)
         target = os.path.join(target_dir, stem.lower() + "_8dir.png")
         sheet.save(target, optimize=True)
+        animations = bake_animation_sheets(item, imported, root, camera, args,
+                                            output_root, stem, target_dir)
         return {
             "source": rel.replace("\\", "/"),
             "group": safe_group,
@@ -232,6 +321,7 @@ def bake_one(item, camera, args, output_root):
             "directions": item["views"],
             "cell_size": args.cell_size,
             "palette_colors": args.palette_colors,
+            "animations": animations,
         }
     finally:
         for obj in list(bpy.data.objects):
@@ -264,10 +354,12 @@ def main():
                     bpy.data.objects.remove(obj, do_unlink=True)
 
     result = {
-        "format": "SHAANSAH_PIXEL_SPRITES_V1",
+        "format": "SHAANSAH_PIXEL_SPRITES_V2",
         "render_size": args.render_size,
         "cell_size": args.cell_size,
-        "layout": "4x2; directions ordered clockwise in 45-degree increments",
+        "layout": "static: 4x2; animation: horizontal frames with one row per direction; directions clockwise in 45-degree increments",
+        "animation_frames": args.animation_frames,
+        "max_actions_per_rig": args.max_actions,
         "converted": len(manifest),
         "failed": len(failures),
         "assets": manifest,
