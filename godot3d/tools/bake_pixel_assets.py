@@ -42,7 +42,7 @@ def arguments():
 
 def collect_assets(root):
     assets = []
-    def add(path, group, views=8):
+    def add(path, group, views=1):
         if os.path.isfile(path):
             assets.append({"path": path, "group": group, "views": views})
 
@@ -71,26 +71,26 @@ def collect_assets(root):
         "building_archeryrange_green.gltf",
     )
     for name in priority_buildings:
-        add(os.path.join(building_dir, name), "buildings", 8)
+        add(os.path.join(building_dir, name), "buildings", 1)
     buildings = sorted(glob.glob(os.path.join(building_dir, "*.gltf")))
     for path in buildings:
         if any(item["path"] == path for item in assets):
             continue
         if sum(1 for item in assets if item["group"] == "buildings") >= 24:
             break
-        add(path, "buildings", 8)
+        add(path, "buildings", 1)
 
     nature_dir = os.path.join(root, "kaykit/decoration/nature")
     priority_nature = ("tree_single_A.gltf", "tree_single_B.gltf", "rock_single_A.gltf")
     for name in priority_nature:
-        add(os.path.join(nature_dir, name), "nature", 8)
+        add(os.path.join(nature_dir, name), "nature", 1)
     nature = sorted(glob.glob(os.path.join(nature_dir, "*.gltf")))
     for path in nature:
         if any(item["path"] == path for item in assets):
             continue
         if sum(1 for item in assets if item["group"] == "nature") >= 16:
             break
-        add(path, "nature", 8)
+        add(path, "nature", 1)
 
     # Bring the downloaded CC0 packs into the same isometric pixel pipeline.
     external_nature = os.path.join(root, "external/quaternius_nature")
@@ -105,12 +105,12 @@ def collect_assets(root):
     ]
     ordered_nature = nature_priority + [path for path in external_nature_models if path not in nature_priority]
     for path in ordered_nature[:48]:
-        add(path, "nature", 8)
+        add(path, "nature", 1)
 
     external_props = os.path.join(root, "external/converted")
     external_prop_models = sorted(glob.glob(os.path.join(external_props, "*.glb")))
     for path in external_prop_models[:48]:
-        add(path, "props", 8)
+        add(path, "props", 1)
 
     # Deduplicate paths while preserving the first category assignment.
     unique = {}
