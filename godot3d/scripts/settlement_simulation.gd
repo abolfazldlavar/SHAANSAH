@@ -306,7 +306,10 @@ func load_game() -> bool:
 	if typeof(parsed) != TYPE_DICTIONARY: return false
 	resources = parsed.get("resources",resources)
 	buildings = parsed.get("buildings",buildings)
-	building_placements = parsed.get("building_placements",building_placements)
+	building_placements.clear()
+	for saved_placement in parsed.get("building_placements",[]):
+		if typeof(saved_placement) == TYPE_DICTIONARY:
+			building_placements.append(saved_placement)
 	workers = parsed.get("workers",workers)
 	army = parsed.get("army",army)
 	animals = parsed.get("animals",animals)
