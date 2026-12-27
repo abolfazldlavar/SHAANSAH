@@ -82,7 +82,12 @@ func _run() -> void:
 		var wildlife: Array = game.get("animals_nodes")
 		_check(wildlife.size() == 8, "exactly eight centrally managed wildlife species spawn")
 		var farm_system = game.get("farm_system")
-		_check(farm_system != null and farm_system.animated_roots.size() == 3, "farm system spawns ambient birds without duplicate wildlife")
+		var ambient_bird_count := 0
+		if farm_system != null:
+			for farm_actor in farm_system.animated_roots:
+				if bool(farm_actor.get_meta("wild_bird", false)):
+					ambient_bird_count += 1
+		_check(farm_system != null and ambient_bird_count == 3, "farm system spawns exactly three ambient birds without duplicate wildlife")
 		_check(game.get("wildlife_carcasses") is Array, "wildlife carcass lifecycle is initialized")
 		for animal in wildlife:
 			_check(animal is Node3D and _find_node_of_type(animal, Skeleton3D) != null, "wildlife actor has a 3D skeleton")

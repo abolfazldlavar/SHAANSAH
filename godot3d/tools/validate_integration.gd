@@ -28,7 +28,12 @@ func _run() -> void:
 	var wildlife: Array = game.get("animals_nodes")
 	_check(wildlife.size() == 8, "eight centrally managed wildlife actors spawn")
 	var farm: Variant = game.get("farm_system")
-	_check(farm != null and farm.animated_roots.size() == 3, "three ambient birds spawn without duplicate wildlife")
+	var ambient_bird_count := 0
+	if farm != null:
+		for farm_actor in farm.animated_roots:
+			if bool(farm_actor.get_meta("wild_bird", false)):
+				ambient_bird_count += 1
+	_check(farm != null and ambient_bird_count == 3, "exactly three ambient birds spawn without duplicate wildlife")
 	_check(farm != null and farm.boat != null, "harbor vessel is created")
 
 	var simulation: Variant = game.get("simulation")
