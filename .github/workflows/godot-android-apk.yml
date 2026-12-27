@@ -95,8 +95,23 @@ jobs:
           set -euo pipefail
           python3 -m pip install --user gdown==5.2.0
           mkdir -p godot3d/assets/external/quaternius_nature godot3d/assets/external/quaternius_survival
-          python3 -m gdown --remaining-ok --folder "https://drive.google.com/drive/folders/1IV3bXHzkNvuNWFHPi4KPx-G4ghuxIuT-?usp=sharing" -O godot3d/assets/external/quaternius_nature
-          python3 -m gdown --remaining-ok --folder "https://drive.google.com/drive/folders/1NKfC95GMWWJquy6rRzwFVkVDoZ_QP7K_?usp=sharing" -O godot3d/assets/external/quaternius_survival
+          download_drive_folder() {
+            local url="$1"
+            local destination="$2"
+            local minimum_files="$3"
+            if ! python3 -m gdown --remaining-ok --folder "$url" -O "$destination"; then
+              echo "::warning::Google Drive folder download was partial; checking usable files in $destination"
+            fi
+            local file_count
+            file_count="$(find "$destination" -type f | wc -l)"
+            echo "Downloaded files in $destination: $file_count"
+            if [ "$file_count" -lt "$minimum_files" ]; then
+              echo "::error::Too few files downloaded from $url ($file_count; expected at least $minimum_files)"
+              return 1
+            fi
+          }
+          download_drive_folder "https://drive.google.com/drive/folders/1IV3bXHzkNvuNWFHPi4KPx-G4ghuxIuT-?usp=sharing" godot3d/assets/external/quaternius_nature 20
+          download_drive_folder "https://drive.google.com/drive/folders/1NKfC95GMWWJquy6rRzwFVkVDoZ_QP7K_?usp=sharing" godot3d/assets/external/quaternius_survival 20
           find godot3d/assets/external -type f -name "*.zip" -print0 | while IFS= read -r -d '' archive; do
             destination="${archive%.zip}_extracted"
             mkdir -p "$destination"
