@@ -27,6 +27,7 @@ func _ready() -> void:
 	_noise.fractal_gain = 0.48
 	_build_heightfield()
 	_build_ocean()
+	_build_coastal_islets()
 	_build_river()
 	_build_mountain_landmarks()
 	_build_forest_belts()
@@ -102,10 +103,12 @@ func _build_heightfield() -> void:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
 	vertices.resize((GRID_CELLS + 1) * (GRID_CELLS + 1))
 	normals.resize(vertices.size())
 	colors.resize(vertices.size())
+	uvs.resize(vertices.size())
 	_heights.resize(vertices.size())
 	var step := WORLD_SIZE / float(GRID_CELLS)
 	for z in range(GRID_CELLS + 1):
@@ -121,7 +124,8 @@ func _build_heightfield() -> void:
 			var back_h := _height_formula(wx, wz - step)
 			var front_h := _height_formula(wx, wz + step)
 			normals[index] = Vector3(left_h - right_h, step * 2.0, back_h - front_h).normalized()
-			colors[index] = _terrain_color(wx, wz, h)
+			colors[index] = Color(float(_terrain_tile_id(wx, wz, h)) / 7.0, 0.0, 0.0, 1.0)
+			uvs[index] = Vector2(wx / 6.0, wz / 6.0)
 	for z in range(GRID_CELLS):
 		for x in range(GRID_CELLS):
 			var a := z * (GRID_CELLS + 1) + x
@@ -134,13 +138,30 @@ func _build_heightfield() -> void:
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var terrain_mesh := ArrayMesh.new()
 	terrain_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var terrain_material := StandardMaterial3D.new()
-	terrain_material.vertex_color_use_as_albedo = true
-	terrain_material.roughness = 1.0
-	terrain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var terrain_shader := Shader.new()
+	terrain_shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform sampler2D biome_atlas : source_color, filter_nearest, repeat_disable;
+varying float biome_id;
+void vertex() {
+	biome_id = COLOR.r;
+}
+void fragment() {
+	float tile_id = floor(biome_id * 7.0 + 0.5);
+	vec2 tile_uv = fract(UV);
+	vec2 atlas_uv = vec2((tile_id + tile_uv.x) / 8.0, tile_uv.y);
+	ALBEDO = texture(biome_atlas, atlas_uv).rgb;
+	ROUGHNESS = 0.98;
+}
+"""
+	var terrain_material := ShaderMaterial.new()
+	terrain_material.shader = terrain_shader
+	terrain_material.set_shader_parameter("biome_atlas", load("res://assets/world/biome_atlas.svg"))
 	var terrain := MeshInstance3D.new()
 	terrain.mesh = terrain_mesh
 	terrain.material_override = terrain_material
@@ -157,23 +178,15 @@ func _build_heightfield() -> void:
 	body.add_child(collision)
 	add_child(body)
 
-func _terrain_color(x: float, z: float, height: float) -> Color:
-	var variation := _noise.get_noise_2d(x * 0.42, z * 0.42) * 0.055
-	if Vector2(x - 68.0, z + 62.0).length() < 25.0:
-		return Color(0.20 + variation, 0.19 + variation, 0.17 + variation)
-	if height > 17.0:
-		return Color(0.78, 0.81, 0.79)
-	if height > 10.0:
-		return Color(0.39 + variation, 0.40 + variation, 0.38 + variation)
-	if height > 6.0:
-		return Color(0.34 + variation, 0.36 + variation, 0.30 + variation)
-	if x > 44.0 and z > 18.0:
-		return Color(0.24 + variation, 0.31 + variation, 0.21 + variation)
-	if x < -28.0 and z < 22.0:
-		return Color(0.16 + variation, 0.28 + variation, 0.15 + variation)
-	if height < SEA_LEVEL + 1.0:
-		return Color(0.58, 0.51, 0.36)
-	return Color(0.25 + variation, 0.39 + variation, 0.18 + variation)
+func _terrain_tile_id(x: float, z: float, height: float) -> int:
+	if Vector2(x - 68.0, z + 62.0).length() < 25.0: return 5
+	if height > 17.0: return 4
+	if height > 8.0: return 3
+	if Vector2(x, z).length() > 88.0: return 2
+	if x > 44.0 and z > 18.0: return 6
+	if x < -28.0 and z < 22.0: return 7
+	if _distance_to_river(Vector2(x, z)) < 8.0: return 1
+	return 0
 
 func _build_ocean() -> void:
 	var water := MeshInstance3D.new()
@@ -189,6 +202,41 @@ func _build_ocean() -> void:
 	water.material_override = material
 	water.name = "SurroundingOcean"
 	add_child(water)
+
+func _build_coastal_islets() -> void:
+	var locations := [Vector3(119.0,SEA_LEVEL,-42.0),Vector3(-124.0,SEA_LEVEL,-18.0),Vector3(28.0,SEA_LEVEL,126.0),Vector3(-58.0,SEA_LEVEL,119.0)]
+	for i in range(locations.size()):
+		var island := Node3D.new()
+		island.name = "CoastalIslet_%d" % i
+		island.position = locations[i]
+		add_child(island)
+		var rock := MeshInstance3D.new()
+		var rock_mesh := CylinderMesh.new()
+		rock_mesh.top_radius = 7.0 + float(i % 2)
+		rock_mesh.bottom_radius = 10.0 + float(i % 3)
+		rock_mesh.height = 5.0
+		rock.mesh = rock_mesh
+		rock.position.y = 2.5
+		rock.material_override = _material(Color(0.38,0.36,0.31))
+		island.add_child(rock)
+		var turf := MeshInstance3D.new()
+		var turf_mesh := CylinderMesh.new()
+		turf_mesh.top_radius = 7.0
+		turf_mesh.bottom_radius = 7.0
+		turf_mesh.height = 0.65
+		turf.mesh = turf_mesh
+		turf.position.y = 5.1
+		turf.material_override = _material(Color(0.25,0.39,0.18))
+		island.add_child(turf)
+		for tree_index in range(3):
+			var tree := MeshInstance3D.new()
+			var crown := ConeMesh.new()
+			crown.bottom_radius = 1.8
+			crown.height = 4.2
+			tree.mesh = crown
+			tree.position = Vector3(float(tree_index - 1) * 3.2,7.4,0.0)
+			tree.material_override = _material(Color(0.15,0.32,0.13))
+			island.add_child(tree)
 
 func _build_river() -> void:
 	for i in range(_river_points.size() - 1):
