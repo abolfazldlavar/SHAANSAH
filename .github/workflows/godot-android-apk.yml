@@ -2,11 +2,6 @@ name: Godot Android APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - migration/godot-3d
-    paths:
-      - .github/workflows/godot-android-apk.yml
 
 permissions:
   contents: read
@@ -82,7 +77,29 @@ jobs:
           printf "4.3.stable\n" > "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/version.txt"
           "$HOME/godot/godot" --version
 
-      - name: Configure Android SDK paths for Godot
+      - name: Install Blender and pixel sprite baking dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-pil
+
+      - name: Download CC0 Quaternius nature and survival asset packs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user gdown==5.2.0
+          mkdir -p godot3d/assets/external/quaternius_nature godot3d/assets/external/quaternius_survival
+          python3 -m gdown --folder "https://drive.google.com/drive/folders/1IV3bXHzkNvuNWFHPi4KPx-G4ghuxIuT-?usp=sharing" -O godot3d/assets/external/quaternius_nature
+          python3 -m gdown --folder "https://drive.google.com/drive/folders/1NKfC95GMWWJquy6rRzwFVkVDoZ_QP7K_?usp=sharing" -O godot3d/assets/external/quaternius_survival
+          find godot3d/assets/external/quaternius_nature -type f | wc -l
+          find godot3d/assets/external/quaternius_survival -type f | wc -l
+
+      - name: Convert Quaternius survival props to Godot-ready GLB
+        run: |
+          mkdir -p godot3d/assets/external/converted
+          blender --background --python godot3d/tools/convert_quaternius_assets.py -- --input-dir godot3d/assets/external/quaternius_survival --output-dir godot3d/assets/external/converted
+          test -s godot3d/assets/external/converted/manifest.json
+
+      - name: Import project and validate scripts
         run: |
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           mkdir -p "$HOME/.config/godot"
@@ -93,18 +110,18 @@ jobs:
           export/android/java_sdk_path = "$JAVA_HOME"
           EOF
 
-      - name: Import project and validate scripts
+      - name: Import downloaded assets and project resources
         run: |
           "$HOME/godot/godot" --headless --editor --path godot3d --quit
+
+      - name: Validate scripts and gameplay integration
+        run: |
+          "$HOME/godot/godot" --headless --path godot3d --quit-after 8
           "$HOME/godot/godot" --headless --path godot3d --quit-after 8
           "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_simulation.gd
           "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_assets.gd
           "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_integration.gd
 
-      - name: Install Blender and pixel sprite baking dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y blender python3-pil
 
       - name: Bake 3D source assets into isometric pixel sprite sheets
         run: |
