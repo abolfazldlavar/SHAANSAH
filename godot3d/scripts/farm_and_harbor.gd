@@ -3,6 +3,7 @@ extends Node3D
 ## These meshes are original project geometry; no external asset license is required.
 
 var animated_roots: Array[Node3D] = []
+var animated_limbs: Array[Node3D] = []
 var boat: Node3D
 var clock := 0.0
 
@@ -17,6 +18,8 @@ func _process(delta: float) -> void:
 		var base_y := float(actor.get_meta("base_y", actor.position.y))
 		actor.position.y = base_y + sin(clock * 2.0 + float(i) * 1.7) * 0.045
 		actor.rotation.y = float(actor.get_meta("base_rot", 0.0)) + sin(clock * 0.7 + float(i)) * 0.035
+	for i in range(animated_limbs.size()):
+		animated_limbs[i].rotation.x = sin(clock * 2.8 + float(i) * 1.15) * 0.28
 	if boat != null:
 		boat.position.y = -0.75 + sin(clock * 1.4) * 0.10
 		boat.rotation.z = sin(clock * 1.1) * 0.025
@@ -98,11 +101,15 @@ func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_
 		leg_color = Color(0.30, 0.25, 0.22)
 	for x in [-0.38, 0.38]:
 		for z in [-0.25, 0.25]:
+			var pivot := Node3D.new()
+			pivot.position = Vector3(x, 0.52, z) * size_value
+			root.add_child(pivot)
 			var leg := CylinderMesh.new()
 			leg.top_radius = 0.065 * size_value
 			leg.bottom_radius = 0.055 * size_value
 			leg.height = 0.52 * size_value
-			_mesh(root, leg, Vector3(x, 0.30, z) * size_value, Vector3.ONE, leg_color)
+			_mesh(pivot, leg, Vector3(0, -0.26 * size_value, 0), Vector3.ONE, leg_color)
+			animated_limbs.append(pivot)
 	if kind == "گاو":
 		_sphere(root, Vector3(-0.75, 0.74, 0) * size_value, Vector3(0.08, 0.28, 0.08) * size_value, accent)
 
