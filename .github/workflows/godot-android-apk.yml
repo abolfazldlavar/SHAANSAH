@@ -28,27 +28,48 @@ jobs:
           submodules: recursive
 
 
+      - name: Restore cached game assets
+        id: asset-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            godot3d/assets/wildlife
+            godot3d/assets/external/quaternius_nature
+            godot3d/assets/external/quaternius_survival
+            godot3d/assets/audio/source
+            godot3d/assets/audio/music
+          key: shaansah-asset-cache-v3-${{ runner.os }}
+          restore-keys: |
+            shaansah-asset-cache-v3-
+
       - name: Download CC0 rigged wildlife predators and prey
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p godot3d/assets/wildlife
-          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal006/Fox.glb" -o "godot3d/assets/wildlife/fox.glb"
-          test "$(stat -c%s godot3d/assets/wildlife/fox.glb)" -gt 10000
-          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal007/Dingo.glb" -o "godot3d/assets/wildlife/dingo.glb"
-          test "$(stat -c%s godot3d/assets/wildlife/dingo.glb)" -gt 10000
-          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal006/Lion.glb" -o "godot3d/assets/wildlife/lion.glb"
-          test "$(stat -c%s godot3d/assets/wildlife/lion.glb)" -gt 10000
-          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal012/WildBoar.glb" -o "godot3d/assets/wildlife/wild_boar.glb"
-          test "$(stat -c%s godot3d/assets/wildlife/wild_boar.glb)" -gt 10000
-          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal006/Hare.glb" -o "godot3d/assets/wildlife/hare.glb"
-          test "$(stat -c%s godot3d/assets/wildlife/hare.glb)" -gt 10000
-          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal011/SkullDeer.glb" -o "godot3d/assets/wildlife/deer.glb"
-          test "$(stat -c%s godot3d/assets/wildlife/deer.glb)" -gt 10000
-          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal012/SumatranTiger.glb" -o "godot3d/assets/wildlife/tiger.glb"
-          test "$(stat -c%s godot3d/assets/wildlife/tiger.glb)" -gt 10000
-          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animalB/Marmot.glb" -o "godot3d/assets/wildlife/marmot.glb"
-          test "$(stat -c%s godot3d/assets/wildlife/marmot.glb)" -gt 10000
+          download_model() {
+            local url="$1" destination="$2" tmp="${2}.part"
+            if [ -s "$destination" ] && [ "$(stat -c%s "$destination")" -gt 10000 ]; then
+              echo "Using cached wildlife model: $destination"
+              return 0
+            fi
+            rm -f "$tmp"
+            if timeout 100s curl --fail --location --connect-timeout 15 --max-time 90 --retry 2 --retry-all-errors "$url" -o "$tmp" && [ -s "$tmp" ] && [ "$(stat -c%s "$tmp")" -gt 10000 ]; then
+              mv "$tmp" "$destination"
+              echo "Wildlife model ready: $destination"
+            else
+              rm -f "$tmp"
+              echo "::warning::Wildlife model unavailable; game fallback will be used for $destination"
+            fi
+          }
+          download_model "https://gobkit.com/freebies/animal006/Fox.glb" godot3d/assets/wildlife/fox.glb
+          download_model "https://gobkit.com/freebies/animal007/Dingo.glb" godot3d/assets/wildlife/dingo.glb
+          download_model "https://gobkit.com/freebies/animal006/Lion.glb" godot3d/assets/wildlife/lion.glb
+          download_model "https://gobkit.com/freebies/animal012/WildBoar.glb" godot3d/assets/wildlife/wild_boar.glb
+          download_model "https://gobkit.com/freebies/animal006/Hare.glb" godot3d/assets/wildlife/hare.glb
+          download_model "https://gobkit.com/freebies/animal011/SkullDeer.glb" godot3d/assets/wildlife/deer.glb
+          download_model "https://gobkit.com/freebies/animal012/SumatranTiger.glb" godot3d/assets/wildlife/tiger.glb
+          download_model "https://gobkit.com/freebies/animalB/Marmot.glb" godot3d/assets/wildlife/marmot.glb
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -92,42 +113,51 @@ jobs:
       - name: Download CC0 Quaternius nature and survival asset packs
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           python3 -m pip install --user gdown==5.2.0
           mkdir -p godot3d/assets/external/quaternius_nature godot3d/assets/external/quaternius_survival
+          mkdir -p godot3d/assets/audio/source godot3d/assets/audio/music
           download_drive_folder() {
-            local url="$1"
-            local destination="$2"
-            local minimum_files="$3"
-            if ! python3 -m gdown --remaining-ok --folder "$url" -O "$destination"; then
-              echo "::warning::Google Drive folder download was partial; checking usable files in $destination"
-            fi
-            local file_count
-            file_count="$(find "$destination" -type f | wc -l)"
-            echo "Downloaded files in $destination: $file_count"
-            if [ "$file_count" -lt "$minimum_files" ]; then
-              echo "::error::Too few files downloaded from $url ($file_count; expected at least $minimum_files)"
-              return 1
-            fi
+            local url="$1" destination="$2" minimum_files="$3"
+            local attempt file_count
+            for attempt in 1 2; do
+              file_count="$(find "$destination" -type f | wc -l)"
+              if [ "$file_count" -ge "$minimum_files" ]; then
+                echo "Using cached asset pack $destination ($file_count files)"
+                return 0
+              fi
+              echo "Google Drive attempt $attempt/2: $destination"
+              timeout 5m python3 -m gdown --remaining-ok --folder "$url" -O "$destination" || echo "::warning::Drive download attempt $attempt timed out or was partial"
+              file_count="$(find "$destination" -type f | wc -l)"
+              echo "Files currently available in $destination: $file_count"
+              [ "$file_count" -ge "$minimum_files" ] && return 0
+              sleep 5
+            done
+            echo "::warning::Asset pack incomplete after retries; retaining every downloaded file and using built-in game assets for missing content: $destination"
+            return 0
           }
           download_drive_folder "https://drive.google.com/drive/folders/1IV3bXHzkNvuNWFHPi4KPx-G4ghuxIuT-?usp=sharing" godot3d/assets/external/quaternius_nature 20
           download_drive_folder "https://drive.google.com/drive/folders/1NKfC95GMWWJquy6rRzwFVkVDoZ_QP7K_?usp=sharing" godot3d/assets/external/quaternius_survival 20
+
           find godot3d/assets/external -type f -name "*.zip" -print0 | while IFS= read -r -d '' archive; do
             destination="${archive%.zip}_extracted"
             mkdir -p "$destination"
-            unzip -oq "$archive" -d "$destination"
+            unzip -oq "$archive" -d "$destination" || echo "::warning::Could not extract optional archive $archive"
           done
-          find godot3d/assets/external/quaternius_nature -type f | wc -l
-          mkdir -p godot3d/assets/audio/source godot3d/assets/audio/music
+
           download_optional_zip() {
-            local url="$1"
-            local destination="$2"
-            echo "Downloading optional CC0 audio pack: $url"
-            if curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 "$url" -o "$destination" && unzip -tq "$destination" >/dev/null 2>&1; then
+            local url="$1" destination="$2" tmp="${2}.part"
+            if [ -s "$destination" ] && unzip -tq "$destination" >/dev/null 2>&1; then
+              echo "Using cached audio pack: $destination"
+              return 0
+            fi
+            rm -f "$tmp"
+            if timeout 100s curl --fail --location --connect-timeout 15 --max-time 90 --retry 2 --retry-all-errors "$url" -o "$tmp" && unzip -tq "$tmp" >/dev/null 2>&1; then
+              mv "$tmp" "$destination"
               echo "Audio pack verified: $destination"
             else
-              echo "::warning::Audio pack unavailable or invalid; continuing without $destination"
-              rm -f "$destination"
+              rm -f "$tmp"
+              echo "::warning::Audio pack unavailable; continuing with existing audio and built-in fallback: $destination"
             fi
           }
           download_optional_zip "https://kenney.nl/media/pages/assets/ui-audio/490d233f68-1677590494/kenney_ui-audio.zip" godot3d/assets/audio/source/ui-audio.zip
@@ -135,26 +165,52 @@ jobs:
           download_optional_zip "https://kenney.nl/media/pages/assets/impact-sounds/87b4ddecda-1677589768/kenney_impact-sounds.zip" godot3d/assets/audio/source/impact-sounds.zip
           download_optional_zip "https://kenney.nl/media/pages/assets/rpg-audio/8e99002d76-1677590336/kenney_rpg-audio.zip" godot3d/assets/audio/source/rpg-audio.zip
           download_optional_zip "https://kenney.nl/media/pages/assets/music-jingles/f37e530b9e-1677590399/kenney_music-jingles.zip" godot3d/assets/audio/source/music-jingles.zip
-          curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 "https://bit.ly/3cm9b82" -o /tmp/medieval_exploration.mp3 || true
-          if [ -s /tmp/medieval_exploration.mp3 ] && file /tmp/medieval_exploration.mp3 2>/dev/null | grep -Eqi "MPEG|audio"; then
-            cp /tmp/medieval_exploration.mp3 godot3d/assets/audio/music/medieval_exploration.mp3
+
+          if [ ! -s godot3d/assets/audio/music/medieval_exploration.mp3 ]; then
+            timeout 100s curl --fail --location --connect-timeout 15 --max-time 90 --retry 1 --retry-all-errors "https://bit.ly/3cm9b82" -o /tmp/medieval_exploration.mp3 || true
+            if [ -s /tmp/medieval_exploration.mp3 ] && file /tmp/medieval_exploration.mp3 2>/dev/null | grep -Eqi "MPEG|audio"; then
+              cp /tmp/medieval_exploration.mp3 godot3d/assets/audio/music/medieval_exploration.mp3
+            fi
           fi
-          curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 "https://sfxmint.com/dl/battlefield-ambience-02.mp3" -o /tmp/battlefield_ambience.mp3 || true
-          if [ -s /tmp/battlefield_ambience.mp3 ] && file /tmp/battlefield_ambience.mp3 2>/dev/null | grep -Eqi "MPEG|audio"; then
-            cp /tmp/battlefield_ambience.mp3 godot3d/assets/audio/music/battlefield_ambience.mp3
+          if [ ! -s godot3d/assets/audio/music/battlefield_ambience.mp3 ]; then
+            timeout 100s curl --fail --location --connect-timeout 15 --max-time 90 --retry 1 --retry-all-errors "https://sfxmint.com/dl/battlefield-ambience-02.mp3" -o /tmp/battlefield_ambience.mp3 || true
+            if [ -s /tmp/battlefield_ambience.mp3 ] && file /tmp/battlefield_ambience.mp3 2>/dev/null | grep -Eqi "MPEG|audio"; then
+              cp /tmp/battlefield_ambience.mp3 godot3d/assets/audio/music/battlefield_ambience.mp3
+            fi
           fi
           find godot3d/assets/audio/source -name "*.zip" -print0 | while IFS= read -r -d '' archive; do
-            unzip -oq "$archive" -d "${archive%.zip}_extracted"
+            unzip -oq "$archive" -d "${archive%.zip}_extracted" || echo "::warning::Could not extract optional audio archive $archive"
           done
           python3 godot3d/tools/build_audio_manifest.py --input-dir godot3d/assets/audio --output godot3d/assets/audio/audio_manifest.json
-          find godot3d/assets/audio -type f | wc -l
-          find godot3d/assets/external/quaternius_survival -type f | wc -l
+          echo "Nature files: $(find godot3d/assets/external/quaternius_nature -type f | wc -l)"
+          echo "Survival files: $(find godot3d/assets/external/quaternius_survival -type f | wc -l)"
+          echo "Audio files: $(find godot3d/assets/audio -type f | wc -l)"
+
+      - name: Save downloaded asset cache
+        if: always() && steps.asset-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            godot3d/assets/wildlife
+            godot3d/assets/external/quaternius_nature
+            godot3d/assets/external/quaternius_survival
+            godot3d/assets/audio/source
+            godot3d/assets/audio/music
+          key: shaansah-asset-cache-v3-${{ runner.os }}
 
       - name: Convert Quaternius survival props to Godot-ready GLB
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p godot3d/assets/external/converted
-          blender --background --python godot3d/tools/convert_quaternius_assets.py -- --input-dir godot3d/assets/external/quaternius_survival --output-dir godot3d/assets/external/converted
-          test -s godot3d/assets/external/converted/manifest.json
+          source_count="$(find godot3d/assets/external/quaternius_survival -type f \\( -iname '*.fbx' -o -iname '*.obj' \\) | wc -l)"
+          if [ "$source_count" -ge 10 ]; then
+            blender --background --python godot3d/tools/convert_quaternius_assets.py -- --input-dir godot3d/assets/external/quaternius_survival --output-dir godot3d/assets/external/converted
+            test -s godot3d/assets/external/converted/manifest.json
+          else
+            echo "::warning::Only $source_count survival models available; skipping external conversion and retaining built-in survival props."
+            printf '{"format":"SHAANSAH_EXTERNAL_ASSETS_V1","source_pack":"Quaternius Survival Pack","license":"CC0-1.0","converted":0,"failed":0,"assets":[],"errors":[]}' > godot3d/assets/external/converted/manifest.json
+          fi
 
       - name: Configure Android SDK paths for Godot
         run: |
