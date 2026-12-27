@@ -422,7 +422,7 @@ class GameSimulation(
         var count = 0
         for (i in world.units.indices) {
             val u = world.units[i]
-            val shouldSelect = u.faction == Faction.PLAYER && u.type != UnitType.WORKER
+            val shouldSelect = u.faction == Faction.PLAYER && u.type != UnitType.WORKER && u.embarkedOnShipId < 0
             world.units[i] = u.copy(isSelected = shouldSelect)
             if (shouldSelect) count++
         }
@@ -502,7 +502,8 @@ class GameSimulation(
                     order = OrderType.MOVE, isSelected = false
                 )
             }
-            world.units[selectedIndices.first()] = ship.copy(isSelected = true)
+            val shipIndex = world.units.indexOfFirst { it.id == ship.id }
+            if (shipIndex >= 0) world.units[shipIndex] = ship.copy(isSelected = true)
             showStatus("\${passengers.size} نیرو در ساحل پیاده شدند.", 3f)
             spawnParticles(shore.first + 0.5f, shore.second + 0.5f, 10, ParticleKind.DUST, Color.rgb(205, 185, 145))
             onSoundEvent?.invoke(SoundEvent.UI_CLICK)
