@@ -76,6 +76,20 @@ jobs:
           "$HOME/godot/godot" --headless --editor --path godot3d --quit
           "$HOME/godot/godot" --headless --path godot3d --quit-after 8
 
+      - name: Capture rendered game preview
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1 libgl1-mesa-dri
+          mkdir -p artifacts
+          timeout 90s xvfb-run -a "$HOME/godot/godot" --path godot3d --display-driver x11 --rendering-driver opengl3 --resolution 1280x720 --script res://tools/capture_preview.gd
+      - name: Upload rendered preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shahanshah-rendered-preview
+          path: artifacts/shahanshah-preview.png
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Generate temporary Android debug keystore
         run: |
           mkdir -p godot3d/.godot

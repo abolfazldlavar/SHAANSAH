@@ -101,8 +101,9 @@ func _build_world() -> void:
 	# Expanded 180x180 island and broad surrounding water.
 	_box(self, Vector3(180, 1.0, 180), Vector3(0, -0.55, 0), Color(0.34, 0.56, 0.30))
 	var water := _box(self, Vector3(260, 0.35, 260), Vector3(0, -1.2, 0), Color(0.13, 0.39, 0.59))
-	water.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water.material_override.albedo_color.a = 0.94
+	var water_material := _mat(Color(0.13, 0.39, 0.59, 0.94))
+	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	water.material_override = water_material
 	var castle := _add_asset(KAYKIT + "buildings/green/building_castle_green.gltf", Vector3.ZERO, 2.2)
 	if castle == null:
 		_box(self, Vector3(8, 6, 8), Vector3(0, 3, 0), Color(0.66, 0.63, 0.56))
