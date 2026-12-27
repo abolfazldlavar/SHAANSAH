@@ -74,6 +74,8 @@ func play_music(category: String = "exploration") -> void:
 	if path.is_empty():
 		path = MUSIC_PATH
 	var stream := load(path) as AudioStream
+	if stream == null and category == "battle":
+		stream = load(MUSIC_PATH) as AudioStream
 	if stream == null:
 		return
 	music_player.stream = stream
