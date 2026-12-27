@@ -31,6 +31,7 @@ func _ready() -> void:
 	_build_ocean()
 	_build_coastal_islets()
 	_build_river()
+	_build_roads_and_bridges()
 	_build_mountain_landmarks()
 	_build_forest_belts()
 	_build_biome_flora()
@@ -289,6 +290,46 @@ func _build_waterfall(base: Vector3) -> void:
 	pool.position = Vector3(base.x, get_height_at(base.x, base.z) + 0.2, base.z + 7.0)
 	pool.material_override = _water_material()
 	add_child(pool)
+
+func _build_roads_and_bridges() -> void:
+	var routes := [
+		[Vector2(0.0,0.0),Vector2(8.0,18.0),Vector2(22.0,62.0)],
+		[Vector2(-4.0,-2.0),Vector2(-28.0,-8.0),Vector2(-48.0,-8.0)],
+		[Vector2(5.0,-4.0),Vector2(34.0,-28.0),Vector2(58.0,-48.0)],
+		[Vector2(4.0,6.0),Vector2(38.0,24.0),Vector2(72.0,48.0)]
+	]
+	for route in routes:
+		for i in range(route.size()-1):
+			var a: Vector2 = route[i]
+			var b: Vector2 = route[i+1]
+			var mid := (a+b)*0.5
+			var segment := MeshInstance3D.new()
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(a.distance_to(b)+1.0,0.16,2.1)
+			segment.mesh = mesh
+			segment.position = Vector3(mid.x,(get_height_at(a.x,a.y)+get_height_at(b.x,b.y))*0.5+0.12,mid.y)
+			segment.rotation.y = -atan2(b.y-a.y,b.x-a.x)
+			segment.material_override = _material(Color(0.47,0.37,0.25))
+			add_child(segment)
+	var bridge := MeshInstance3D.new()
+	var deck := BoxMesh.new()
+	deck.size = Vector3(12.0,0.55,6.2)
+	bridge.mesh = deck
+	bridge.position = Vector3(4.0,get_height_at(4.0,9.0)+1.0,9.0)
+	bridge.rotation.y = -atan2(15.0,25.0) + PI * 0.5
+	bridge.material_override = _material(Color(0.36,0.24,0.14))
+	add_child(bridge)
+	for x in [-4.5,4.5]:
+		for z in [-2.0,2.0]:
+			var pier := MeshInstance3D.new()
+			var pier_mesh := CylinderMesh.new()
+			pier_mesh.top_radius = 0.48
+			pier_mesh.bottom_radius = 0.62
+			pier_mesh.height = 2.2
+			pier.mesh = pier_mesh
+			pier.position = bridge.position + Vector3(x,-1.25,z)
+			pier.material_override = _material(Color(0.38,0.38,0.35))
+			add_child(pier)
 
 func _build_mountain_landmarks() -> void:
 	_add_volcano(Vector3(68.0, get_height_at(68.0, -62.0), -62.0))

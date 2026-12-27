@@ -1133,6 +1133,14 @@ func _process_combat(delta: float) -> void:
 		else:
 			var defeat_result: Dictionary = simulation.resolve_battle_result(false, 30 + battle_wave * 5)
 			combat_message = "نیروهای مدافع شکست خوردند؛ %s" % str(defeat_result.get("message",""))
+			if active_encounter_index >= 0:
+				var sites: Array = world_generator.get("encounter_sites")
+				if active_encounter_index < sites.size():
+					var failed_site: Dictionary = sites[active_encounter_index]
+					failed_site["triggered"] = false
+					sites[active_encounter_index] = failed_site
+					world_generator.set("encounter_sites",sites)
+				active_encounter_index = -1
 		if catalog_status != null:
 			catalog_status.text = combat_message
 	_refresh_hud()
