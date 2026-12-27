@@ -1,0 +1,7 @@
+RPG Pixel Pack artwork by Jaineil Rana (JaKing)
+Source: https://github.com/JaiGod/rpg-pixel-pack
+License: CC0 1.0 Universal (Public Domain Dedication)
+
+The imported PNG artwork in this project is CC0. It may be used, modified, copied and distributed, including in commercial games, without asking permission or providing attribution. Credit is appreciated but not required.
+
+This notice applies only to the imported art assets, not to unrelated game code or artwork.
