@@ -788,7 +788,7 @@ func _build_build_panel() -> void:
 		v.add_child(b)
 	var place := Button.new()
 	place.text = "قرار دادن ساختمان انتخاب‌شده"
-	place.pressed.connect(_place_selected_building)
+	place.pressed.connect(_begin_building_placement)
 	v.add_child(place)
 	build_panel.visible = false
 
