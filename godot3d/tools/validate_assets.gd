@@ -79,7 +79,12 @@ func _run() -> void:
 		var game := main_scene.instantiate()
 		root.add_child(game)
 		await process_frame
-		var wildlife: Array = game.get("animals_nodes")
+		var wildlife_value: Variant = game.get("animals_nodes")
+		var wildlife: Array = []
+		if wildlife_value is Array:
+			wildlife = wildlife_value
+		else:
+			_check(false, "wildlife node registry is available as an Array")
 		_check(wildlife.size() == 8, "exactly eight centrally managed wildlife species spawn")
 		var farm_system = game.get("farm_system")
 		var ambient_bird_count := 0

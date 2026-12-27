@@ -1541,8 +1541,13 @@ func _add_wildlife_pick_area(animal: Node3D) -> void:
 	area.input_event.connect(_on_wildlife_input_event.bind(animal))
 
 func _on_wildlife_input_event(_camera: Node, event: InputEvent, _event_position: Vector3, _normal: Vector3, _shape_idx: int, animal: Node3D) -> void:
-	var pressed := event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
-	pressed = pressed or (event is InputEventScreenTouch and event.pressed)
+	var pressed: bool = false
+	if event is InputEventMouseButton:
+		var mouse_event := event as InputEventMouseButton
+		pressed = mouse_event.button_index == MOUSE_BUTTON_LEFT and mouse_event.pressed
+	elif event is InputEventScreenTouch:
+		var touch_event := event as InputEventScreenTouch
+		pressed = touch_event.pressed
 	if not pressed:
 		return
 	var message := _hunt_wildlife_animal(animal)
