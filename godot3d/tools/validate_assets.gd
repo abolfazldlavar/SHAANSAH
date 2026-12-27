@@ -29,8 +29,6 @@ func _run() -> void:
 		"res://assets/farm_animals/Horse.fbx",
 		"res://assets/farm_animals/Pig.fbx",
 		"res://assets/farm_animals/Sheep.fbx",
-		"res://assets/birds/chicken.glb",
-		"res://assets/birds/hooded_crow.glb",
 		"res://assets/wildlife/fox.glb",
 		"res://assets/wildlife/dingo.glb",
 		"res://assets/wildlife/lion.glb",
@@ -66,11 +64,6 @@ func _run() -> void:
 					_check(all_names.contains("walk"), "wildlife walk clip: " + path)
 					_check(all_names.contains("attack"), "wildlife attack clip: " + path)
 					_check(all_names.contains("dead"), "wildlife death clip: " + path)
-				if path.contains("/birds/"):
-					var names := PackedStringArray(player.get_animation_list())
-					var all_names := " ".join(names).to_lower()
-					_check(all_names.contains("idle"), "bird idle clip: " + path)
-					_check(all_names.contains("walk") or all_names.contains("fly") or all_names.contains("run"), "bird locomotion/flight clip: " + path)
 			instance.free()
 
 	var main_scene := load("res://scenes/main.tscn") as PackedScene

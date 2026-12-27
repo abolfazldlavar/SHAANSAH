@@ -11,7 +11,7 @@ var wander_speeds: Array[float] = []
 var managed_livestock: Dictionary = {}
 var animal_animation_players: Array[AnimationPlayer] = []
 var animal_animation_names: Array[String] = []
-const FARM_ANIMAL_ASSETS := {"گاو":"res://assets/farm_animals/Cow.fbx", "گوسفند":"res://assets/farm_animals/Sheep.fbx", "خوک":"res://assets/farm_animals/Pig.fbx", "اسب":"res://assets/farm_animals/Horse.fbx", "مرغ":"res://assets/birds/chicken.glb", "کلاغ":"res://assets/birds/hooded_crow.glb"}
+const FARM_ANIMAL_ASSETS := {"گاو":"res://assets/farm_animals/Cow.fbx", "گوسفند":"res://assets/farm_animals/Sheep.fbx", "خوک":"res://assets/farm_animals/Pig.fbx", "اسب":"res://assets/farm_animals/Horse.fbx"}
 var active_ship_count := 0
 var ship_destination := Vector3.ZERO
 var ship_route_active := false
@@ -148,6 +148,14 @@ func spawn_animal(kind: String, pos: Vector3) -> Node3D:
 			coat = Color(0.48,0.27,0.16)
 			accent = Color(0.16,0.11,0.09)
 			size_value = 0.92
+		"کلاغ":
+			coat = Color(0.075,0.085,0.11)
+			accent = Color(0.025,0.03,0.04)
+			size_value = 0.72
+		"مرغ":
+			coat = Color(0.82,0.76,0.61)
+			accent = Color(0.82,0.31,0.12)
+			size_value = 0.52
 		_:
 			return null
 	_spawn_animal(kind,pos,coat,accent,size_value)
@@ -293,7 +301,7 @@ func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_
 	var body_scale := Vector3(0.72, 0.48, 0.43) * size_value
 	if kind == "گوسفند":
 		body_scale = Vector3(0.72, 0.60, 0.48) * size_value
-	if kind == "مرغ":
+	if kind == "مرغ" or kind == "کلاغ":
 		body_scale = Vector3(0.43, 0.42, 0.36) * size_value
 	_sphere(root, Vector3(0, 0.82 * size_value, 0), body_scale, coat)
 
@@ -305,14 +313,14 @@ func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_
 	var head_pos := Vector3(0.53, 1.02, -0.04) * size_value
 	if kind == "اسب":
 		head_pos = Vector3(0.57, 1.35, -0.02) * size_value
-	if kind == "مرغ":
+	if kind == "مرغ" or kind == "کلاغ":
 		head_pos = Vector3(0.28, 1.0, -0.02) * size_value
 	var head_size := Vector3(0.30, 0.30, 0.29)
 	if kind == "اسب":
 		head_size = Vector3(0.27, 0.34, 0.25)
 	elif kind == "خوک":
 		head_size = Vector3(0.34, 0.30, 0.31)
-	elif kind == "مرغ":
+	elif kind == "مرغ" or kind == "کلاغ":
 		head_size = Vector3(0.23, 0.24, 0.22)
 	_sphere(root, head_pos, head_size * size_value, coat)
 	# Face details: muzzle, paired eyes and ears give each animal a readable silhouette.
@@ -322,6 +330,13 @@ func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_
 	elif kind == "خوک":
 		muzzle_color = Color(0.94, 0.57, 0.58)
 	_sphere(root, head_pos + Vector3(0.18, -0.12, 0) * size_value, Vector3(0.18, 0.13, 0.22) * size_value, muzzle_color)
+	if kind == "کلاغ" or kind == "مرغ":
+		_sphere(root, head_pos + Vector3(0.22, -0.10, 0) * size_value, Vector3(0.22, 0.075, 0.075) * size_value, accent)
+		for side in [-1.0, 1.0]:
+			var wing := _cube(root, Vector3(-0.02, 0.86 * size_value, side * 0.30 * size_value), Vector3(0.48, 0.075, 0.25) * size_value, coat)
+			wing.rotation.x = side * 0.12
+			animated_limbs.append(wing)
+		_sphere(root, Vector3(-0.48 * size_value, 0.80 * size_value, 0), Vector3(0.25, 0.10, 0.12) * size_value, coat)
 	for side in [-1.0, 1.0]:
 		_sphere(root, head_pos + Vector3(0.08, 0.07, side * 0.135) * size_value, Vector3(0.045, 0.05, 0.035) * size_value, Color(0.08, 0.07, 0.06))
 		var ear_color := accent if kind != "گوسفند" else coat

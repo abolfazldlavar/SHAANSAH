@@ -23,15 +23,6 @@ jobs:
           submodules: recursive
 
 
-      - name: Download pinned rigged bird assets
-        shell: bash
-        run: |
-          mkdir -p godot3d/assets/birds
-          curl --fail --location --retry 4 --retry-delay 2 "https://models.codelove.in/library/q-cute-monsters/chicken.glb" -o godot3d/assets/birds/chicken.glb
-          curl --fail --location --retry 4 --retry-delay 2 "https://tevy.dev/models/hooded-crow/v1/lod0.glb" -o godot3d/assets/birds/hooded_crow.glb
-          test "$(stat -c%s godot3d/assets/birds/chicken.glb)" -gt 10000
-          test "$(stat -c%s godot3d/assets/birds/hooded_crow.glb)" -gt 100000
-
       - name: Download CC0 rigged wildlife predators and prey
         shell: bash
         run: |
