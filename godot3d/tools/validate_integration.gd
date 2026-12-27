@@ -27,12 +27,12 @@ func _run() -> void:
 
 	var wildlife: Array = game.get("animals_nodes")
 	_check(wildlife.size() == 8, "eight centrally managed wildlife actors spawn")
-	var farm = game.get("farm_system")
+	var farm: Variant = game.get("farm_system")
 	_check(farm != null and farm.animated_roots.size() == 3, "three ambient birds spawn without duplicate wildlife")
 	_check(farm != null and farm.boat != null, "harbor vessel is created")
 
-	var simulation = game.get("simulation")
-	var systems = game.get("kingdom_systems")
+	var simulation: Variant = game.get("simulation")
+	var systems: Variant = game.get("kingdom_systems")
 	_check(simulation != null and systems != null, "economy and kingdom systems initialize")
 	if simulation != null and systems != null and wildlife.size() == 8:
 		simulation.resources["tools"] = 2
@@ -55,6 +55,23 @@ func _run() -> void:
 			if bool(unit.get_meta("is_soldier", false)):
 				soldiers += 1
 		_check(soldiers >= 7, "demo garrison exposes controllable soldiers")
+		var battle_message: String = game._start_raid_battle()
+		_check(game.battle_active and not battle_message.is_empty(), "raid battle spawns a live enemy wave")
+		var test_soldier: Node3D = null
+		var test_enemy: Node3D = null
+		for unit in game.unit_nodes:
+			if bool(unit.get_meta("is_enemy", false)) and test_enemy == null:
+				test_enemy = unit
+			elif bool(unit.get_meta("is_soldier", false)) and test_soldier == null:
+				test_soldier = unit
+		if test_soldier != null and test_enemy != null:
+			test_enemy.position = test_soldier.position + Vector3(1.0, 0.0, 0.0)
+			test_enemy.set_meta("health", 1.0)
+			test_soldier.set_meta("attack_clock", 0.0)
+			game._process_combat(0.1)
+			_check(bool(test_enemy.get_meta("dead", false)), "soldier attacks and defeats an adjacent enemy")
+		else:
+			_check(false, "battle exposes both friendly and hostile actors")
 
 		simulation.buildings["بندر و اسکله"] = 1
 		simulation.ships = 1
@@ -68,7 +85,7 @@ func _run() -> void:
 		_check(farm.boat.position.distance_to(farm.island_destinations["جزیره زمرد"]) < 2.0, "ship reaches island destination")
 		_check(bool(farm.island_nodes["جزیره زمرد"].visible), "destination island is revealed")
 
-	var fleet_sim = load("res://scripts/settlement_simulation.gd").new()
+	var fleet_sim: Variant = load("res://scripts/settlement_simulation.gd").new()
 	root.add_child(fleet_sim)
 	fleet_sim.buildings["بندر و اسکله"] = 1
 	fleet_sim.resources["wood"] = 150

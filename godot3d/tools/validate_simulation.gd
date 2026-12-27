@@ -38,6 +38,7 @@ func _run() -> void:
 	_check(sim.build_structure("بندر و اسکله"), "harbor construction")
 	_check(sim.build_ship(), "ship requires and consumes resources with harbor")
 	sim.resources["iron"] = 20
+	sim.gather_wood(80)
 	_check(sim.build_special_ship("ماهیگیری"), "fishing vessel requires harbor and resources")
 	_check(sim.build_special_ship("جنگی"), "warship requires harbor and resources")
 	_check(int(sim.ship_types.get("ماهیگیری", 0)) == 1 and int(sim.ship_types.get("جنگی", 0)) == 1, "specialized fleet roster updates")
@@ -86,8 +87,9 @@ func _run() -> void:
 	sim._produce_resources()
 	_check(int(sim.resources.iron) <= 10, "miner output is consumed by the smith production chain")
 	_check(int(sim.resources.tools) > 0 or int(sim.resources.weapons) > 0, "blacksmith crafting chain")
+	sim.ship_types["جنگی"] = 1
 	var raid_result: Dictionary = sim.resolve_raid(1)
-	_check(bool(raid_result.get("success",false)), "garrison repels weak raid")
+	_check(bool(raid_result.get("success",false)), "garrison and warship repel weak raid")
 	_check(sim.raid_cooldown_days == 5, "raid cooldown starts")
 	sim.queue_free()
 
