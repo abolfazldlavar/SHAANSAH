@@ -294,17 +294,47 @@ class SpriteSheetBank {
         val p = Paint().apply { isAntiAlias = false }
 
         val bannerColor = if (faction == Faction.PLAYER) {
-            if (era == HistoricalEra.ACHAEMENID) 0xFFB83232.toInt() else 0xFF1D9A9E.toInt()
+            when (era) {
+                HistoricalEra.ACHAEMENID -> 0xFFB83232.toInt()
+                HistoricalEra.SASSANID -> 0xFF1D9A9E.toInt()
+                HistoricalEra.PARTHIAN -> 0xFF9E2A2B.toInt()
+                HistoricalEra.MEDIAN -> 0xFF1F7A53.toInt()
+                HistoricalEra.ELAMITE -> 0xFF265399.toInt()
+            }
         } else {
             0xFF3B2447.toInt() // Dark rival faction purple-crimson
         }
         val accentGold = if (faction == Faction.PLAYER) 0xFFE6B33E.toInt() else 0xFFD9534F.toInt()
-        val stoneBase = if (era == HistoricalEra.ACHAEMENID) 0xFFD9BF93.toInt() else 0xFFC2B7A3.toInt()
-        val stoneDark = if (era == HistoricalEra.ACHAEMENID) 0xFFA68B5F.toInt() else 0xFF8C8270.toInt()
-        val stoneLight = if (era == HistoricalEra.ACHAEMENID) 0xFFEDD9B4.toInt() else 0xFFDED5C3.toInt()
+        val stoneBase = when (era) {
+            HistoricalEra.ACHAEMENID -> 0xFFD9BF93.toInt()
+            HistoricalEra.SASSANID -> 0xFFC2B7A3.toInt()
+            HistoricalEra.PARTHIAN -> 0xFFC9A18A.toInt()
+            HistoricalEra.MEDIAN -> 0xFFB8C6A0.toInt()
+            HistoricalEra.ELAMITE -> 0xFFD5B47A.toInt()
+        }
+        val stoneDark = when (era) {
+            HistoricalEra.ACHAEMENID -> 0xFFA68B5F.toInt()
+            HistoricalEra.SASSANID -> 0xFF8C8270.toInt()
+            HistoricalEra.PARTHIAN -> 0xFF80584B.toInt()
+            HistoricalEra.MEDIAN -> 0xFF64785C.toInt()
+            HistoricalEra.ELAMITE -> 0xFF89652F.toInt()
+        }
+        val stoneLight = when (era) {
+            HistoricalEra.ACHAEMENID -> 0xFFEDD9B4.toInt()
+            HistoricalEra.SASSANID -> 0xFFDED5C3.toInt()
+            HistoricalEra.PARTHIAN -> 0xFFE8C5AD.toInt()
+            HistoricalEra.MEDIAN -> 0xFFDDE7CB.toInt()
+            HistoricalEra.ELAMITE -> 0xFFF1D9A4.toInt()
+        }
         val woodDark = 0xFF633E22.toInt()
         val woodMid = 0xFF8C5B32.toInt()
-        val domeColor = if (era == HistoricalEra.SASSANID) 0xFF1D9A9E.toInt() else 0xFFB83232.toInt()
+        val domeColor = when (era) {
+            HistoricalEra.ACHAEMENID -> 0xFFB83232.toInt()
+            HistoricalEra.SASSANID -> 0xFF1D9A9E.toInt()
+            HistoricalEra.PARTHIAN -> 0xFF9E2A2B.toInt()
+            HistoricalEra.MEDIAN -> 0xFF1F7A53.toInt()
+            HistoricalEra.ELAMITE -> 0xFF265399.toInt()
+        }
         val outline = 0xFF2B2018.toInt()
 
         // Ground shadow
@@ -459,8 +489,8 @@ class SpriteSheetBank {
                 // Arrow slit & brazier fire glow
                 px(c, p, 9, 9, 2, 4, outline)
                 px(c, p, 5, 6, 10, 2, bannerColor)
-                if (era == HistoricalEra.SASSANID) {
-                    px(c, p, 6, 13, 8, 2, 0xFF1D9A9E.toInt()) // turquoise tile trim
+                if (era != HistoricalEra.ACHAEMENID) {
+                    px(c, p, 6, 13, 8, 2, domeColor) // era-specific colored tile trim
                 }
             }
             BuildingType.WALL -> {
@@ -561,7 +591,13 @@ class SpriteSheetBank {
         val p = Paint().apply { isAntiAlias = false }
 
         val mainColor = if (faction == Faction.PLAYER) {
-            if (era == HistoricalEra.ACHAEMENID) 0xFFC63939.toInt() else 0xFF1B8A91.toInt()
+            when (era) {
+                HistoricalEra.ACHAEMENID -> 0xFFC63939.toInt()
+                HistoricalEra.SASSANID -> 0xFF1B8A91.toInt()
+                HistoricalEra.PARTHIAN -> 0xFF9E2A2B.toInt()
+                HistoricalEra.MEDIAN -> 0xFF1F7A53.toInt()
+                HistoricalEra.ELAMITE -> 0xFF265399.toInt()
+            }
         } else {
             0xFF5A2A66.toInt()
         }
