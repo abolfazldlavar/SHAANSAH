@@ -20,8 +20,10 @@ var points_of_interest: Array[Dictionary] = []
 var resource_nodes: Array[Dictionary] = []
 var encounter_sites: Array[Dictionary] = []
 var biome_counts: Dictionary = {}
+var external_asset_paths: Array[String] = []
 
 func _ready() -> void:
+	_scan_external_assets()
 	_noise.seed = WORLD_SEED
 	_noise.frequency = 0.026
 	_noise.fractal_octaves = 5
@@ -34,11 +36,66 @@ func _ready() -> void:
 	_build_roads_and_bridges()
 	_build_mountain_landmarks()
 	_build_forest_belts()
+	_build_external_nature_variants()
 	_build_biome_flora()
 	_build_rock_fields()
 	_build_points_of_interest()
 	_build_resource_deposits()
 	_build_enemy_camps()
+
+func _scan_external_assets() -> void:
+	external_asset_paths.clear()
+	_scan_external_directory("res://assets/external/quaternius_nature")
+	_scan_external_directory("res://assets/external/converted")
+
+func _scan_external_directory(directory_path: String) -> void:
+	var directory := DirAccess.open(directory_path)
+	if directory == null:
+		return
+	for filename in directory.get_files():
+		var lower := filename.to_lower()
+		if lower.ends_with(".glb") or lower.ends_with(".gltf") or lower.ends_with(".fbx"):
+			external_asset_paths.append(directory_path.path_join(filename))
+	for child_directory in directory.get_directories():
+		_scan_external_directory(directory_path.path_join(child_directory))
+
+func get_external_scene(keyword: String) -> PackedScene:
+	for asset_path in external_asset_paths:
+		if asset_path.get_file().to_lower().contains(keyword.to_lower()):
+			var packed := load(asset_path) as PackedScene
+			if packed != null:
+				return packed
+	return null
+
+func _find_mesh_recursive(node: Node) -> Mesh:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		return (node as MeshInstance3D).mesh
+	for child in node.get_children():
+		var found := _find_mesh_recursive(child)
+		if found != null:
+			return found
+	return null
+
+func _find_external_mesh(keyword: String) -> Mesh:
+	var packed := get_external_scene(keyword)
+	if packed == null:
+		return null
+	var instance := packed.instantiate()
+	var found := _find_mesh_recursive(instance)
+	instance.free()
+	return found
+
+func spawn_external_prop(keyword: String, position: Vector3, scale_value: float = 1.0) -> Node3D:
+	var packed := get_external_scene(keyword)
+	if packed == null:
+		return null
+	var instance := packed.instantiate() as Node3D
+	if instance == null:
+		return null
+	instance.position = position
+	instance.scale = Vector3.ONE * scale_value
+	add_child(instance)
+	return instance
 
 func get_height_at(x: float, z: float) -> float:
 	if _heights.is_empty():
@@ -498,6 +555,40 @@ func _build_biome_flora() -> void:
 		add_child(reeds)
 	biome_counts["marsh_reeds"] = reed_count
 
+func _build_external_nature_variants() -> void:
+	var tree_mesh := _find_external_mesh("pine")
+	if tree_mesh == null:
+		tree_mesh = _find_external_mesh("tree")
+	if tree_mesh == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = WORLD_SEED + 515
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = tree_mesh
+	var count := 0
+	for i in range(150):
+		var x := rng.randf_range(-100.0,100.0)
+		var z := rng.randf_range(-100.0,100.0)
+		var forest_zone := (x < -22.0 and z < 28.0) or (x > 42.0 and z < -8.0)
+		if not forest_zone or Vector2(x,z).length() > 99.0 or Vector2(x,z).length() < 36.0:
+			continue
+		if _distance_to_river(Vector2(x,z)) < 9.0:
+			continue
+		var h := get_height_at(x,z)
+		if h < SEA_LEVEL + 1.0 or h > 10.0:
+			continue
+		var scale_value := rng.randf_range(0.65,1.05)
+		multi.instance_count = count + 1
+		multi.set_instance_transform(count,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * scale_value),Vector3(x,h,z)))
+		count += 1
+	if count > 0:
+		var forest := MultiMeshInstance3D.new()
+		forest.multimesh = multi
+		forest.name = "QuaterniusForestInstances"
+		add_child(forest)
+	biome_counts["external_tree_instances"] = count
+
 func _build_rock_fields() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WORLD_SEED + 202
@@ -535,7 +626,15 @@ func _add_enemy_camp(camp_name: String, faction: String, pos: Vector3, enemy_cou
 	camp.name = "EnemyCamp_" + camp_name
 	camp.position = pos
 	add_child(camp)
+	var external_tent := get_external_scene("tent")
 	for i in range(3):
+		if external_tent != null:
+			var tent_actor := external_tent.instantiate() as Node3D
+			if tent_actor != null:
+				tent_actor.position = Vector3(float(i - 1) * 3.6,0.0,0.0)
+				tent_actor.scale = Vector3.ONE * 1.25
+				camp.add_child(tent_actor)
+				continue
 		var tent := MeshInstance3D.new()
 		var tent_mesh := ConeMesh.new()
 		tent_mesh.bottom_radius = 2.0
@@ -544,6 +643,13 @@ func _add_enemy_camp(camp_name: String, faction: String, pos: Vector3, enemy_cou
 		tent.position = Vector3(float(i - 1) * 3.6,1.55,0.0)
 		tent.material_override = _material(Color(0.36,0.16,0.12) if i % 2 == 0 else Color(0.28,0.29,0.27))
 		camp.add_child(tent)
+	var external_bonfire := get_external_scene("bonfire")
+	if external_bonfire != null:
+		var fire_actor := external_bonfire.instantiate() as Node3D
+		if fire_actor != null:
+			fire_actor.position = Vector3(0.0,0.0,3.8)
+			fire_actor.scale = Vector3.ONE * 0.9
+			camp.add_child(fire_actor)
 	var fire := MeshInstance3D.new()
 	var fire_mesh := SphereMesh.new()
 	fire_mesh.radius = 0.65
@@ -577,6 +683,18 @@ func _build_resource_deposits() -> void:
 	_add_resource_node("water",Vector3(4.0,get_height_at(4.0,9.0),9.0),Color(0.15,0.56,0.82),"water")
 
 func _add_resource_node(resource: String, pos: Vector3, color: Color, shape_kind: String) -> void:
+	var external_keyword := "wood log" if resource == "wood" else ("rock" if resource == "stone" else ("mushroom" if resource == "mushrooms" else ("plant" if resource in ["fiber","herbs"] else "water bottle")))
+	var external_scene := get_external_scene(external_keyword)
+	if external_scene != null:
+		var external_visual := external_scene.instantiate() as Node3D
+		if external_visual != null:
+			external_visual.position = pos + Vector3(0.0,0.1,0.0)
+			external_visual.scale = Vector3.ONE * 0.85
+			external_visual.name = "Gather_" + resource
+			external_visual.set_meta("resource_kind",resource)
+			add_child(external_visual)
+			resource_nodes.append({"resource":resource,"position":pos,"amount":8,"visual":external_visual})
+			return
 	var visual := MeshInstance3D.new()
 	match shape_kind:
 		"log":

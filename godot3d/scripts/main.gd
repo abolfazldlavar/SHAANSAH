@@ -271,6 +271,8 @@ func _build_world() -> void:
 		if _add_asset(KAYKIT + "buildings/green/" + paths[i], positions[i], 1.8) == null:
 			_box(self, Vector3(3.5,2.5,3.5), positions[i] + Vector3(0,1.25,0), Color(0.7,0.54,0.35))
 	_build_paths_and_props()
+	world_generator.call("spawn_external_prop","torch",Vector3(24.0,float(world_generator.call("get_height_at",24.0,8.0)),8.0),0.8)
+	world_generator.call("spawn_external_prop","backpack",Vector3(26.0,float(world_generator.call("get_height_at",26.0,8.0)),8.0),0.8)
 
 func _build_river() -> void:
 	# Winding river represented by linked water segments with sandy banks.
