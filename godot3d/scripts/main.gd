@@ -2141,19 +2141,16 @@ func _next_unit_waypoint(index: int) -> Vector3:
 	var market := Vector3(18.0 - lane, 0.08, -9.0 + float(index % 3) * 0.8)
 	var well := Vector3(4.0 + lane * 0.35, 0.08, -3.0 + float(index % 3) * 0.7)
 
-	# Civilians circulate between home, market and the communal well.
-	# Workers keep a work shift between home, their assigned workplace and market.
+	# Citizens use a short social route; workers commute directly between
+	# their home and assigned workplace instead of endlessly circling the keep.
 	if role in ["شهروند", "مردم"]:
-		match cycle % 4:
+		match cycle % 3:
 			0: return home
-			1: return market
-			2: return well
-			_: return home
-	match cycle % 4:
-		0: return home
-		1: return worksite + Vector3(lane, 0.0, lane * 0.45)
-		2: return market
-		_: return worksite + Vector3(-lane, 0.0, -lane * 0.45)
+			1: return well
+			_: return market
+	if cycle % 2 == 0:
+		return home
+	return worksite + Vector3(lane, 0.0, lane * 0.45)
 
 func _find_animation_player(node: Node) -> AnimationPlayer:
 	for child in node.get_children():
