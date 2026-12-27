@@ -15,7 +15,7 @@ var camera_distance := 23.0
 var dragging := false
 var last_pointer := Vector2.ZERO
 var hud_label: Label
-var simulation: Node
+var simulation
 var unit_nodes: Array[Node3D] = []
 
 func _ready() -> void:
