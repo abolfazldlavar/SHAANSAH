@@ -885,7 +885,7 @@ class GameSimulation(
             val sep = computeSeparation(i, u)
             val nx = (u.x + sep.first * dt).coerceIn(2.2f, world.width - 2.2f)
             val ny = (u.y + sep.second * dt).coerceIn(2.2f, world.height - 2.2f)
-            if (isTilePassableFor(nx, ny, u.faction)) {
+            if (isTilePassableFor(nx, ny, u.faction, u.type)) {
                 u = u.copy(x = nx, y = ny)
             }
 
@@ -1021,8 +1021,8 @@ class GameSimulation(
         var ny = (u.y + (dy / d) * step).coerceIn(2.2f, world.height - 2.2f)
         if (!isTilePassableFor(nx, ny, u.faction)) {
             // Simple slide avoidance along X or Y axis
-            if (isTilePassableFor(nx, u.y, u.faction)) ny = u.y
-            else if (isTilePassableFor(u.x, ny, u.faction)) nx = u.x
+            if (isTilePassableFor(nx, u.y, u.faction, u.type)) ny = u.y
+            else if (isTilePassableFor(u.x, ny, u.faction, u.type)) nx = u.x
             else return u.copy(facingLeft = dx < 0)
         }
         // Dust puff behind cavalry & elephants
@@ -1032,12 +1032,13 @@ class GameSimulation(
         return u.copy(x = nx, y = ny, facingLeft = dx < 0)
     }
 
-    private fun isTilePassableFor(x: Float, y: Float, faction: Faction): Boolean {
+    private fun isTilePassableFor(x: Float, y: Float, faction: Faction, unitType: UnitType): Boolean {
         val tx = x.toInt()
         val ty = y.toInt()
         val tile = world.tileAt(tx, ty)
-        val sailing = world.units.firstOrNull { it.type == UnitType.TRANSPORT_SHIP && it.faction == faction && hypot(it.x - x, it.y - y) < 0.01f }
-        if (sailing != null) return tile == TileType.WATER || tile == TileType.DEEP_WATER
+        if (unitType == UnitType.TRANSPORT_SHIP) {
+            return tile == TileType.WATER || tile == TileType.DEEP_WATER
+        }
         if (!tile.walkable) return false
         // Check blocking walls & enemy gates
         for (b in world.buildings) {
@@ -1046,7 +1047,6 @@ class GameSimulation(
         }
         return true
     }
-
     private fun computeSeparation(selfIdx: Int, u: Unit): Pair<Float, Float> {
         var sx = 0f
         var sy = 0f
