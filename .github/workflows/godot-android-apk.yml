@@ -90,6 +90,11 @@ jobs:
           mkdir -p godot3d/assets/external/quaternius_nature godot3d/assets/external/quaternius_survival
           python3 -m gdown --folder "https://drive.google.com/drive/folders/1IV3bXHzkNvuNWFHPi4KPx-G4ghuxIuT-?usp=sharing" -O godot3d/assets/external/quaternius_nature
           python3 -m gdown --folder "https://drive.google.com/drive/folders/1NKfC95GMWWJquy6rRzwFVkVDoZ_QP7K_?usp=sharing" -O godot3d/assets/external/quaternius_survival
+          find godot3d/assets/external -type f -name "*.zip" -print0 | while IFS= read -r -d '' archive; do
+            destination="${archive%.zip}_extracted"
+            mkdir -p "$destination"
+            unzip -oq "$archive" -d "$destination"
+          done
           find godot3d/assets/external/quaternius_nature -type f | wc -l
           find godot3d/assets/external/quaternius_survival -type f | wc -l
 
