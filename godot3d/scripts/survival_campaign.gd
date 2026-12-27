@@ -139,7 +139,7 @@ func _advance_chapter() -> void:
 		status_message = "پیمان کهن کامل شد؛ سرزمین تاج‌فروافتاده آزاد شد."
 	else:
 		current_chapter += 1
-		status_message = "فصل تازه: " + str(STORY_CHAPTERS[current_chapter].title) + "\\n" + str(STORY_CHAPTERS[current_chapter].story)
+		status_message = "فصل تازه: " + str(STORY_CHAPTERS[current_chapter].title) + "\n" + str(STORY_CHAPTERS[current_chapter].story)
 	story_event.emit(status_message)
 	state_changed.emit()
 
