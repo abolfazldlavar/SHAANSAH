@@ -119,17 +119,28 @@ jobs:
           done
           find godot3d/assets/external/quaternius_nature -type f | wc -l
           mkdir -p godot3d/assets/audio/source godot3d/assets/audio/music
-          curl -fL "https://kenney.nl/media/pages/assets/ui-audio/490d233f68-1677590494/kenney_ui-audio.zip" -o godot3d/assets/audio/source/ui-audio.zip
-          curl -fL "https://kenney.nl/media/pages/assets/interface-sounds/fa43c1dd4d-1677589452/kenney_interface-sounds.zip" -o godot3d/assets/audio/source/interface-sounds.zip
-          curl -fL "https://kenney.nl/media/pages/assets/impact-sounds/87b4ddecda-1677589768/kenney_impact-sounds.zip" -o godot3d/assets/audio/source/impact-sounds.zip
-          curl -fL "https://kenney.nl/media/pages/assets/rpg-audio/8e99002d76-1677590336/kenney_rpg-audio.zip" -o godot3d/assets/audio/source/rpg-audio.zip
-          curl -fL "https://kenney.nl/media/pages/assets/music-jingles/f37e530b9e-1677590399/kenney_music-jingles.zip" -o godot3d/assets/audio/source/music-jingles.zip
-          curl -fL "https://bit.ly/3cm9b82" -o /tmp/medieval_exploration.mp3 || true
-          if file /tmp/medieval_exploration.mp3 2>/dev/null | grep -Eqi "MPEG|audio"; then
+          download_optional_zip() {
+            local url="$1"
+            local destination="$2"
+            echo "Downloading optional CC0 audio pack: $url"
+            if curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 "$url" -o "$destination" && unzip -tq "$destination" >/dev/null 2>&1; then
+              echo "Audio pack verified: $destination"
+            else
+              echo "::warning::Audio pack unavailable or invalid; continuing without $destination"
+              rm -f "$destination"
+            fi
+          }
+          download_optional_zip "https://kenney.nl/media/pages/assets/ui-audio/490d233f68-1677590494/kenney_ui-audio.zip" godot3d/assets/audio/source/ui-audio.zip
+          download_optional_zip "https://kenney.nl/media/pages/assets/interface-sounds/fa43c1dd4d-1677589452/kenney_interface-sounds.zip" godot3d/assets/audio/source/interface-sounds.zip
+          download_optional_zip "https://kenney.nl/media/pages/assets/impact-sounds/87b4ddecda-1677589768/kenney_impact-sounds.zip" godot3d/assets/audio/source/impact-sounds.zip
+          download_optional_zip "https://kenney.nl/media/pages/assets/rpg-audio/8e99002d76-1677590336/kenney_rpg-audio.zip" godot3d/assets/audio/source/rpg-audio.zip
+          download_optional_zip "https://kenney.nl/media/pages/assets/music-jingles/f37e530b9e-1677590399/kenney_music-jingles.zip" godot3d/assets/audio/source/music-jingles.zip
+          curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 "https://bit.ly/3cm9b82" -o /tmp/medieval_exploration.mp3 || true
+          if [ -s /tmp/medieval_exploration.mp3 ] && file /tmp/medieval_exploration.mp3 2>/dev/null | grep -Eqi "MPEG|audio"; then
             cp /tmp/medieval_exploration.mp3 godot3d/assets/audio/music/medieval_exploration.mp3
           fi
-          curl -fL "https://sfxmint.com/dl/battlefield-ambience-02.mp3" -o /tmp/battlefield_ambience.mp3 || true
-          if file /tmp/battlefield_ambience.mp3 2>/dev/null | grep -Eqi "MPEG|audio"; then
+          curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 "https://sfxmint.com/dl/battlefield-ambience-02.mp3" -o /tmp/battlefield_ambience.mp3 || true
+          if [ -s /tmp/battlefield_ambience.mp3 ] && file /tmp/battlefield_ambience.mp3 2>/dev/null | grep -Eqi "MPEG|audio"; then
             cp /tmp/battlefield_ambience.mp3 godot3d/assets/audio/music/battlefield_ambience.mp3
           fi
           find godot3d/assets/audio/source -name "*.zip" -print0 | while IFS= read -r -d '' archive; do
