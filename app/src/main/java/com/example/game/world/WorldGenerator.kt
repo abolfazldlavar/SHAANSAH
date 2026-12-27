@@ -178,7 +178,7 @@ object WorldGenerator {
         // 6. Place guaranteed starter resources close to player base so economy kicks off fast
         val starterWood = listOf(11 to 68, 12 to 69, 13 to 68, 11 to 71, 12 to 72, 10 to 74, 12 to 78, 13 to 79)
         starterWood.forEach { (x, y) ->
-            nodes.add(ResourceNode(nodeId++, ResourceType.WOOD, x, y, 220, 220, rng.nextInt(2)))
+            nodes.add(ResourceNode(nodeId++, ResourceType.WOOD, x, y, 220, 220, rng.nextInt(4)))
         }
         val starterStone = listOf(27 to 81, 28 to 81, 29 to 80, 28 to 82)
         starterStone.forEach { (x, y) ->
