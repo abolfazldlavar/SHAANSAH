@@ -1226,9 +1226,10 @@ class GameSimulation(
                     nearbyThreat = candidate
                 }
             }
-            if (nearbyThreat != null && a.kind != 3) {
-                val awayX = a.x - nearbyThreat.x
-                val awayY = a.y - nearbyThreat.y
+            val threat = nearbyThreat
+            if (threat != null && a.kind != 3) {
+                val awayX = a.x - threat.x
+                val awayY = a.y - threat.y
                 val length = hypot(awayX, awayY).coerceAtLeast(0.1f)
                 a = a.copy(targetX = (a.x + awayX / length * 7f).coerceIn(3f, world.width - 3f),
                     targetY = (a.y + awayY / length * 7f).coerceIn(3f, world.height - 3f), waitTimer = 0f)
