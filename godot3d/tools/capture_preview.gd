@@ -19,10 +19,12 @@ func _capture() -> void:
 		push_error("Rendered viewport image is empty")
 		quit(3)
 		return
-	var error := image.save_png("artifacts/shahanshah-preview.png")
+	var workspace := OS.get_environment("GITHUB_WORKSPACE")
+	var output_path := workspace.path_join("artifacts/shahanshah-preview.png")
+	var error := image.save_png(output_path)
 	if error != OK:
 		push_error("Could not save preview PNG: %s" % error)
 		quit(4)
 		return
-	print("Preview saved: artifacts/shahanshah-preview.png")
+	print("Preview saved: %s" % output_path)
 	quit(0)
