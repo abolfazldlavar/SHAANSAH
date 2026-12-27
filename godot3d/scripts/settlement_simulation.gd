@@ -5,6 +5,7 @@ signal state_changed
 const SAVE_PATH := "user://shahanshah_settlement.json"
 const SAVE_VERSION := 3
 const BUILDING_COSTS := {
+	"قلعه و دژ":{"wood":80,"stone":120},
 	"خانه":{"wood":20,"stone":5},
 	"کلبه چوب‌بُر":{"wood":15},
 	"مزرعه":{"wood":20,"stone":10},
