@@ -30,7 +30,7 @@ def arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input-root", default="godot3d/assets")
     parser.add_argument("--output-dir", default="artifacts/pixel_sprites")
-    parser.add_argument("--render-size", type=int, default=112)
+    parser.add_argument("--render-size", type=int, default=512)
     parser.add_argument("--cell-size", type=int, default=192)
     parser.add_argument("--palette-colors", type=int, default=40)
     return parser.parse_args(argv)
@@ -84,7 +84,7 @@ def make_camera_and_lights(render_size):
     scene.render.film_transparent = True
     scene.render.resolution_percentage = 100
     scene.view_settings.view_transform = "Standard"
-    scene.view_settings.look = "Medium High Contrast"
+    # Blender 3.0 exposes only the "None" look; newer versions expose more.\n    look_items = scene.view_settings.bl_rna.properties["look"].enum_items\n    available_looks = {item.identifier for item in look_items}\n    preferred_look = "AgX - Medium High Contrast" if "AgX - Medium High Contrast" in available_looks else "Medium High Contrast"\n    scene.view_settings.look = preferred_look if preferred_look in available_looks else next(iter(available_looks), "None")
     scene.view_settings.exposure = 0
     scene.view_settings.gamma = 1
 
@@ -169,12 +169,17 @@ def aim_camera(camera, distance):
 
 
 def quantize_and_scale(source_path, target_path, cell_size, colors):
+    # Render large first, then downsample once with a high-quality filter. This
+    # preserves silhouette/detail before palette reduction instead of enlarging
+    # a tiny render into a blurry-looking "pixel" sprite.
     image = Image.open(source_path).convert("RGBA")
     alpha = image.getchannel("A")
-    palette = image.convert("RGB").quantize(colors=colors, method=Image.Quantize.MEDIANCUT,
-                                             dither=Image.Dither.NONE).convert("RGB")
+    resampling = Image.Resampling if hasattr(Image, "Resampling") else Image
+    rgb = image.convert("RGB").resize((cell_size, cell_size), resampling.LANCZOS)
+    alpha = alpha.resize((cell_size, cell_size), resampling.LANCZOS)
+    palette = rgb.quantize(colors=colors, method=Image.Quantize.MEDIANCUT,
+                           dither=Image.Dither.NONE).convert("RGB")
     palette.putalpha(alpha)
-    palette = palette.resize((cell_size, cell_size), Image.Resampling.NEAREST if hasattr(Image, "Resampling") else Image.NEAREST)
     palette.save(target_path, optimize=True)
 
 
