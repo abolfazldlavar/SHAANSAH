@@ -733,16 +733,20 @@ func _process_combat(delta: float) -> void:
 		if nearest_index < 0:
 			continue
 		var target_enemy := unit_nodes[nearest_index]
-		if nearest_distance > 1.65:
+		var attack_range := float(soldier.get_meta("attack_range",1.65))
+		if nearest_distance > attack_range:
 			unit_targets[friendly_index] = target_enemy.position
 		else:
 			var cooldown := float(soldier.get_meta("attack_clock",0.0)) - delta
 			if cooldown <= 0.0:
-				target_enemy.set_meta("health",float(target_enemy.get_meta("health",65.0)) - 22.0)
-				soldier.set_meta("attack_clock",0.85)
+				var damage := float(soldier.get_meta("attack_damage",22.0))
+				target_enemy.set_meta("health",float(target_enemy.get_meta("health",65.0)) - damage)
+				soldier.set_meta("attack_clock",0.95 if attack_range > 2.0 else 0.85)
 				if float(target_enemy.get_meta("health",0.0)) <= 0.0:
 					target_enemy.set_meta("dead",true)
 					target_enemy.visible = false
+				if friendly_index < unit_legs.size() and unit_legs[friendly_index].size() >= 4:
+					unit_legs[friendly_index][3].rotation.x = -0.85 if attack_range > 2.0 else -1.15
 			else:
 				soldier.set_meta("attack_clock",cooldown)
 	var living_defenders := 0
@@ -765,17 +769,98 @@ func _process_combat(delta: float) -> void:
 func _spawn_hired_unit(role: String, soldier: bool) -> void:
 	var index := unit_nodes.size()
 	var pos := camera_pivot + Vector3(4.0 + float(index % 5) * 1.5, 0.08, 4.0 + float(index / 5) * 1.5)
-	var unit := _make_humanoid(pos, soldier)
+	var unit := _make_recruited_unit(role, pos)
 	unit.set_meta("is_soldier", soldier)
 	unit.set_meta("is_enemy", false)
-	unit.set_meta("health", 100.0)
+	unit.set_meta("health", 145.0 if role in ["سواره‌نظام","شوالیه"] else (125.0 if role == "فرمانده" else 100.0))
 	unit.set_meta("attack_clock", 0.0)
+	unit.set_meta("attack_range", 7.0 if role in ["کماندار","کماندار پولادی","کماندار عرب"] else (2.5 if role in ["سواره‌نظام","شوالیه"] else 1.8))
+	unit.set_meta("attack_damage", 18.0 if role in ["کماندار","کماندار پولادی","کماندار عرب"] else (30.0 if role in ["سواره‌نظام","شوالیه"] else (26.0 if role == "فرمانده" else 22.0)))
+	unit.set_meta("unit_role", role)
 	unit_nodes.append(unit)
 	unit_targets.append(_next_unit_waypoint(index))
-	unit_speeds.append(0.72 if soldier else 0.5)
+	unit_speeds.append(1.05 if role in ["سواره‌نظام","شوالیه"] else (0.72 if soldier else 0.5))
 	unit_legs.append(_make_limb_animation_rig(unit))
 	unit_animation_players.append(null)
 	unit.name = role
+
+func _make_recruited_unit(role: String, pos: Vector3) -> Node3D:
+	if role in ["سواره‌نظام","شوالیه"]:
+		return _make_cavalry_unit(pos, role == "شوالیه")
+	var unit := _make_humanoid(pos, true)
+	if role in ["کماندار","کماندار پولادی","کماندار عرب"]:
+		var bow_color := Color(0.42,0.24,0.12) if role != "کماندار پولادی" else Color(0.55,0.58,0.62)
+		var bow := TorusMesh.new()
+		bow.inner_radius = 0.15
+		bow.outer_radius = 0.19
+		_add_raider_part(unit,bow,Vector3(0.40,1.30,0.12),bow_color,Vector3(0.72,1.45,0.45),Vector3(0,0,0.18))
+		var quiver := BoxMesh.new()
+		quiver.size = Vector3(0.16,0.48,0.13)
+		_add_raider_part(unit,quiver,Vector3(-0.25,1.35,-0.19),Color(0.28,0.16,0.08),Vector3.ONE,Vector3(0,0,-0.15))
+		for arrow_index in range(3):
+			var arrow := CylinderMesh.new()
+			arrow.top_radius = 0.012
+			arrow.bottom_radius = 0.012
+			arrow.height = 0.42
+			_add_raider_part(unit,arrow,Vector3(-0.25 + float(arrow_index)*0.045,1.62,-0.18),Color(0.78,0.72,0.56),Vector3.ONE,Vector3(0,0,-0.12))
+	elif role == "فرمانده":
+		var crown := CylinderMesh.new()
+		crown.top_radius = 0.16
+		crown.bottom_radius = 0.21
+		crown.height = 0.13
+		_add_raider_part(unit,crown,Vector3(0,1.96,0),Color(0.82,0.61,0.19))
+		var plume := SphereMesh.new()
+		_add_raider_part(unit,plume,Vector3(0,2.13,-0.02),Color(0.62,0.08,0.08),Vector3(0.10,0.20,0.10))
+		var mantle := BoxMesh.new()
+		mantle.size = Vector3(0.62,0.72,0.10)
+		_add_raider_part(unit,mantle,Vector3(0,1.20,-0.25),Color(0.52,0.06,0.08))
+	return unit
+
+func _make_cavalry_unit(pos: Vector3, elite: bool) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	add_child(root)
+	var horse_color := Color(0.30,0.16,0.09) if elite else Color(0.48,0.28,0.15)
+	var horse_body := CapsuleMesh.new()
+	horse_body.radius = 0.28
+	horse_body.height = 1.05
+	_add_raider_part(root,horse_body,Vector3(0,0.78,0),horse_color,Vector3(1.0,1.0,1.65),Vector3(0,0,PI/2))
+	var horse_neck := CapsuleMesh.new()
+	horse_neck.radius = 0.16
+	horse_neck.height = 0.78
+	_add_raider_part(root,horse_neck,Vector3(0,1.16,0.48),horse_color,Vector3(1,1,1),Vector3(-0.48,0,0))
+	var horse_head := SphereMesh.new()
+	_add_raider_part(root,horse_head,Vector3(0,1.48,0.78),horse_color,Vector3(0.17,0.24,0.29))
+	var mane := CapsuleMesh.new()
+	mane.radius = 0.075
+	mane.height = 0.62
+	_add_raider_part(root,mane,Vector3(0,1.48,0.43),Color(0.12,0.075,0.045),Vector3.ONE,Vector3(-0.45,0,0))
+	var saddle := BoxMesh.new()
+	saddle.size = Vector3(0.52,0.16,0.56)
+	_add_raider_part(root,saddle,Vector3(0,1.08,-0.02),Color(0.25,0.07,0.055))
+	for x in [-0.20,0.20]:
+		for z in [-0.43,0.40]:
+			var leg := CapsuleMesh.new()
+			leg.radius = 0.07
+			leg.height = 0.66
+			_add_raider_part(root,leg,Vector3(x,0.36,z),horse_color,Vector3.ONE,Vector3(-0.08,0,0))
+	var rider_torso := CapsuleMesh.new()
+	rider_torso.radius = 0.22
+	rider_torso.height = 0.65
+	_add_raider_part(root,rider_torso,Vector3(0,1.66,-0.04),Color(0.20,0.34,0.57))
+	var rider_head := SphereMesh.new()
+	_add_raider_part(root,rider_head,Vector3(0,2.12,-0.04),Color(0.68,0.51,0.39),Vector3(0.16,0.19,0.15))
+	var rider_helmet := SphereMesh.new()
+	_add_raider_part(root,rider_helmet,Vector3(0,2.24,-0.04),Color(0.55,0.58,0.63),Vector3(0.20,0.12,0.18))
+	var lance := CylinderMesh.new()
+	lance.top_radius = 0.025
+	lance.bottom_radius = 0.025
+	lance.height = 1.35
+	_add_raider_part(root,lance,Vector3(0.38,1.92,0.15),Color(0.40,0.25,0.12),Vector3.ONE,Vector3(0,0,-0.18))
+	if elite:
+		var plume := SphereMesh.new()
+		_add_raider_part(root,plume,Vector3(0,2.42,-0.04),Color(0.58,0.05,0.07),Vector3(0.09,0.19,0.09))
+	return root
 
 func _spawn_catalog_animal(_kind: String) -> void:
 	_sync_livestock_visuals()
