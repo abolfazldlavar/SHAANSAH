@@ -3,7 +3,7 @@ extends Node
 signal state_changed
 
 const SAVE_PATH := "user://shahanshah_settlement.json"
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 const BUILDING_COSTS := {
 	"قلعه و دژ":{"wood":80,"stone":120},
 	"خانه":{"wood":20,"stone":5},
@@ -27,6 +27,27 @@ const BUILDING_COSTS := {
 	"دیوار و دروازه":{"stone":20},
 	"اسطبل":{"wood":35},
 	"بندر و اسکله":{"wood":45,"stone":15}
+}
+const BUILDING_REQUIREMENTS := {
+	"آسیاب":["مزرعه"],
+	"نانوایی":["آسیاب"],
+	"پادگان":["خانه"],
+	"میدان تیراندازی":["پادگان"],
+	"کارگاه آهنگری":["بازار"],
+	"کارگاه کمان‌سازی":["بازار"],
+	"کارگاه نیزه‌سازی":["بازار"],
+	"کارگاه زره‌سازی":["کارگاه آهنگری"],
+	"اسطبل":["مزرعه"],
+	"بندر و اسکله":["بازار"]
+}
+const WORKER_REQUIREMENTS := {
+	"چوب‌بُر":"کلبه چوب‌بُر",
+	"کشاورز":"مزرعه",
+	"نانوا":"نانوایی",
+	"آهنگر":"کارگاه آهنگری",
+	"تاجر":"بازار",
+	"کشیش":"کلیسا",
+	"ملوان":"بندر و اسکله"
 }
 const WORKER_COST := {"food":2}
 const UNIT_COSTS := {
@@ -65,6 +86,7 @@ var ships: int = 0
 var passengers: int = 0
 var ship_capacity: int = 8
 var population: int = 6
+var housing_capacity: int = 12
 var tax_rate: int = 0
 var popularity: int = 50
 var production_clock: float = 0.0
@@ -84,8 +106,15 @@ func _process(delta: float) -> void:
 func _produce_resources() -> void:
 	var food_gain := int(buildings.get("مزرعه", farms)) * 2
 	food_gain += int(animals.get("گوسفند", sheep)) + int(animals.get("گاو", cows)) * 2
+	food_gain += int(animals.get("مرغ", chickens))
 	food_gain += int(workers.get("کشاورز", 0)) * 2
+	if int(buildings.get("آسیاب", 0)) > 0 and int(buildings.get("نانوایی", 0)) > 0:
+		food_gain += int(workers.get("نانوا", 0))
 	var wood_gain := int(workers.get("چوب‌بُر", 0))
+	var stone_gain := int(workers.get("سنگ‌بُر", 0))
+	var gold_gain := int(workers.get("تاجر", 0))
+	resources["stone"] = int(resources.get("stone",0)) + stone_gain
+	resources["gold"] = int(resources.get("gold",0)) + gold_gain
 	resources["food"] = int(resources.get("food",0)) + food_gain
 	resources["wood"] = int(resources.get("wood",0)) + wood_gain
 	state_changed.emit()
@@ -116,17 +145,29 @@ func build_structure(name: String) -> bool:
 	if not BUILDING_COSTS.has(name):
 		return false
 	var cost: Dictionary = BUILDING_COSTS[name]
+	for required in BUILDING_REQUIREMENTS.get(name, []):
+		if int(buildings.get(required, 0)) <= 0:
+			return false
 	if not _can_pay(cost):
 		return false
 	_pay(cost)
 	buildings[name] = int(buildings.get(name,0)) + 1
 	if name == "مزرعه":
 		farms = int(buildings[name])
+	if name == "خانه":
+		housing_capacity += 4
+	if name == "قلعه و دژ":
+		housing_capacity += 4
 	state_changed.emit()
 	return true
 
 func hire_worker(role: String) -> bool:
 	if role not in ["شهروند","دهقان","چوب‌بُر","سنگ‌بُر","کشاورز","نانوا","آهنگر","تاجر","کشیش","ملوان"]:
+		return false
+	if population >= housing_capacity:
+		return false
+	var required_building: String = WORKER_REQUIREMENTS.get(role, "")
+	if not required_building.is_empty() and int(buildings.get(required_building, 0)) <= 0:
 		return false
 	if not _can_pay(WORKER_COST):
 		return false
@@ -139,6 +180,12 @@ func hire_worker(role: String) -> bool:
 func recruit_unit(name: String) -> bool:
 	if not UNIT_COSTS.has(name) or int(buildings.get("پادگان",0)) <= 0:
 		return false
+	if population >= housing_capacity:
+		return false
+	if name in ["سواره‌نظام","شوالیه"] and (int(buildings.get("اسطبل",0)) <= 0 or int(animals.get("اسب",0)) <= 0):
+		return false
+	if name in ["کماندار","کماندار پولادی","کماندار عرب"] and int(buildings.get("میدان تیراندازی",0)) <= 0:
+		return false
 	var cost: Dictionary = UNIT_COSTS[name]
 	if not _can_pay(cost):
 		return false
@@ -150,6 +197,10 @@ func recruit_unit(name: String) -> bool:
 
 func buy_animal(name: String) -> bool:
 	if not ANIMAL_COSTS.has(name):
+		return false
+	if name == "اسب" and int(buildings.get("اسطبل",0)) <= 0:
+		return false
+	if name != "اسب" and int(buildings.get("مزرعه",0)) <= 0:
 		return false
 	var cost: Dictionary = ANIMAL_COSTS[name]
 	if not _can_pay(cost):
@@ -221,7 +272,7 @@ func save_game() -> bool:
 		"workers":workers,"army":army,"animals":animals,"farms":farms,
 		"sheep":sheep,"cows":cows,"pigs":pigs,"horses":horses,
 		"chickens":chickens,"ships":ships,"passengers":passengers,
-		"population":population,"tax_rate":tax_rate,"popularity":popularity,"game_day":game_day
+		"population":population,"housing_capacity":housing_capacity,"tax_rate":tax_rate,"popularity":popularity,"game_day":game_day
 	}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file == null: return false
@@ -248,7 +299,8 @@ func load_game() -> bool:
 	chickens = int(parsed.get("chickens",chickens))
 	ships = int(parsed.get("ships",ships))
 	passengers = clampi(int(parsed.get("passengers",passengers)),0,ships*ship_capacity)
-	population = int(parsed.get("population",population))
+	population = maxi(0,int(parsed.get("population",population)))
+	housing_capacity = maxi(population,int(parsed.get("housing_capacity",housing_capacity)))
 	tax_rate = clampi(int(parsed.get("tax_rate",tax_rate)),0,5)
 	popularity = clampi(int(parsed.get("popularity",popularity)),0,100)
 	game_day = maxi(1,int(parsed.get("game_day",game_day)))
