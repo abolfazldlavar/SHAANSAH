@@ -69,14 +69,17 @@ data class NeutralVillage(
 
 data class WildAnimal(
     val id: Int,
-    val kind: Int, // 0 = gazelle, 1 = camel
+    val kind: Int, // 0 = gazelle, 1 = camel, 2 = horse, 3 = wolf, 4 = boar, 5 = sheep
     val x: Float,
     val y: Float,
     val targetX: Float,
     val targetY: Float,
     val waitTimer: Float = 0f,
     val facingLeft: Boolean = false,
-    val animPhase: Float = 0f
+    val animPhase: Float = 0f,
+    val isTamed: Boolean = false,
+    val ownerFaction: Faction = Faction.NEUTRAL,
+    val productionTimer: Float = 0f
 )
 
 data class Projectile(

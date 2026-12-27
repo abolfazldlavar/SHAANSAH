@@ -490,13 +490,33 @@ class GameSimulation(
         }
         val selectedWorkers = selectedIndices.filter { world.units[it].type == UnitType.WORKER }
         if (targetAnimalIndex >= 0 && selectedWorkers.isNotEmpty()) {
-            val animal = world.animals.removeAt(targetAnimalIndex)
-            val meat = if (animal.kind == 1) 55 else 35
-            resources = resources.addResource(ResourceType.FOOD, meat)
-            spawnFloatingText(animal.x, animal.y - 0.7f, "+$meat غذا", Color.rgb(245, 190, 90))
-            spawnParticles(animal.x, animal.y, 7, ParticleKind.GOLD_PLUS, Color.rgb(245, 190, 90))
-            showStatus(if (animal.kind == 1) "شتر شکار شد؛ $meat واحد غذا به انبار افزوده شد." else "آهو شکار شد؛ $meat واحد غذا به انبار افزوده شد.", 3f)
-            onSoundEvent?.invoke(SoundEvent.UI_CLICK)
+            val animal = world.animals[targetAnimalIndex]
+            if (animal.isTamed && animal.ownerFaction == Faction.PLAYER) {
+                showStatus("این حیوان اهلی است و در گله شما نگهداری می‌شود.", 2.5f)
+            } else if (animal.kind == 1 || animal.kind == 2 || animal.kind == 5) {
+                val tameCost = if (animal.kind == 5) 12 else 22
+                if (resources.food < tameCost) {
+                    showStatus("برای اهلی‌کردن این حیوان به $tameCost واحد غذا نیاز دارید.")
+                    onSoundEvent?.invoke(SoundEvent.ERROR)
+                } else {
+                    resources = resources.copy(food = resources.food - tameCost)
+                    world.animals[targetAnimalIndex] = animal.copy(isTamed = true, ownerFaction = Faction.PLAYER,
+                        targetX = animal.x, targetY = animal.y, waitTimer = 0f, productionTimer = 0f)
+                    val animalName = when (animal.kind) { 1 -> "شتر"; 2 -> "اسب"; else -> "گوسفند" }
+                    spawnFloatingText(animal.x, animal.y - 0.7f, "اهلی شد!", Color.rgb(135, 225, 145))
+                    spawnParticles(animal.x, animal.y, 9, ParticleKind.GOLD_PLUS, Color.rgb(135, 225, 145))
+                    showStatus("$animalName اهلی شد! برای تولید غذا آن را نزدیک مزرعه نگه دارید.", 4f)
+                    onSoundEvent?.invoke(SoundEvent.VILLAGE_CAPTURE)
+                }
+            } else {
+                val hunted = world.animals.removeAt(targetAnimalIndex)
+                val meat = if (hunted.kind == 4) 48 else 35
+                resources = resources.addResource(ResourceType.FOOD, meat)
+                spawnFloatingText(hunted.x, hunted.y - 0.7f, "+$meat غذا", Color.rgb(245, 190, 90))
+                spawnParticles(hunted.x, hunted.y, 7, ParticleKind.GOLD_PLUS, Color.rgb(245, 190, 90))
+                showStatus("شکار انجام شد؛ $meat واحد غذا به انبار افزوده شد.", 3f)
+                onSoundEvent?.invoke(SoundEvent.UI_CLICK)
+            }
             activeOrderMode = null
             return
         }
@@ -593,8 +613,9 @@ class GameSimulation(
                     worldY >= it.tileY && worldY <= it.tileY + it.type.footprint
             }
         val clickedNode = world.resourceNodes.any { hypot(it.tileX + 0.5f - worldX, it.tileY + 0.5f - worldY) < 1.0f }
+        val clickedAnimal = world.animals.any { hypot(it.x - worldX, it.y - worldY) < 1.35f }
 
-        if (hasSelectedUnits && (clickedEnemy || clickedNode)) {
+        if (hasSelectedUnits && (clickedEnemy || clickedNode || clickedAnimal)) {
             issueOrderAt(worldX, worldY)
             return
         }
@@ -1215,6 +1236,24 @@ class GameSimulation(
     private fun updateAnimals(dt: Float) {
         for (i in world.animals.indices) {
             var a = world.animals[i]
+            if (a.isTamed) {
+                val nearbyFarm = world.buildings.any {
+                    it.faction == a.ownerFaction && it.type == BuildingType.FARM && it.isConstructed &&
+                        hypot(it.centerX - a.x, it.centerY - a.y) <= 12f
+                }
+                var timer = a.productionTimer
+                if (a.ownerFaction == Faction.PLAYER && nearbyFarm) {
+                    timer += dt
+                    if (timer >= 20f) {
+                        timer -= 20f
+                        val foodGain = if (a.kind == 5) 4 else 2
+                        resources = resources.addResource(ResourceType.FOOD, foodGain)
+                        spawnFloatingText(a.x, a.y - 0.7f, "+$foodGain غذا", Color.rgb(145, 220, 135))
+                    }
+                }
+                world.animals[i] = a.copy(productionTimer = timer, animPhase = a.animPhase + dt * 2.2f)
+                continue
+            }
             // Wildlife reacts to nearby people instead of wandering through the settlement.
             var nearbyThreat: Unit? = null
             var nearestThreatDistance = 4.2f

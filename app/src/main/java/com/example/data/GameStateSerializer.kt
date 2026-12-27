@@ -13,6 +13,7 @@ import com.example.game.model.ResourcePool
 import com.example.game.model.ResourceType
 import com.example.game.model.Unit
 import com.example.game.model.UnitType
+import com.example.game.model.WildAnimal
 import com.example.game.model.WorkerState
 import com.example.game.world.WorldGenerator
 import org.json.JSONArray
@@ -132,6 +133,19 @@ object GameStateSerializer {
         }
         root.put("villages", vArr)
 
+        val aArr = JSONArray()
+        sim.world.animals.forEach { a ->
+            aArr.put(JSONObject().apply {
+                put("id", a.id); put("kind", a.kind)
+                put("x", a.x.toDouble()); put("y", a.y.toDouble())
+                put("tx", a.targetX.toDouble()); put("ty", a.targetY.toDouble())
+                put("wait", a.waitTimer.toDouble()); put("left", a.facingLeft)
+                put("anim", a.animPhase.toDouble()); put("tamed", a.isTamed)
+                put("owner", a.ownerFaction.name); put("prod", a.productionTimer.toDouble())
+            })
+        }
+        root.put("animals", aArr)
+
         return root.toString()
     }
 
@@ -218,6 +232,25 @@ object GameStateSerializer {
                         variant = o.optInt("v", 0)
                     )
                 )
+            }
+
+            // Restore wildlife and domesticated herds; older saves remain compatible.
+            world.animals.clear()
+            val aArr = root.optJSONArray("animals") ?: JSONArray()
+            for (i in 0 until aArr.length()) {
+                val o = aArr.getJSONObject(i)
+                world.animals.add(WildAnimal(
+                    id = o.getInt("id"), kind = o.optInt("kind", 0),
+                    x = o.getDouble("x").toFloat(), y = o.getDouble("y").toFloat(),
+                    targetX = o.optDouble("tx", o.getDouble("x")).toFloat(),
+                    targetY = o.optDouble("ty", o.getDouble("y")).toFloat(),
+                    waitTimer = o.optDouble("wait", 0.0).toFloat(),
+                    facingLeft = o.optBoolean("left", false),
+                    animPhase = o.optDouble("anim", 0.0).toFloat(),
+                    isTamed = o.optBoolean("tamed", false),
+                    ownerFaction = runCatching { Faction.valueOf(o.optString("owner", "NEUTRAL")) }.getOrDefault(Faction.NEUTRAL),
+                    productionTimer = o.optDouble("prod", 0.0).toFloat()
+                ))
             }
 
             // Restore villages
