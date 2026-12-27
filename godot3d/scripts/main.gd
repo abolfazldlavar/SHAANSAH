@@ -205,6 +205,7 @@ func _build_hud() -> void:
 	_add_toolbar_button(toolbar,"مرکز نقشه",_center_camera)
 	_build_build_panel()
 	_build_settings_panel()
+	_build_mobile_controls()
 	_refresh_hud()
 	var help := Label.new()
 	help.text = "کشیدن صفحه: حرکت نقشه  |  چرخ/دو انگشت: زوم"
@@ -218,6 +219,29 @@ func _add_toolbar_button(parent: HBoxContainer, text_value: String, callback: Ca
 	b.pressed.connect(callback)
 	parent.add_child(b)
 
+func _build_mobile_controls() -> void:
+	var pad := VBoxContainer.new()
+	pad.position = Vector2(get_viewport().get_visible_rect().size.x-142, get_viewport().get_visible_rect().size.y-190)
+	main_layer.add_child(pad)
+	var up := Button.new()
+	up.text = "▲"
+	up.custom_minimum_size = Vector2(54,48)
+	up.pressed.connect(_move_camera.bind(Vector2(0,-1)))
+	pad.add_child(up)
+	var row := HBoxContainer.new()
+	pad.add_child(row)
+	for item in [["◀",Vector2(-1,0)],["▼",Vector2(0,1)],["▶",Vector2(1,0)]]:
+		var button := Button.new()
+		button.text = item[0]
+		button.custom_minimum_size = Vector2(54,48)
+		button.pressed.connect(_move_camera.bind(item[1]))
+		row.add_child(button)
+
+func _move_camera(direction: Vector2) -> void:
+	camera_pivot += Vector3(direction.x,0,direction.y) * camera_distance * 0.22
+	camera_pivot.x = clampf(camera_pivot.x,-80,80)
+	camera_pivot.z = clampf(camera_pivot.z,-80,80)
+	_update_camera()
 func _build_build_panel() -> void:
 	build_panel = PanelContainer.new()
 	build_panel.position = Vector2(12,166)
@@ -310,16 +334,18 @@ func _on_load_pressed() -> void:
 
 func _spawn_demo_units() -> void:
 	var knight_path := VUENA+"Characters/GLB/blocky_03_knight.glb"
-	for i in range(8):
-		var pos := Vector3(-12.0+float(i%4)*2.4,0.08,6.0+float(i/4)*2.8)
-		var unit := _add_asset(knight_path,pos,0.95)
-		if unit == null: unit = _make_humanoid(pos,i>=4)
+	for i in range(10):
+		var pos := Vector3(-15.0+float(i%5)*3.0,0.08,7.0+float(i/5)*3.0)
+		var unit: Node3D
+		if i < 4:
+			unit = _add_asset(knight_path,pos,0.95)
+		if unit == null:
+			unit = _make_humanoid(pos,i>=7)
 		unit_nodes.append(unit)
 		var legs: Array = []
-		for child in unit.get_children():
-			if child is Node3D and (String(child.name).contains("Leg") or String(child.name).contains("Arm")):
-				legs.append(child)
-		if legs.size()!=4:
+		if i >= 4:
+			legs = _make_limb_animation_rig(unit)
+		else:
 			legs = _make_limb_animation_rig(unit)
 		unit_legs.append(legs)
 
@@ -335,7 +361,6 @@ func _make_humanoid(pos: Vector3, soldier: bool) -> Node3D:
 		_box(root,Vector3(0.12,1.5,0.12),Vector3(0.55,1.05,0),Color(0.62,0.64,0.68))
 	else:
 		_box(root,Vector3(0.72,0.16,0.44),Vector3(0,1.38,0),Color(0.38,0.28,0.18))
-	_make_limb_animation_rig(root)
 	return root
 
 func _make_limb_animation_rig(root: Node3D) -> Array:
