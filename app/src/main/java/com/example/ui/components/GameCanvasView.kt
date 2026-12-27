@@ -365,7 +365,9 @@ fun GameCanvasView(
                     c.drawOval(sx - halfS * 0.85f, sy - halfS * 0.25f, sx + halfS * 0.85f, sy + halfS * 0.55f, paintStroke)
                 }
 
-                val frameCount = sprites.getUnitFrameCount(u.type)\n                val animationFrame = (u.animPhase * 2.4f).toInt().mod(frameCount)\n                val bmp = sprites.getUnit(u.type, u.era, u.faction, animationFrame)
+                val frameCount = sprites.getUnitFrameCount(u.type)
+                val animationFrame = (u.animPhase * 2.4f).toInt().mod(frameCount)
+                val bmp = sprites.getUnit(u.type, u.era, u.faction, animationFrame)
                 c.save()
                 if (u.facingLeft) c.scale(-1f, 1f, sx, sy)
                 dstRect.set(sx - halfS, sy - halfS * 1.15f - bob, sx + halfS, sy + halfS * 0.45f - bob)
