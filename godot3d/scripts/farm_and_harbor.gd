@@ -254,6 +254,15 @@ func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_
 		_sphere(root, Vector3(-0.75, 0.74, 0) * size_value, Vector3(0.08, 0.28, 0.08) * size_value, accent)
 
 
+func _find_animation_player(root: Node) -> AnimationPlayer:
+	if root is AnimationPlayer:
+		return root as AnimationPlayer
+	for child in root.get_children():
+		var found := _find_animation_player(child)
+		if found != null:
+			return found
+	return null
+
 func _set_animal_animation(index: int, state: String) -> void:
 	if index < 0 or index >= animal_animation_players.size():
 		return
