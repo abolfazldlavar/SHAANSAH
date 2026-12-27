@@ -231,8 +231,15 @@ def quantize_and_scale(source_path, target_path, cell_size, colors):
     resampling = Image.Resampling if hasattr(Image, "Resampling") else Image
     rgb = image.convert("RGB").resize((cell_size, cell_size), resampling.BOX)
     alpha = alpha.resize((cell_size, cell_size), resampling.BOX)
-    palette = rgb.quantize(colors=colors, method=Image.Quantize.MEDIANCUT,
-                           dither=Image.Dither.NONE).convert("RGB")
+    # Ubuntu 22.04 ships Pillow 9.0.x, which predates the Quantize and
+    # Dither enum namespaces introduced in Pillow 9.1. Support both the
+    # legacy constants and the newer enums so Blender's system Python works.
+    quantize_api = getattr(Image, "Quantize", Image)
+    dither_api = getattr(Image, "Dither", Image)
+    median_cut = getattr(quantize_api, "MEDIANCUT", getattr(Image, "MEDIANCUT", 0))
+    no_dither = getattr(dither_api, "NONE", getattr(Image, "NONE", 0))
+    palette = rgb.quantize(colors=colors, method=median_cut,
+                           dither=no_dither).convert("RGB")
     palette.putalpha(alpha)
     palette.save(target_path, optimize=True)
 
