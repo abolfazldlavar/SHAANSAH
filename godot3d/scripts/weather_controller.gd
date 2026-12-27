@@ -54,7 +54,7 @@ func _build_particles() -> void:
 	particles.lifetime = 3.2
 	particles.emitting = false
 	particles.local_coords = false
-	particles.draw_order = CPUParticles3D.DRAW_ORDER_VIEW_DEPTH
+	particles.draw_order = GPUParticles3D.DRAW_ORDER_VIEW_DEPTH
 	var process := ParticleProcessMaterial.new()
 	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	process.emission_box_extents = Vector3(88.0, 16.0, 88.0)
@@ -73,7 +73,13 @@ func _build_particles() -> void:
 
 func _apply_weather(kind: String) -> void:
 	current_weather = kind
+	if particles == null:
+		return
 	var process := particles.process_material as ParticleProcessMaterial
+	if process == null:
+		push_warning("Weather particle material is unavailable; weather visuals remain disabled.")
+		particles.emitting = false
+		return
 	var label := "آسمان صاف"
 	particles.emitting = kind != "clear" and kind != "fog"
 	match kind:
