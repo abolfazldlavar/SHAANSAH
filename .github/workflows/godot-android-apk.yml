@@ -106,7 +106,7 @@ jobs:
           find godot3d/assets/audio/source -name "*.zip" -print0 | while IFS= read -r -d '' archive; do
             unzip -oq "$archive" -d "${archive%.zip}_extracted"
           done
-          python3 godot3d/tools/build_audio_manifest.py --input-dir godot3d/assets/audio/source --output godot3d/assets/audio/audio_manifest.json
+          python3 godot3d/tools/build_audio_manifest.py --input-dir godot3d/assets/audio --output godot3d/assets/audio/audio_manifest.json
           find godot3d/assets/audio -type f | wc -l
           find godot3d/assets/external/quaternius_survival -type f | wc -l
 

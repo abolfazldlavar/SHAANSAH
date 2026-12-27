@@ -12,6 +12,7 @@ const PixelSpriteLibrary = preload("res://scripts/pixel_sprite_library.gd")
 const WorldGenerator = preload("res://scripts/world_generator.gd")
 const SurvivalCampaign = preload("res://scripts/survival_campaign.gd")
 const WeatherController = preload("res://scripts/weather_controller.gd")
+const AudioManager = preload("res://scripts/audio_manager.gd")
 
 var camera: Camera3D
 var world_generator: Node3D
@@ -77,6 +78,8 @@ func _ready() -> void:
 	weather_controller = WeatherController.new()
 	add_child(weather_controller)
 	weather_controller.setup(world_environment, day_night_light)
+	audio_manager = AudioManager.new()
+	add_child(audio_manager)
 	_build_camera()
 	simulation = SettlementSimulation.new()
 	add_child(simulation)
@@ -897,6 +900,8 @@ func _refresh_catalog() -> void:
 	catalog_status.text = "فرمان انتخاب‌شده: " + str(selected_catalog_item.get("name", "هیچ‌کدام"))
 
 func _on_catalog_item_pressed(item: Dictionary) -> void:
+	if audio_manager != null:
+		audio_manager.play_sfx("ui")
 	selected_catalog_item = item
 	var item_name := str(item.get("name", ""))
 	var message := item_name + ": "
@@ -1150,6 +1155,9 @@ func _process_combat(delta: float) -> void:
 	if enemies_alive == 0 or living_defenders == 0:
 		battle_active = false
 		if enemies_alive == 0:
+			if audio_manager != null:
+				audio_manager.play_music("exploration")
+				audio_manager.play_sfx("victory")
 			var result: Dictionary = simulation.resolve_battle_result(true, 6 + battle_wave * 2)
 			combat_message = "موج دشمن دفع شد؛ %s" % str(result.get("message",""))
 			if active_encounter_index >= 0:
@@ -1165,6 +1173,9 @@ func _process_combat(delta: float) -> void:
 					survival_campaign.record_encounter_cleared(str(cleared_site.get("name","")),bool(cleared_site.get("boss",false)))
 					survival_campaign.story_event.emit(combat_message)
 		else:
+			if audio_manager != null:
+				audio_manager.play_music("exploration")
+				audio_manager.play_sfx("defeat")
 			var defeat_result: Dictionary = simulation.resolve_battle_result(false, 30 + battle_wave * 5)
 			combat_message = "نیروهای مدافع شکست خوردند؛ %s" % str(defeat_result.get("message",""))
 			if active_encounter_index >= 0:
