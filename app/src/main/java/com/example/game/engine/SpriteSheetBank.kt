@@ -121,15 +121,18 @@ class SpriteSheetBank(private val context: Context) {
         return unitSprites[unitKey(type, era, if (faction == Faction.ENEMY) Faction.ENEMY else Faction.PLAYER)]!!
     }
 
-    fun getUnitFrameCount(type: UnitType): Int = unitArtFrames[type]?.size ?: 1
+    fun getUnitFrameCount(type: UnitType): Int = unitArtFrames[type]?.size?.coerceAtLeast(1) ?: 1
 
     private fun loadCharacterFrames(resourceId: Int): List<Bitmap> {
         val sheet = BitmapFactory.decodeResource(context.resources, resourceId) ?: return emptyList()
         val frameSize = 32
+        if (sheet.width < frameSize || sheet.height < frameSize) return emptyList()
         val count = (sheet.width / frameSize).coerceIn(1, 6)
-        return (0 until count).map { index ->
+        val frames = (0 until count).map { index ->
             Bitmap.createBitmap(sheet, index * frameSize, 0, frameSize, frameSize)
         }
+        sheet.recycle()
+        return frames
     }
 
     fun getAnimal(kind: Int): Bitmap = animalSprites[kind] ?: animalSprites[0]!!
