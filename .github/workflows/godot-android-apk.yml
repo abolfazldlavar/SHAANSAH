@@ -265,7 +265,7 @@ jobs:
       - name: Bake 3D source assets into isometric pixel sprite sheets
         run: |
           mkdir -p artifacts/pixel_sprites
-          timeout 45m xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX +render -noreset" env LIBGL_ALWAYS_SOFTWARE=1 blender --background --python godot3d/tools/bake_pixel_assets.py -- --input-root godot3d/assets --output-dir artifacts/pixel_sprites --render-size 384 --animation-frames 3 --max-actions 3
+          timeout 30m xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX +render -noreset" env LIBGL_ALWAYS_SOFTWARE=1 blender --background --python godot3d/tools/bake_pixel_assets.py -- --input-root godot3d/assets --output-dir artifacts/pixel_sprites --render-size 256 --animation-frames 2 --max-actions 2
           test -s artifacts/pixel_sprites/manifest.json
           python3 - <<'PY'
           import json
