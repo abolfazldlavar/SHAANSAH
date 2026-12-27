@@ -1216,9 +1216,17 @@ class GameSimulation(
         for (i in world.animals.indices) {
             var a = world.animals[i]
             // Wildlife reacts to nearby people instead of wandering through the settlement.
-            val nearbyThreat = world.units.filter { it.faction == Faction.PLAYER }
-                .minByOrNull { hypot(it.x - a.x, it.y - a.y) }
-            if (nearbyThreat != null && a.kind != 3 && hypot(nearbyThreat.x - a.x, nearbyThreat.y - a.y) < 4.2f) {
+            var nearbyThreat: Unit? = null
+            var nearestThreatDistance = 4.2f
+            for (candidate in world.units) {
+                if (candidate.faction != Faction.PLAYER) continue
+                val threatDistance = hypot(candidate.x - a.x, candidate.y - a.y)
+                if (threatDistance < nearestThreatDistance) {
+                    nearestThreatDistance = threatDistance
+                    nearbyThreat = candidate
+                }
+            }
+            if (nearbyThreat != null && a.kind != 3) {
                 val awayX = a.x - nearbyThreat.x
                 val awayY = a.y - nearbyThreat.y
                 val length = hypot(awayX, awayY).coerceAtLeast(0.1f)
