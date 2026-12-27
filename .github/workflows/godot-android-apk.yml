@@ -2,6 +2,9 @@ name: Godot Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - migration/godot-3d
 
 permissions:
   contents: read
@@ -69,6 +72,7 @@ jobs:
           "$HOME/godot/godot" --headless --editor --path godot3d --quit
           "$HOME/godot/godot" --headless --path godot3d --quit-after 8
           "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_simulation.gd
+          "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_assets.gd
 
       - name: Capture rendered game preview
         run: |

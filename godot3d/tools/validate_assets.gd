@@ -1,0 +1,81 @@
+extends SceneTree
+
+var failed := false
+var checked := 0
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _check(condition: bool, label: String) -> void:
+	checked += 1
+	if not condition:
+		failed = true
+		push_error("ASSET VALIDATION FAILED: " + label)
+	else:
+		print("ASSET OK: " + label)
+
+func _find_node_of_type(root: Node, wanted: Variant) -> Node:
+	if is_instance_of(root, wanted):
+		return root
+	for child in root.get_children():
+		var found := _find_node_of_type(child, wanted)
+		if found != null:
+			return found
+	return null
+
+func _run() -> void:
+	var required_models := [
+		"res://assets/farm_animals/Cow.fbx",
+		"res://assets/farm_animals/Horse.fbx",
+		"res://assets/farm_animals/Pig.fbx",
+		"res://assets/farm_animals/Sheep.fbx",
+		"res://assets/adventurers/addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb",
+		"res://assets/adventurers/addons/kaykit_character_pack_adventures/Characters/gltf/Barbarian.glb",
+		"res://assets/adventurers/addons/kaykit_character_pack_adventures/Characters/gltf/Rogue.glb",
+		"res://assets/adventurers/addons/kaykit_character_pack_adventures/Characters/gltf/Rogue_Hooded.glb",
+		"res://assets/adventurers/addons/kaykit_character_pack_adventures/Characters/gltf/Mage.glb"
+	]
+	for path in required_models:
+		var packed := load(path) as PackedScene
+		_check(packed != null, "imported scene: " + path)
+		if packed == null:
+			continue
+		var instance := packed.instantiate()
+		_check(instance != null, "instance: " + path)
+		if instance != null:
+			var skeleton := _find_node_of_type(instance, Skeleton3D)
+			var player := _find_node_of_type(instance, AnimationPlayer)
+			_check(skeleton != null, "skeletal rig: " + path)
+			_check(player != null, "animation player: " + path)
+			if player != null:
+				_check(player.get_animation_list().size() > 0, "animation clips: " + path)
+			instance.free()
+
+	var main_scene := load("res://scenes/main.tscn") as PackedScene
+	_check(main_scene != null, "main game scene import")
+	if main_scene != null:
+		var game := main_scene.instantiate()
+		root.add_child(game)
+		await process_frame
+		if game.has_method("_make_cavalry_unit"):
+			var cavalry := game.call("_make_cavalry_unit", Vector3(6,0,6), false) as Node3D
+			_check(cavalry != null, "cavalry unit instantiation")
+			if cavalry != null:
+				var mount := cavalry.get_node_or_null("RiggedMount")
+				_check(mount != null, "cavalry uses imported horse mount")
+				_check(_find_node_of_type(mount, Skeleton3D) != null, "cavalry horse skeleton")
+				_check(_find_node_of_type(mount, AnimationPlayer) != null, "cavalry horse animation player")
+			var scout := game.call("_make_rigged_unit", "scout", Vector3(8,0,8)) as Node3D
+			var mage := game.call("_make_rigged_unit", "mage", Vector3(10,0,10)) as Node3D
+			_check(scout != null and scout.get_meta("rigged_character", false), "scout variant rig")
+			_check(mage != null and mage.get_meta("rigged_character", false), "specialist variant rig")
+		else:
+			_check(false, "main scene exposes cavalry factory")
+		game.queue_free()
+
+	if failed:
+		push_error("Asset validation failed: %d checks executed." % checked)
+		quit(1)
+	else:
+		print("Asset validation passed: %d checks executed." % checked)
+		quit(0)
