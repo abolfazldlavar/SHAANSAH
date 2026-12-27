@@ -12,7 +12,7 @@ Asset packs are pinned to immutable upstream commits. KayKit character models an
 | Wildlife (fox, cat, owl) | Vuena CC0 Mega Starter | Connected; three GLB models placed in the scene |
 | Farm animals (cow, sheep, pig, horse) | [Quaternius Farm Animal Pack](https://quaternius.com/packs/farmanimal.html), CC0 | Four rigged FBX characters with embedded animation clips (idle / walk / run / jump / death set); loaded as imported scenes and switched between idle and locomotion at runtime. Sheep, cow, pig and horse use skeletal assets; chicken remains procedural pending a compatible rigged bird asset |
 | Ships and boats | Original procedural low-poly dock and sailboat in `scripts/farm_and_harbor.gd` | Visible dock and bobbing boat integrated; no sailing/navigation controls yet. Ship capacity/boarding counters remain prototype gameplay state |
-| Mounted cavalry | KayKit Knight rider plus procedural horse body | Rider uses the rigged knight and shared animation libraries; horse mesh remains procedural and does not yet have a skeletal rig |
+| Mounted cavalry | Quaternius rigged Horse FBX mount + KayKit Knight rider | Cavalry now instantiates the skeletal horse asset and selects its embedded locomotion/idle clips when available; the rider retains the shared KayKit rig and combat animation library. Runtime track compatibility still requires Godot import validation |
 | Sound effects and music | — | Not yet integrated |
 
 ## Gameplay systems currently present

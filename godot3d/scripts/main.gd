@@ -88,6 +88,8 @@ func _process(delta: float) -> void:
 		unit.position.y = 0.08 + (absf(sin(phase * 2.0)) * 0.045 if moving else 0.0)
 		if i < unit_animation_players.size() and unit_animation_players[i] != null:
 			_play_unit_animation(unit_animation_players[i], moving)
+		if unit.has_meta("mount_animation_player"):
+			_play_mount_animation(unit.get_meta("mount_animation_player"), moving)
 	_process_combat(delta)
 	if day_night_light != null:
 		day_night_light.rotation_degrees.x = -38.0 - sin(world_time * 0.025) * 18.0
@@ -841,12 +843,17 @@ func _attach_shared_rig_animations(model: Node3D) -> void:
 
 func _make_rigged_unit(kind: String, pos: Vector3) -> Node3D:
 	var model_file := "Knight.glb"
-	if kind == "enemy":
-		model_file = "Barbarian.glb"
-	elif kind == "archer":
-		model_file = "Rogue.glb"
-	elif kind == "commander":
-		model_file = "Knight.glb"
+	match kind:
+		"enemy":
+			model_file = "Barbarian.glb"
+		"archer":
+			model_file = "Rogue.glb"
+		"scout":
+			model_file = "Rogue_Hooded.glb"
+		"mage":
+			model_file = "Mage.glb"
+		"commander":
+			model_file = "Knight.glb"
 	var model := _add_asset(ADVENTURERS + model_file, pos, 0.95)
 	if model == null:
 		return null
@@ -857,7 +864,8 @@ func _make_rigged_unit(kind: String, pos: Vector3) -> Node3D:
 func _make_recruited_unit(role: String, pos: Vector3) -> Node3D:
 	if role in ["سواره‌نظام","شوالیه"]:
 		return _make_cavalry_unit(pos, role == "شوالیه")
-	var unit := _make_rigged_unit("archer" if role in ["کماندار","کماندار پولادی","کماندار عرب"] else ("commander" if role == "فرمانده" else "knight"), pos)
+	var model_kind := "archer" if role in ["کماندار","کماندار پولادی","کماندار عرب"] else ("commander" if role == "فرمانده" else ("scout" if role in ["نیزه‌دار","نیزه‌دار عرب"] else ("mage" if role in ["آتش‌انداز","مهندس محاصره"] else "knight")))
+	var unit := _make_rigged_unit(model_kind, pos)
 	if unit == null:
 		unit = _make_humanoid(pos, true)
 	if role in ["کماندار","کماندار پولادی","کماندار عرب"]:
@@ -891,52 +899,61 @@ func _make_recruited_unit(role: String, pos: Vector3) -> Node3D:
 func _make_cavalry_unit(pos: Vector3, elite: bool) -> Node3D:
 	var root := Node3D.new()
 	root.position = pos
+	root.set_meta("unit_role", "شوالیه" if elite else "سواره‌نظام")
 	add_child(root)
-	var horse_color := Color(0.30,0.16,0.09) if elite else Color(0.48,0.28,0.15)
-	var horse_body := CapsuleMesh.new()
-	horse_body.radius = 0.28
-	horse_body.height = 1.05
-	_add_raider_part(root,horse_body,Vector3(0,0.78,0),horse_color,Vector3(1.0,1.0,1.65),Vector3(0,0,PI/2))
-	var horse_neck := CapsuleMesh.new()
-	horse_neck.radius = 0.16
-	horse_neck.height = 0.78
-	_add_raider_part(root,horse_neck,Vector3(0,1.16,0.48),horse_color,Vector3(1,1,1),Vector3(-0.48,0,0))
-	var horse_head := SphereMesh.new()
-	_add_raider_part(root,horse_head,Vector3(0,1.48,0.78),horse_color,Vector3(0.17,0.24,0.29))
-	var mane := CapsuleMesh.new()
-	mane.radius = 0.075
-	mane.height = 0.62
-	_add_raider_part(root,mane,Vector3(0,1.48,0.43),Color(0.12,0.075,0.045),Vector3.ONE,Vector3(-0.45,0,0))
-	var saddle := BoxMesh.new()
-	saddle.size = Vector3(0.52,0.16,0.56)
-	_add_raider_part(root,saddle,Vector3(0,1.08,-0.02),Color(0.25,0.07,0.055))
-	for x in [-0.20,0.20]:
-		for z in [-0.43,0.40]:
-			var leg := CapsuleMesh.new()
-			leg.radius = 0.07
-			leg.height = 0.66
-			_add_raider_part(root,leg,Vector3(x,0.36,z),horse_color,Vector3.ONE,Vector3(-0.08,0,0))
+	var horse_scene := load("res://assets/farm_animals/Horse.fbx") as PackedScene
+	var horse_player: AnimationPlayer
+	if horse_scene != null:
+		var horse := horse_scene.instantiate() as Node3D
+		if horse != null:
+			horse.name = "RiggedMount"
+			horse.position = Vector3(0, 0.02, 0)
+			horse.scale = Vector3(0.82, 0.82, 0.82)
+			root.add_child(horse)
+			horse_player = _find_animation_player(horse)
+			if horse_player != null:
+				root.set_meta("mount_animation_player", horse_player)
+	else:
+		push_warning("Rigged horse asset unavailable; cavalry mount fallback is active.")
+		var horse_color := Color(0.30,0.16,0.09) if elite else Color(0.48,0.28,0.15)
+		var body := CapsuleMesh.new()
+		body.radius = 0.28
+		body.height = 1.05
+		_add_raider_part(root,body,Vector3(0,0.78,0),horse_color,Vector3(1.0,1.0,1.65),Vector3(0,0,PI/2))
+		var head := SphereMesh.new()
+		_add_raider_part(root,head,Vector3(0,1.45,0.62),horse_color,Vector3(0.18,0.25,0.30))
 	var rider_scene := load(ADVENTURERS + "Knight.glb") as PackedScene
 	if rider_scene != null:
 		var rider := rider_scene.instantiate() as Node3D
-		rider.position = Vector3(0,1.05,-0.04)
-		rider.scale = Vector3.ONE * 0.55
+		rider.name = "MountedKnight"
+		rider.position = Vector3(0,0.98,-0.10)
+		rider.scale = Vector3.ONE * 0.52
 		root.add_child(rider)
 		_attach_shared_rig_animations(rider)
+		root.set_meta("rider_animation_player", _find_animation_player(rider))
 	else:
 		var rider_torso := CapsuleMesh.new()
 		rider_torso.radius = 0.22
 		rider_torso.height = 0.65
 		_add_raider_part(root,rider_torso,Vector3(0,1.66,-0.04),Color(0.20,0.34,0.57))
-	var lance := CylinderMesh.new()
-	lance.top_radius = 0.025
-	lance.bottom_radius = 0.025
-	lance.height = 1.35
-	_add_raider_part(root,lance,Vector3(0.38,1.92,0.15),Color(0.40,0.25,0.12),Vector3.ONE,Vector3(0,0,-0.18))
 	if elite:
 		var plume := SphereMesh.new()
-		_add_raider_part(root,plume,Vector3(0,2.42,-0.04),Color(0.58,0.05,0.07),Vector3(0.09,0.19,0.09))
+		_add_raider_part(root,plume,Vector3(0,2.38,-0.04),Color(0.58,0.05,0.07),Vector3(0.09,0.19,0.09))
+	if horse_player != null:
+		_play_mount_animation(horse_player, false)
 	return root
+
+func _play_mount_animation(player: Variant, moving: bool) -> void:
+	if player == null or not is_instance_valid(player) or not player is AnimationPlayer:
+		return
+	var candidates := ["gallop", "run", "trot", "walk"] if moving else ["idle", "stand", "breath"]
+	for clip in candidates:
+		for animation_name in player.get_animation_list():
+			if String(animation_name).to_lower().contains(clip):
+				if not player.is_playing() or player.current_animation != String(animation_name):
+					player.play(String(animation_name))
+				return
+
 
 func _spawn_catalog_animal(_kind: String) -> void:
 	_sync_livestock_visuals()
