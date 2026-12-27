@@ -697,20 +697,20 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 			var order_map := {"آرایش خطی":"آرایش خطی", "آرایش دفاعی":"آرایش دفاعی", "گشت پیرامون قلعه":"گشت", "تجمع نیروها":"تجمع نیروها"}
 			message += _apply_army_order(str(order_map[item_name]))
 		"شکار گوزن", "شکار خرگوش", "شکار گراز وحشی":
-			var species := {"شکار گوزن":"گوزن","شکار خرگوش":"خرگوش","شکار گراز وحشی":"گراز وحشی"}[item_name]
+			var species: String = str({"شکار گوزن":"گوزن","شکار خرگوش":"خرگوش","شکار گراز وحشی":"گراز وحشی"}[item_name])
 			var result: Dictionary = kingdom_systems.hunt(species)
 			message += str(result.get("message", ""))
 		"ساخت ابزار", "ساخت سلاح", "ساخت زره":
-			var equipment := {"ساخت ابزار":"ابزار","ساخت سلاح":"سلاح","ساخت زره":"زره"}[item_name]
+			var equipment: String = str({"ساخت ابزار":"ابزار","ساخت سلاح":"سلاح","ساخت زره":"زره"}[item_name])
 			var craft_result: Dictionary = kingdom_systems.craft_equipment(equipment)
 			message += str(craft_result.get("message", ""))
 		"هدیه به اتحاد شمال", "تجارت با امارت ساحلی", "پیمان با قبیله کوهستان":
-			var faction := {"هدیه به اتحاد شمال":"اتحاد شمال","تجارت با امارت ساحلی":"امارت ساحلی","پیمان با قبیله کوهستان":"قبیله کوهستان"}[item_name]
-			var action := {"هدیه به اتحاد شمال":"هدیه","تجارت با امارت ساحلی":"تجارت","پیمان با قبیله کوهستان":"پیمان"}[item_name]
+			var faction: String = str({"هدیه به اتحاد شمال":"اتحاد شمال","تجارت با امارت ساحلی":"امارت ساحلی","پیمان با قبیله کوهستان":"قبیله کوهستان"}[item_name])
+			var action: String = str({"هدیه به اتحاد شمال":"هدیه","تجارت با امارت ساحلی":"تجارت","پیمان با قبیله کوهستان":"پیمان"}[item_name])
 			var diplomacy_result: Dictionary = kingdom_systems.negotiate(faction, action)
 			message += str(diplomacy_result.get("message", ""))
 		"اکتشاف جزیره زمرد", "اکتشاف دشت‌های دوردست", "اکتشاف سواحل جنوبی":
-			var region := {"اکتشاف جزیره زمرد":"جزیره زمرد","اکتشاف دشت‌های دوردست":"دشت‌های دوردست","اکتشاف سواحل جنوبی":"سواحل جنوبی"}[item_name]
+			var region: String = str({"اکتشاف جزیره زمرد":"جزیره زمرد","اکتشاف دشت‌های دوردست":"دشت‌های دوردست","اکتشاف سواحل جنوبی":"سواحل جنوبی"}[item_name])
 			var explore_result: Dictionary = kingdom_systems.explore(region)
 			message += str(explore_result.get("message", ""))
 			if bool(explore_result.get("ok", false)) and farm_system != null:
@@ -1232,7 +1232,7 @@ func _refresh_hud() -> void:
 	hud_label.text = "چوب %d/%d  غذا %d/%d  سنگ %d/%d  طلا %d/%d\nجمعیت %d/%d  محبوبیت %d  روز %d  کمبود غذا %d روز  فصل %s\nگندم %d  آرد %d  نان %d  پشم %d  شیر %d  تخم‌مرغ %d\nآهن %d  ابزار %d  سلاح %d  زره %d" % [int(r.get("wood",0)),simulation.storage_capacity("wood"),int(r.get("food",0)),simulation.storage_capacity("food"),int(r.get("stone",0)),simulation.storage_capacity("stone"),int(r.get("gold",0)),simulation.storage_capacity("gold"),simulation.population,simulation.housing_capacity,simulation.popularity,simulation.game_day,simulation.days_without_food,simulation.season_name(),int(r.get("wheat",0)),int(r.get("flour",0)),int(r.get("bread",0)),int(r.get("wool",0)),int(r.get("milk",0)),int(r.get("eggs",0)),int(r.get("iron",0)),int(r.get("tools",0)),int(r.get("weapons",0)),int(r.get("armor",0))]
 
 func _on_save_pressed() -> void:
-	var saved := simulation.save_game()
+	var saved: bool = simulation.save_game()
 	if kingdom_systems != null:
 		saved = kingdom_systems.save_state() and saved
 	if saved: hud_label.text += "\nذخیره کامل شد."

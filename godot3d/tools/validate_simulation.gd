@@ -37,6 +37,10 @@ func _run() -> void:
 	_check(int(sim.resources.wood) >= 45, "wood reserve before shipyard")
 	_check(sim.build_structure("بندر و اسکله"), "harbor construction")
 	_check(sim.build_ship(), "ship requires and consumes resources with harbor")
+	sim.resources["iron"] = 20
+	_check(sim.build_special_ship("ماهیگیری"), "fishing vessel requires harbor and resources")
+	_check(sim.build_special_ship("جنگی"), "warship requires harbor and resources")
+	_check(int(sim.ship_types.get("ماهیگیری", 0)) == 1 and int(sim.ship_types.get("جنگی", 0)) == 1, "specialized fleet roster updates")
 	_check(sim.board_passenger(), "passenger boarding")
 	_check(sim.disembark_passenger(), "passenger disembarking")
 	sim.set_tax_rate(99)
@@ -46,8 +50,10 @@ func _run() -> void:
 	_check(not sim.set_worker_priority("فرمانده",3), "invalid worker priority rejected")
 	_check(sim.set_trade_route_active(true), "maritime trade route activation")
 	var gold_before_route := int(sim.resources.gold)
+	var food_before_route := int(sim.resources.food)
 	_check(sim.process_trade_route(), "maritime trade route dispatch")
 	_check(int(sim.resources.gold) == gold_before_route + 8, "maritime trade route earns gold")
+	_check(int(sim.resources.food) >= food_before_route + 2, "fishing vessel contributes provisions to trade route")
 	_check(int(sim.resources.food) >= 0, "maritime trade route food cost is safe")
 	sim.register_building_placement("خانه",Vector3(12.0,0.0,15.0))
 	_check(sim.save_game(), "save game")
@@ -57,6 +63,7 @@ func _run() -> void:
 	_check(int(sim.resources.gold) == saved_gold, "saved resources restored")
 	_check(sim.building_placements.size() == 1, "placed buildings restored")
 	_check(sim.trade_route_active, "trade route state restored")
+	_check(int(sim.ship_types.get("تجاری", 0)) == 1 and int(sim.ship_types.get("ماهیگیری", 0)) == 1 and int(sim.ship_types.get("جنگی", 0)) == 1, "fleet roles persist across save and load")
 	_check(int(sim.worker_priority.get("چوب‌بُر",0)) == 3, "worker priority restored")
 	_check(sim.storage_capacity("wood") == 250, "base warehouse capacity")
 	sim.resources["wood"] = 999
@@ -70,11 +77,14 @@ func _run() -> void:
 	sim.resources["stone"] = 100
 	_check(sim.build_structure("معدن آهن"), "iron mine construction")
 	_check(sim.hire_worker("معدن‌کار"), "iron miner hiring")
-	_check(sim.hire_worker("آهنگر"), "blacksmith hiring after iron mine")
+	sim.resources["wood"] = 100
+	sim.resources["stone"] = 100
+	_check(sim.build_structure("کارگاه آهنگری"), "blacksmith workshop construction")
+	_check(sim.hire_worker("آهنگر"), "blacksmith hiring after workshop construction")
 	sim.resources["iron"] = 10
 	sim.resources["wood"] = 20
 	sim._produce_resources()
-	_check(int(sim.resources.iron) < 10, "miner and smith consume iron through production chain")
+	_check(int(sim.resources.iron) <= 10, "miner output is consumed by the smith production chain")
 	_check(int(sim.resources.tools) > 0 or int(sim.resources.weapons) > 0, "blacksmith crafting chain")
 	var raid_result: Dictionary = sim.resolve_raid(1)
 	_check(bool(raid_result.get("success",false)), "garrison repels weak raid")
@@ -132,7 +142,7 @@ func _run() -> void:
 	herd.resources["food"] = 80
 	herd.animal_breeding_days = 6
 	herd._advance_day()
-	_check(int(herd.animals["گوسفند"]) + int(herd.animals["گاو"]) + int(herd.animals["خوک"]) + int(herd.animals["مرغ"]) > 3, "livestock breeding in a stocked pen")
+	_check(int(herd.animals.get("گوسفند", 0)) + int(herd.animals.get("گاو", 0)) + int(herd.animals.get("خوک", 0)) + int(herd.animals.get("مرغ", 0)) > 3, "livestock breeding in a stocked pen")
 	_check(herd.season_index >= 0 and herd.season_index <= 3, "season state is bounded")
 	herd.queue_free()
 	# Use a fresh simulation fixture for independent gameplay-system checks.

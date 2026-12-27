@@ -151,7 +151,7 @@ func spawn_animal(kind: String, pos: Vector3) -> Node3D:
 		_:
 			return null
 	_spawn_animal(kind,pos,coat,accent,size_value)
-	var actor := animated_roots.back()
+	var actor: Node3D = animated_roots.back()
 	if not managed_livestock.has(kind):
 		managed_livestock[kind] = []
 	var roster: Array = managed_livestock[kind]
