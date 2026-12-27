@@ -98,7 +98,13 @@ def collect_assets(root):
         glob.glob(os.path.join(external_nature, "**/*.gltf"), recursive=True)
         + glob.glob(os.path.join(external_nature, "**/*.glb"), recursive=True)
     )
-    for path in external_nature_models[:48]:
+    nature_priority = [
+        path for path in external_nature_models
+        if any(token in os.path.basename(path).lower()
+               for token in ("tree", "pine", "rock", "flower", "plant", "bush", "grass", "palm"))
+    ]
+    ordered_nature = nature_priority + [path for path in external_nature_models if path not in nature_priority]
+    for path in ordered_nature[:48]:
         add(path, "nature", 8)
 
     external_props = os.path.join(root, "external/converted")

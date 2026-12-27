@@ -76,7 +76,7 @@ func _add_external_pixel_prop(keyword: String, position: Vector3, scale_value: f
 		return null
 	var sprite_height_offset := sprite.position.y
 	var target_parent: Node = self if parent == null else parent
-	sprite.position = Vector3(position.x,position.y + sprite_height_offset,position.z)
+	sprite.position = Vector3(position.x,position.y + sprite_height_offset * scale_value,position.z)
 	sprite.scale = Vector3.ONE * scale_value
 	target_parent.add_child(sprite)
 	return sprite
