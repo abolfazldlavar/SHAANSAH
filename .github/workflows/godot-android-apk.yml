@@ -72,6 +72,11 @@ jobs:
           "$HOME/godot/godot" --headless --editor --path godot3d --quit
           "$HOME/godot/godot" --headless --path godot3d --quit-after 8
 
+      - name: Generate temporary Android debug keystore
+        run: |
+          mkdir -p godot3d/.godot
+          keytool -genkeypair -v -keystore godot3d/.godot/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+
       - name: Export Android debug APK
         run: |
           mkdir -p build
