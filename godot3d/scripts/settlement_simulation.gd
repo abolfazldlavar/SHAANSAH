@@ -3,7 +3,7 @@ extends Node
 signal state_changed
 
 const SAVE_PATH := "user://shahanshah_settlement.json"
-const SAVE_VERSION := 5
+const SAVE_VERSION := 6
 const BUILDING_COSTS := {
 	"قلعه و دژ":{"wood":80,"stone":120},
 	"خانه":{"wood":20,"stone":5},
@@ -109,6 +109,7 @@ var growth_clock_days: int = 0
 var season_index: int = 0
 var raid_cooldown_days: int = 0
 var raid_losses: int = 0
+var animal_breeding_days: int = 0
 var last_raid_report: String = "قلمرو در آرامش است."
 
 func _process(delta: float) -> void:
@@ -129,7 +130,8 @@ func _process(delta: float) -> void:
 func _produce_resources() -> void:
 	var farms_count := int(buildings.get("مزرعه", farms))
 	var farmer_count := int(workers.get("کشاورز", 0))
-	var wheat_gain := farms_count + _prioritized_workers("کشاورز", farmer_count)
+	var season_yield := 0.75 if season_index == 3 else (1.15 if season_index == 1 else 1.0)
+	var wheat_gain := int(round(float(farms_count + _prioritized_workers("کشاورز", farmer_count)) * season_yield))
 	resources["wheat"] = int(resources.get("wheat",0)) + wheat_gain
 	var food_gain := farmer_count + int(animals.get("گوسفند", sheep)) + int(animals.get("گاو", cows)) * 2 + int(animals.get("مرغ", chickens))
 	var miller_count := int(workers.get("آسیابان",0))
@@ -447,7 +449,7 @@ func save_game() -> bool:
 		"workers":workers,"worker_priority":worker_priority,"army":army,"animals":animals,"farms":farms,
 		"sheep":sheep,"cows":cows,"pigs":pigs,"horses":horses,
 		"chickens":chickens,"ships":ships,"passengers":passengers,
-		"population":population,"housing_capacity":housing_capacity,"tax_rate":tax_rate,"popularity":popularity,"game_day":game_day,"days_without_food":days_without_food,"growth_clock_days":growth_clock_days,"season_index":season_index,"raid_cooldown_days":raid_cooldown_days,"raid_losses":raid_losses,"trade_route_active":trade_route_active
+		"population":population,"housing_capacity":housing_capacity,"tax_rate":tax_rate,"popularity":popularity,"game_day":game_day,"days_without_food":days_without_food,"growth_clock_days":growth_clock_days,"season_index":season_index,"raid_cooldown_days":raid_cooldown_days,"raid_losses":raid_losses,"animal_breeding_days":animal_breeding_days,"trade_route_active":trade_route_active
 	}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file == null: return false
@@ -489,7 +491,8 @@ func load_game() -> bool:
 	growth_clock_days = clampi(int(parsed.get("growth_clock_days",0)),0,2)
 	season_index = clampi(int(parsed.get("season_index",0)),0,3)
 	raid_cooldown_days = clampi(int(parsed.get("raid_cooldown_days",0)),0,5)
-	raid_losses = maxi(0,int(parsed.get("raid_losses",0)) )
+	raid_losses = maxi(0,int(parsed.get("raid_losses",0)))
+	animal_breeding_days = clampi(int(parsed.get("animal_breeding_days",0)),0,6)
 	_clamp_resources_to_storage()
 	state_changed.emit()
 	return true
