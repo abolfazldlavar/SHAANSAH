@@ -32,3 +32,7 @@ This is an early 3D migration prototype, not yet a full port of the existing Kot
 
 ## Kingdom gameplay systems
 The player-facing adventure ledger is available from the **ماجراجویی** tab. It includes hunting rewards (meat and leather), workshop-gated equipment crafting, faction relations and diplomacy actions, ship-gated expeditions that unlock regions, and claimable progression quests. These systems are persisted in a separate version-tolerant user save file alongside the settlement save. The hunting ledger currently resolves a hunting action through the gameplay model; it is not yet a click-to-target wildlife combat/loot interaction in the 3D scene.
+
+
+## Army orders and field hunting
+The management panel now issues line, defensive-ring, regroup and patrol orders to recruited soldiers. The adventure panel includes a proximity-based field hunt for the fox wildlife instance: move the map camera within 18 world units, issue the hunt, receive the standard hunting-model rewards, and the animal respawns after a short cooldown. This is an initial interaction layer, not yet full aiming, projectile physics, carcass simulation or multiplayer combat.

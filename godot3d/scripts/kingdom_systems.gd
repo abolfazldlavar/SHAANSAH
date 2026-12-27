@@ -64,6 +64,8 @@ func craft_equipment(kind: String) -> Dictionary:
 	return {"ok": true, "message": "%s ساخته شد." % kind}
 
 func negotiate(faction: String, action: String) -> Dictionary:
+	if settlement == null:
+		return {"ok": false, "message": "سامانه قلمرو آماده نیست."}
 	if not relations.has(faction):
 		return {"ok": false, "message": "این قدرت سیاسی شناخته‌شده نیست."}
 	var delta := 0
@@ -82,6 +84,7 @@ func negotiate(faction: String, action: String) -> Dictionary:
 				return {"ok": false, "message": "برای هیئت تجاری ۵ غذا نیاز دارید."}
 			settlement.resources["food"] = int(settlement.resources.food) - 5
 			delta = 8
+			_add_quest_progress("بازرگان جوان", 1)
 		_:
 			return {"ok": false, "message": "فرمان دیپلماتیک نامعتبر است."}
 	relations[faction] = clampi(int(relations[faction]) + delta, -100, 100)

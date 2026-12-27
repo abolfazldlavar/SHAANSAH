@@ -20,6 +20,7 @@ var farm_system: Node
 var kingdom_systems: Node
 var unit_nodes: Array[Node3D] = []
 var animals_nodes: Array[Node3D] = []
+var army_order := "گشت"
 var unit_legs: Array[Array] = []
 var unit_targets: Array[Vector3] = []
 var unit_speeds: Array[float] = []
@@ -76,7 +77,10 @@ func _process(delta: float) -> void:
 		var to_target := target - unit.position
 		to_target.y = 0.0
 		if to_target.length() < 0.8:
-			unit_targets[i] = _next_unit_waypoint(i)
+			if bool(unit.get_meta("is_soldier", false)) and str(unit.get_meta("army_order", "")) in ["آرایش خطی", "آرایش دفاعی", "تجمع نیروها"]:
+				unit_targets[i] = unit.position
+			else:
+				unit_targets[i] = _next_unit_waypoint(i)
 			to_target = unit_targets[i] - unit.position
 			to_target.y = 0.0
 		var moving := to_target.length() > 0.12
@@ -95,6 +99,7 @@ func _process(delta: float) -> void:
 			_play_unit_animation(unit_animation_players[i], moving)
 		if unit.has_meta("mount_animation_player"):
 			_play_mount_animation(unit.get_meta("mount_animation_player"), moving)
+	_process_wildlife_respawns()
 	_process_combat(delta)
 	if day_night_light != null:
 		day_night_light.rotation_degrees.x = -38.0 - sin(world_time * 0.025) * 18.0
@@ -486,6 +491,7 @@ func _catalog_items(tab: String) -> Array:
 			]
 		"ماجراجویی":
 			return [
+				{"name":"شکار حیوان نزدیک", "detail":"شکار روباه در صحنه با نزدیک شدن دوربین؛ احیای زیستگاه پس از ۳۵ ثانیه", "cost":"محدوده ۱۸ متر + ابزار/سلاح"},
 				{"name":"شکار گوزن", "detail":"شکار در جنگل؛ دریافت گوشت و پوست", "cost":"ابزار/سلاح + ۱ غذا"},
 				{"name":"شکار خرگوش", "detail":"شکار کوچک و کم‌هزینه", "cost":"ابزار/سلاح + ۱ غذا"},
 				{"name":"شکار گراز وحشی", "detail":"شکار دشوار در دشت‌های کشف‌شده", "cost":"ابزار/سلاح + ۱ غذا"},
@@ -514,7 +520,10 @@ func _catalog_items(tab: String) -> Array:
 				{"name":"تغییر نرخ مالیات", "detail":"افزایش مالیات از ۰ تا ۵", "cost":"رضایت مردم را کاهش می‌دهد"},
 				{"name":"فعال‌سازی تجارت دریایی", "detail":"هر ۳۰ ثانیه مبادله خودکار با کشتی", "cost":"۲ غذا ← ۸ طلا"},
 				{"name":"توقف تجارت دریایی", "detail":"توقف مسیر تجاری فعال", "cost":"اقدام فوری"},
-				{"name":"فرمان‌های نظامی", "detail":"گشت، دفاع و آرایش نیروها", "cost":"در حال توسعه"},
+				{"name":"آرایش خطی", "detail":"صف‌آرایی نیروهای پیاده و سواره", "cost":"فرمان نظامی"},
+				{"name":"آرایش دفاعی", "detail":"استقرار نیروها پیرامون مرکز قلمرو", "cost":"فرمان نظامی"},
+				{"name":"گشت پیرامون قلعه", "detail":"بازگشت نیروها به گشت خودکار", "cost":"فرمان نظامی"},
+				{"name":"تجمع نیروها", "detail":"فراخواندن سربازان به مرکز فرماندهی", "cost":"فرمان نظامی"},
 				{"name":"دفع یورش دشمن", "detail":"آزمون دفاع قلمرو بر اساس ارتش و استحکامات", "cost":"آمادگی نظامی"},
 				{"name":"ذخیره و بارگذاری", "detail":"ذخیره وضعیت فعلی بازی", "cost":"اقدام فوری"},
 				{"name":"تنظیمات", "detail":"تنظیم زوم دوربین", "cost":"اقدام فوری"}
@@ -672,6 +681,11 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 			message += _start_raid_battle()
 		"نمای کلی قلمرو":
 			message += "جمعیت: %d | مزرعه: %d | گوسفند: %d | گاو: %d | کشتی: %d" % [unit_nodes.size(), simulation.farms, simulation.sheep, simulation.cows, simulation.ships]
+		"شکار حیوان نزدیک":
+			message += _hunt_nearest_wildlife()
+		"آرایش خطی", "آرایش دفاعی", "گشت پیرامون قلعه", "تجمع نیروها":
+			var order_map := {"آرایش خطی":"آرایش خطی", "آرایش دفاعی":"آرایش دفاعی", "گشت پیرامون قلعه":"گشت", "تجمع نیروها":"تجمع نیروها"}
+			message += _apply_army_order(str(order_map[item_name]))
 		"شکار گوزن", "شکار خرگوش", "شکار گراز وحشی":
 			var species := {"شکار گوزن":"گوزن","شکار خرگوش":"خرگوش","شکار گراز وحشی":"گراز وحشی"}[item_name]
 			var result: Dictionary = kingdom_systems.hunt(species)
@@ -1435,9 +1449,71 @@ func _make_limb_animation_rig(root: Node3D) -> Array:
 	return legs
 
 func _spawn_wildlife() -> void:
-	_add_asset(VUENA+"Animals/GLB/animal_fox.glb",Vector3(34,0.1,18),1.2)
+	var fox := _add_asset(VUENA+"Animals/GLB/animal_fox.glb",Vector3(34,0.1,18),1.2)
+	if fox != null:
+		fox.name = "روباه وحشی"
+		fox.set_meta("hunt_species", "روباه")
+		fox.set_meta("huntable", true)
+		animals_nodes.append(fox)
 	_add_asset(VUENA+"Animals/GLB/animal_cat.glb",Vector3(-35,0.1,-15),1.0)
 	_add_asset(VUENA+"Animals/GLB/animal_owl.glb",Vector3(30,2.2,-32),1.0)
+
+func _hunt_nearest_wildlife() -> String:
+	var nearest: Node3D = null
+	var nearest_distance := 18.0
+	for animal in animals_nodes:
+		if not is_instance_valid(animal) or bool(animal.get_meta("hunted", false)):
+			continue
+		var distance := Vector2(animal.position.x, animal.position.z).distance_to(Vector2(camera_pivot.x, camera_pivot.z))
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = animal
+	if nearest == null:
+		return "حیوان قابل شکار در شعاع ۱۸ متری پیدا نشد؛ دوربین را به زیستگاه روباه نزدیک کنید."
+	var result: Dictionary = kingdom_systems.hunt(str(nearest.get_meta("hunt_species", "روباه")))
+	if not bool(result.get("ok", false)):
+		return str(result.get("message", "شکار انجام نشد."))
+	nearest.set_meta("hunted", true)
+	nearest.visible = false
+	nearest.set_meta("respawn_at", world_time + 35.0)
+	return str(result.get("message", "شکار موفق بود.")) + " لاشه جمع‌آوری شد؛ زیستگاه پس از ۳۵ ثانیه احیا می‌شود."
+
+func _process_wildlife_respawns() -> void:
+	for animal in animals_nodes:
+		if not is_instance_valid(animal) or not bool(animal.get_meta("hunted", false)):
+			continue
+		if world_time >= float(animal.get_meta("respawn_at", INF)):
+			animal.visible = true
+			animal.set_meta("hunted", false)
+			animal.set_meta("respawn_at", 0.0)
+
+func _apply_army_order(order: String) -> String:
+	var soldiers: Array[Node3D] = []
+	for unit in unit_nodes:
+		if is_instance_valid(unit) and bool(unit.get_meta("is_soldier", false)) and not bool(unit.get_meta("dead", false)):
+			soldiers.append(unit)
+	if soldiers.is_empty():
+		return "هنوز نیروی نظامی زنده‌ای برای دریافت فرمان وجود ندارد."
+	army_order = order
+	var center := Vector3.ZERO if order == "آرایش دفاعی" else camera_pivot
+	for i in range(soldiers.size()):
+		var unit := soldiers[i]
+		unit.set_meta("army_order", order)
+		var offset := Vector3.ZERO
+		match order:
+			"آرایش خطی":
+				offset = Vector3((float(i) - float(soldiers.size() - 1) * 0.5) * 2.2, 0.0, 0.0)
+			"آرایش دفاعی":
+				var angle := TAU * float(i) / float(maxi(1, soldiers.size()))
+				offset = Vector3(cos(angle) * 12.0, 0.0, sin(angle) * 12.0)
+			"تجمع نیروها":
+				offset = Vector3((float(i % 3) - 1.0) * 1.8, 0.0, float(i / 3) * 1.8)
+			_:
+				unit.set_meta("army_order", "گشت")
+				unit_targets[unit_nodes.find(unit)] = _next_unit_waypoint(unit_nodes.find(unit))
+				continue
+		unit_targets[unit_nodes.find(unit)] = center + offset
+	return "فرمان «%s» برای %d نیروی نظامی صادر شد." % [order, soldiers.size()]
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:

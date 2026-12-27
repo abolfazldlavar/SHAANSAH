@@ -135,9 +135,8 @@ func _run() -> void:
 	_check(int(herd.animals["گوسفند"]) + int(herd.animals["گاو"]) + int(herd.animals["خوک"]) + int(herd.animals["مرغ"]) > 3, "livestock breeding in a stocked pen")
 	_check(herd.season_index >= 0 and herd.season_index <= 3, "season state is bounded")
 	herd.queue_free()
-	var systems = KingdomSystems.new()
-	systems.setup(battle_win if is_instance_valid(battle_win) else needs)
 	# Use a fresh simulation fixture for independent gameplay-system checks.
+	var systems = KingdomSystems.new()
 	var system_sim = SettlementSimulation.new()
 	root.add_child(system_sim)
 	systems.setup(system_sim)
@@ -159,7 +158,12 @@ func _run() -> void:
 	system_sim.resources["food"] = 30
 	_check(bool(systems.explore("جزیره زمرد").get("ok", false)), "ship expedition discovers a region")
 	_check(systems.discovered_regions.has("جزیره زمرد"), "discovered island is added to map state")
-	_check(not bool(systems.claim_quest("کاوشگر").get("ok", true)) == false, "explorer quest can be claimed after discovery")
+	_check(bool(systems.claim_quest("کاوشگر").get("ok", false)), "explorer quest can be claimed after discovery")
+	_check(bool(systems.negotiate("امارت ساحلی", "تجارت").get("ok", false)), "first trade advances merchant quest")
+	_check(bool(systems.negotiate("امارت ساحلی", "تجارت").get("ok", false)), "second trade advances merchant quest")
+	_check(bool(systems.negotiate("امارت ساحلی", "تجارت").get("ok", false)), "third trade advances merchant quest")
+	_check(int(systems.quest_progress.get("بازرگان جوان", 0)) == 3, "merchant quest reaches target")
+	_check(bool(systems.claim_quest("بازرگان جوان").get("ok", false)), "merchant quest reward can be claimed")
 	system_sim.queue_free()
 	systems.queue_free()
 	if failed:
