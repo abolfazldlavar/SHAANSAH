@@ -103,6 +103,7 @@ jobs:
           curl -fL "https://kenney.nl/media/pages/assets/rpg-audio/8e99002d76-1677590336/kenney_rpg-audio.zip" -o godot3d/assets/audio/source/rpg-audio.zip
           curl -fL "https://kenney.nl/media/pages/assets/music-jingles/f37e530b9e-1677590399/kenney_music-jingles.zip" -o godot3d/assets/audio/source/music-jingles.zip
           curl -fL "https://bit.ly/3cm9b82" -o godot3d/assets/audio/music/medieval_exploration.mp3 || true
+          curl -fL "https://sfxmint.com/dl/battlefield-ambience-02.mp3" -o godot3d/assets/audio/music/battlefield_ambience.mp3
           find godot3d/assets/audio/source -name "*.zip" -print0 | while IFS= read -r -d '' archive; do
             unzip -oq "$archive" -d "${archive%.zip}_extracted"
           done

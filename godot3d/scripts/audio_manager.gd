@@ -3,6 +3,7 @@ extends Node
 
 const MANIFEST_PATH := "res://assets/audio/audio_manifest.json"
 const MUSIC_PATH := "res://assets/audio/music/medieval_exploration.mp3"
+const BATTLE_PATH := "res://assets/audio/music/battlefield_ambience.mp3"
 var clips: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var music_player: AudioStreamPlayer
@@ -51,6 +52,8 @@ func _choose(category: String) -> String:
 
 func play_sfx(category: String) -> void:
 	var path := _choose(category)
+	if path.is_empty() and category in ["victory","defeat"]:
+		path = _choose("jingles")
 	if path.is_empty():
 		path = _choose("ui")
 	if path.is_empty():
@@ -67,7 +70,7 @@ func play_sfx(category: String) -> void:
 
 func play_music(category: String = "exploration") -> void:
 	current_music = category
-	var path := MUSIC_PATH if category == "exploration" or category == "battle" else _choose("jingles")
+	var path := MUSIC_PATH if category == "exploration" else (BATTLE_PATH if category == "battle" else _choose("jingles"))
 	if path.is_empty():
 		path = MUSIC_PATH
 	var stream := load(path) as AudioStream

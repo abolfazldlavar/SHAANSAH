@@ -26,3 +26,9 @@ All external content listed here is used under the source pack's stated license.
 
 ## Build behavior
 The external packs are intentionally not committed as a very large binary archive. The Android workflow downloads the public CC0 source packs, converts the survival props, imports the assets, and the world generator discovers matching models by filename. If a pack download is unavailable, the world generator retains its original procedural fallbacks.
+
+
+## Audio
+- Kenney UI Audio, Interface Sounds, Impact Sounds, RPG Audio and Music Jingles are downloaded from the official Kenney asset pages and retain their CC0 license files.
+- Random Mind's "Medieval: Exploration" is CC0 and is downloaded as the exploration music loop.
+- SFXMint "Medieval Battlefield Ambience 02" is CC0 and is used as the battle ambience loop.
