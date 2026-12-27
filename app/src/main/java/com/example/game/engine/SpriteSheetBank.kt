@@ -34,7 +34,7 @@ class SpriteSheetBank {
         }
         // Generate resource nodes
         ResourceType.entries.forEach { r ->
-            for (v in 0..1) {
+            for (v in 0..3) {
                 resourceSprites[r.ordinal * 4 + v] = createResourceBitmap(r, v)
             }
         }
@@ -70,7 +70,7 @@ class SpriteSheetBank {
         tileSprites[type.ordinal * 4 + (variant % 3)] ?: tileSprites.values.first()
 
     fun getResource(type: ResourceType, variant: Int): Bitmap =
-        resourceSprites[type.ordinal * 4 + (variant % 2)] ?: resourceSprites.values.first()
+        resourceSprites[type.ordinal * 4 + (variant % 4)] ?: resourceSprites.values.first()
 
     fun getBuilding(type: BuildingType, era: HistoricalEra, faction: Faction): Bitmap =
         buildingSprites[buildingKey(type, era, if (faction == Faction.ENEMY) Faction.ENEMY else Faction.PLAYER)]!!
@@ -182,25 +182,28 @@ class SpriteSheetBank {
             ResourceType.WOOD -> {
                 // Shadow
                 px(c, p, 4, 18, 10, 3, 0x55000000)
-                if (variant == 0) {
-                    // Persian Cypress (سرو ایرانی)
-                    px(c, p, 8, 15, 2, 5, 0xFF5C3A21.toInt())
-                    px(c, p, 5, 11, 8, 5, 0xFF23522C.toInt())
-                    px(c, p, 6, 6, 6, 6, 0xFF2D6B37.toInt())
-                    px(c, p, 7, 2, 4, 5, 0xFF3E8744.toInt())
-                    dot(c, p, 8, 1, 0xFF55A858.toInt())
-                    dot(c, p, 6, 8, 0xFF4B9C4D.toInt())
-                } else {
-                    // Date Palm (نخل خرما)
-                    px(c, p, 8, 9, 2, 11, 0xFF7A5230.toInt())
-                    px(c, p, 7, 13, 2, 2, 0xFF634022.toInt())
-                    px(c, p, 2, 6, 14, 3, 0xFF357A38.toInt())
-                    px(c, p, 4, 4, 10, 3, 0xFF4B9C44.toInt())
-                    px(c, p, 1, 8, 5, 2, 0xFF2B632E.toInt())
-                    px(c, p, 12, 8, 5, 2, 0xFF2B632E.toInt())
-                    // Dates cluster
-                    dot(c, p, 7, 9, 0xFFC77D2C.toInt())
-                    dot(c, p, 10, 9, 0xFFC77D2C.toInt())
+                when (variant) {
+                    0 -> {
+                        px(c,p,8,15,2,5,0xFF5C3A21.toInt()); px(c,p,5,11,8,5,0xFF23522C.toInt())
+                        px(c,p,6,6,6,6,0xFF2D6B37.toInt()); px(c,p,7,2,4,5,0xFF3E8744.toInt())
+                        dot(c,p,8,1,0xFF55A858.toInt()); dot(c,p,6,8,0xFF4B9C4D.toInt())
+                    }
+                    1 -> {
+                        px(c,p,8,9,2,11,0xFF7A5230.toInt()); px(c,p,2,6,14,3,0xFF357A38.toInt())
+                        px(c,p,4,4,10,3,0xFF4B9C44.toInt()); px(c,p,1,8,5,2,0xFF2B632E.toInt())
+                        px(c,p,12,8,5,2,0xFF2B632E.toInt()); dot(c,p,7,9,0xFFC77D2C.toInt())
+                        dot(c,p,10,9,0xFFC77D2C.toInt())
+                    }
+                    2 -> {
+                        px(c,p,8,13,3,7,0xFF674326.toInt()); px(c,p,3,6,12,9,0xFF315F32.toInt())
+                        px(c,p,5,3,9,8,0xFF477E3D.toInt()); px(c,p,7,1,6,5,0xFF5D9348.toInt())
+                        dot(c,p,5,7,0xFF79A85B.toInt()); dot(c,p,12,5,0xFF86B75F.toInt())
+                    }
+                    else -> {
+                        px(c,p,8,13,3,7,0xFF704426.toInt()); px(c,p,3,7,12,8,0xFF9A5A2D.toInt())
+                        px(c,p,5,3,9,8,0xFFC17A32.toInt()); px(c,p,7,1,6,5,0xFFE0A344.toInt())
+                        dot(c,p,5,7,0xFFF0C15A.toInt()); dot(c,p,12,5,0xFF8F4728.toInt())
+                    }
                 }
             }
             ResourceType.STONE -> {
