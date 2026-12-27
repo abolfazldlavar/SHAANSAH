@@ -459,7 +459,7 @@ func _build_catalog_panel() -> void:
 	var close := Button.new()
 	close.text = "بستن دفتر"
 	_style_button(close)
-	close.pressed.connect(func(): catalog_panel.visible = false; placement_mode = false; if placement_preview != null: placement_preview.queue_free(); placement_preview = null)
+	close.pressed.connect(_cancel_building_placement)
 	outer.add_child(close)
 	catalog_panel.visible = false
 
@@ -630,8 +630,15 @@ func _toggle_settings_panel() -> void:
 func _select_building(item: String) -> void:
 	selected_building = item
 
+func _cancel_building_placement() -> void:
+	catalog_panel.visible = false
+	placement_mode = false
+	if placement_preview != null:
+		placement_preview.queue_free()
+		placement_preview = null
+
 func _begin_building_placement() -> void:
-	if not simulation.BUILDING_COSTS.has(selected_building):
+	if not SettlementSimulation.BUILDING_COSTS.has(selected_building):
 		catalog_status.text = "این سازه هنوز در فهرست ساخت قابل اجرا تعریف نشده است."
 		return
 	placement_mode = true
