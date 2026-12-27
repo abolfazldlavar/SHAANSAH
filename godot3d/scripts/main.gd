@@ -295,7 +295,7 @@ func _build_hud() -> void:
 	add_child(main_layer)
 	var top := PanelContainer.new()
 	top.position = Vector2(12, 10)
-	top.custom_minimum_size = Vector2(430, 122)
+	top.custom_minimum_size = Vector2(430, 146)
 	top.add_theme_stylebox_override("panel", _ui_panel_style())
 	main_layer.add_child(top)
 	var v := VBoxContainer.new()
@@ -412,7 +412,8 @@ func _catalog_items(tab: String) -> Array:
 				{"name":"شهروند", "detail":"نیروی انسانی و جمعیت قلمرو", "cost":"غذا و مسکن"},
 				{"name":"دهقان", "detail":"کارگر مزارع و منابع", "cost":"غذا"},
 				{"name":"چوب‌بُر", "detail":"کار در جنگل و تولید چوب", "cost":"ابزار"},
-				{"name":"سنگ‌بُر", "detail":"استخراج سنگ", "cost":"ابزار"},
+				{"name":"سنگ‌بُر", "detail":"استخراج سنگ", "cost":"معدن سنگ"},
+				{"name":"معدن‌کار", "detail":"استخراج آهن برای ابزار و سلاح", "cost":"معدن آهن"},
 				{"name":"کشاورز", "detail":"کشت و برداشت محصول", "cost":"غذا"},
 				{"name":"آسیابان", "detail":"تبدیل گندم به آرد", "cost":"آسیاب + غذا"},
 				{"name":"نانوا", "detail":"تولید نان", "cost":"آرد"},
@@ -852,7 +853,7 @@ func _center_camera() -> void:
 func _refresh_hud() -> void:
 	if hud_label == null or simulation == null: return
 	var r: Dictionary = simulation.resources
-	hud_label.text = "چوب %d/%d  غذا %d/%d  سنگ %d/%d  طلا %d/%d\nجمعیت %d/%d  محبوبیت %d  روز %d  کمبود غذا %d روز  فصل %s\nگندم %d  آرد %d  نان %d  پشم %d  شیر %d  تخم‌مرغ %d" % [int(r.get("wood",0)),simulation.storage_capacity("wood"),int(r.get("food",0)),simulation.storage_capacity("food"),int(r.get("stone",0)),simulation.storage_capacity("stone"),int(r.get("gold",0)),simulation.storage_capacity("gold"),simulation.population,simulation.housing_capacity,simulation.popularity,simulation.game_day,simulation.days_without_food,simulation.season_name(),int(r.get("wheat",0)),int(r.get("flour",0)),int(r.get("bread",0)),int(r.get("wool",0)),int(r.get("milk",0)),int(r.get("eggs",0))]
+	hud_label.text = "چوب %d/%d  غذا %d/%d  سنگ %d/%d  طلا %d/%d\nجمعیت %d/%d  محبوبیت %d  روز %d  کمبود غذا %d روز  فصل %s\nگندم %d  آرد %d  نان %d  پشم %d  شیر %d  تخم‌مرغ %d\nآهن %d  ابزار %d  سلاح %d  زره %d" % [int(r.get("wood",0)),simulation.storage_capacity("wood"),int(r.get("food",0)),simulation.storage_capacity("food"),int(r.get("stone",0)),simulation.storage_capacity("stone"),int(r.get("gold",0)),simulation.storage_capacity("gold"),simulation.population,simulation.housing_capacity,simulation.popularity,simulation.game_day,simulation.days_without_food,simulation.season_name(),int(r.get("wheat",0)),int(r.get("flour",0)),int(r.get("bread",0)),int(r.get("wool",0)),int(r.get("milk",0)),int(r.get("eggs",0)),int(r.get("iron",0)),int(r.get("tools",0)),int(r.get("weapons",0)),int(r.get("armor",0))]
 
 func _on_save_pressed() -> void:
 	if simulation.save_game(): hud_label.text += "\nذخیره شد."
