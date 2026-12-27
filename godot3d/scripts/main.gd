@@ -2156,7 +2156,7 @@ func _next_unit_waypoint(index: int) -> Vector3:
 		]
 		var patrol_cycle := int(unit.get_meta("patrol_cycle", 0))
 		var patrol_slot := int(unit.get_meta("patrol_slot", index % patrol_points.size()))
-		var patrol_target := patrol_points[posmod(patrol_slot + patrol_cycle, patrol_points.size())]
+		var patrol_target: Vector3 = patrol_points[posmod(patrol_slot + patrol_cycle, patrol_points.size())]
 		unit.set_meta("patrol_cycle", patrol_cycle + 1)
 		patrol_target.y = float(world_generator.call("get_walk_height_at", patrol_target.x, patrol_target.z)) + 0.08
 		return patrol_target
