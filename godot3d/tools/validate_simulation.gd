@@ -65,6 +65,17 @@ func _run() -> void:
 	sim.resources["wood"] = 999
 	sim._clamp_resources_to_storage()
 	_check(int(sim.resources.wood) == 470, "warehouse storage limit enforced")
+	sim.resources["stone"] = 100
+	_check(sim.build_structure("معدن آهن"), "iron mine construction")
+	_check(sim.hire_worker("معدن‌کار"), "iron miner hiring")
+	sim.resources["iron"] = 10
+	sim.resources["wood"] = 20
+	sim.workers["آهنگر"] = 1
+	sim._produce_resources()
+	_check(int(sim.resources.tools) > 0 or int(sim.resources.weapons) > 0, "blacksmith crafting chain")
+	var raid_result: Dictionary = sim.resolve_raid(1)
+	_check(bool(raid_result.get("success",false)), "garrison repels weak raid")
+	_check(sim.raid_cooldown_days == 5, "raid cooldown starts")
 	sim.queue_free()
 
 	var needs = SettlementSimulation.new()
@@ -85,6 +96,17 @@ func _run() -> void:
 	_check(needs.build_structure("انبار غذا"), "granary construction")
 	_check(needs.storage_capacity("food") == 400, "granary increases food storage")
 	needs.queue_free()
+
+	var herd = SettlementSimulation.new()
+	root.add_child(herd)
+	herd.buildings["آغل دام"] = 1
+	herd.animals["گوسفند"] = 2
+	herd.resources["food"] = 80
+	herd.animal_breeding_days = 6
+	herd._advance_day()
+	_check(int(herd.animals["گوسفند"]) + int(herd.animals["گاو"]) + int(herd.animals["خوک"]) + int(herd.animals["مرغ"]) > 3, "livestock breeding in a stocked pen")
+	_check(herd.season_index >= 0 and herd.season_index <= 3, "season state is bounded")
+	herd.queue_free()
 	if failed:
 		push_error("Settlement simulation validation failed.")
 		quit(1)
