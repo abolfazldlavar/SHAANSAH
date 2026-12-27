@@ -219,6 +219,8 @@ func get_status_line() -> String:
 	return "سلامت %.0f | گرسنگی %.0f | تشنگی %.0f | توان %.0f | گرما %.0f" % [health,hunger,thirst,stamina,warmth]
 
 func get_chapter_line() -> String:
+	if campaign_completed:
+		return "داستان اصلی تکمیل شد — سوگند آخر"
 	var chapter: Dictionary = STORY_CHAPTERS[current_chapter]
 	return "%s — %s" % [str(chapter.title),str(chapter.objective)]
 

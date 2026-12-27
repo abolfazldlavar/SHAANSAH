@@ -17,7 +17,7 @@ var camera: Camera3D
 var world_generator: Node3D
 var survival_campaign
 var survival_status_label: Label
-var weather_controller: Node
+var weather_controller
 var camera_pivot := Vector3.ZERO
 var camera_distance := 34.0
 var dragging := false
@@ -1122,14 +1122,15 @@ func _process_combat(delta: float) -> void:
 			combat_message = "موج دشمن دفع شد؛ %s" % str(result.get("message",""))
 			if active_encounter_index >= 0:
 				var sites: Array = world_generator.get("encounter_sites")
+				var cleared_site: Dictionary = {}
 				if active_encounter_index < sites.size():
-					var cleared_site: Dictionary = sites[active_encounter_index]
+					cleared_site = sites[active_encounter_index]
 					cleared_site["cleared"] = true
 					sites[active_encounter_index] = cleared_site
 					world_generator.set("encounter_sites", sites)
 					combat_message += " | اردوگاه %s پاکسازی شد." % str(cleared_site.get("name",""))
 				active_encounter_index = -1
-				if survival_campaign != null:
+				if survival_campaign != null and not cleared_site.is_empty():
 					survival_campaign.record_encounter_cleared(str(cleared_site.get("name","")),bool(cleared_site.get("boss",false)))
 					survival_campaign.story_event.emit(combat_message)
 		else:

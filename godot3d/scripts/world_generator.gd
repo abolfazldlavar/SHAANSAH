@@ -580,38 +580,38 @@ func _add_resource_node(resource: String, pos: Vector3, color: Color, shape_kind
 	var visual := MeshInstance3D.new()
 	match shape_kind:
 		"log":
-			var mesh := CylinderMesh.new()
-			mesh.top_radius = 0.28
-			mesh.bottom_radius = 0.32
-			mesh.height = 3.2
-			visual.mesh = mesh
+			var log_mesh := CylinderMesh.new()
+			log_mesh.top_radius = 0.28
+			log_mesh.bottom_radius = 0.32
+			log_mesh.height = 3.2
+			visual.mesh = log_mesh
 			visual.rotation.z = PI * 0.5
 			visual.position = pos + Vector3(0.0,0.35,0.0)
 		"ore":
-			var mesh := SphereMesh.new()
-			mesh.radius = 1.15
-			mesh.height = 1.8
-			visual.mesh = mesh
+			var ore_mesh := SphereMesh.new()
+			ore_mesh.radius = 1.15
+			ore_mesh.height = 1.8
+			visual.mesh = ore_mesh
 			visual.scale = Vector3(1.3,0.9,1.1)
 			visual.position = pos + Vector3(0.0,0.75,0.0)
 		"plant","herb":
-			var mesh := ConeMesh.new()
-			mesh.bottom_radius = 0.42
-			mesh.height = 1.2
-			visual.mesh = mesh
+			var plant_mesh := ConeMesh.new()
+			plant_mesh.bottom_radius = 0.42
+			plant_mesh.height = 1.2
+			visual.mesh = plant_mesh
 			visual.position = pos + Vector3(0.0,0.6,0.0)
 		"mushroom":
-			var mesh := SphereMesh.new()
-			mesh.radius = 0.48
-			mesh.height = 0.48
-			visual.mesh = mesh
+			var mushroom_mesh := SphereMesh.new()
+			mushroom_mesh.radius = 0.48
+			mushroom_mesh.height = 0.48
+			visual.mesh = mushroom_mesh
 			visual.scale = Vector3(1.0,0.55,1.0)
 			visual.position = pos + Vector3(0.0,0.28,0.0)
 		_:
-			var mesh := SphereMesh.new()
-			mesh.radius = 0.38
-			mesh.height = 0.76
-			visual.mesh = mesh
+			var water_mesh := SphereMesh.new()
+			water_mesh.radius = 0.38
+			water_mesh.height = 0.76
+			visual.mesh = water_mesh
 			visual.position = pos + Vector3(0.0,0.38,0.0)
 	visual.name = "Gather_" + resource
 	visual.material_override = _material(color)
