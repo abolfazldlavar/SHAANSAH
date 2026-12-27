@@ -9,6 +9,7 @@ var clock := 0.0
 var wander_targets: Array[Vector3] = []
 var wander_speeds: Array[float] = []
 var managed_livestock: Dictionary = {}
+var active_ship_count := 0
 
 func _ready() -> void:
 	_spawn_farm()
@@ -39,8 +40,13 @@ func _process(delta: float) -> void:
 		animated_limbs[i].rotation.x = sin(clock * 2.8 + float(i) * 1.15) * 0.28
 	if boat != null:
 		boat.position.y = -0.75 + sin(clock * 1.4) * 0.10
+		if active_ship_count > 0:
+			boat.position.x = 48.0 + sin(clock * 0.16) * 10.0
+			boat.rotation.y = cos(clock * 0.16) * 0.12
+		else:
+			boat.position.x = 40.0
+			boat.rotation.y = sin(clock * 0.35) * 0.06
 		boat.rotation.z = sin(clock * 1.1) * 0.025
-		boat.rotation.y = sin(clock * 0.35) * 0.06
 
 func _material(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -247,5 +253,6 @@ func _build_dock_and_boat() -> void:
 
 
 func sync_fleet(ship_count: int) -> void:
+	active_ship_count = maxi(0, ship_count)
 	if boat != null:
-		boat.visible = ship_count > 0
+		boat.visible = active_ship_count > 0
