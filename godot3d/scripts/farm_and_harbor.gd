@@ -11,11 +11,12 @@ var wander_speeds: Array[float] = []
 var managed_livestock: Dictionary = {}
 var animal_animation_players: Array[AnimationPlayer] = []
 var animal_animation_names: Array[String] = []
-const FARM_ANIMAL_ASSETS := {"گاو":"res://assets/farm_animals/Cow.fbx", "گوسفند":"res://assets/farm_animals/Sheep.fbx", "خوک":"res://assets/farm_animals/Pig.fbx", "اسب":"res://assets/farm_animals/Horse.fbx"}
+const FARM_ANIMAL_ASSETS := {"گاو":"res://assets/farm_animals/Cow.fbx", "گوسفند":"res://assets/farm_animals/Sheep.fbx", "خوک":"res://assets/farm_animals/Pig.fbx", "اسب":"res://assets/farm_animals/Horse.fbx", "مرغ":"res://assets/birds/chicken.glb", "کلاغ":"res://assets/birds/hooded_crow.glb"}
 var active_ship_count := 0
 
 func _ready() -> void:
 	_spawn_farm()
+	_spawn_ambient_birds()
 	_build_dock_and_boat()
 
 func _process(delta: float) -> void:
@@ -24,6 +25,12 @@ func _process(delta: float) -> void:
 		var actor := animated_roots[i]
 		var base_y := float(actor.get_meta("base_y", actor.position.y))
 		actor.position.y = base_y + sin(clock * 2.0 + float(i) * 1.7) * 0.045
+		if actor.get_meta("wild_bird", false):
+			var bird_cycle := fposmod(clock + float(i) * 2.7, 11.0)
+			if bird_cycle < delta * 2.0:
+				_set_animal_animation(i, "fly")
+			elif bird_cycle > 0.8 and bird_cycle < 0.8 + delta * 2.0:
+				_set_animal_animation(i, "idle")
 		var target := wander_targets[i]
 		var offset := target - actor.position
 		offset.y = 0.0
@@ -116,6 +123,15 @@ func spawn_animal(kind: String, pos: Vector3) -> Node3D:
 func _spawn_farm() -> void:
 	# The settlement roster is the source of truth for visible livestock.
 	pass
+
+func _spawn_ambient_birds() -> void:
+	var perches := [Vector3(-8, 0.0, -10), Vector3(12, 0.0, -14), Vector3(-16, 0.0, 9)]
+	for i in range(perches.size()):
+		_spawn_animal("کلاغ", perches[i], Color.WHITE, Color.BLACK, 0.72)
+		if not animated_roots.is_empty():
+			animated_roots.back().set_meta("wild_bird", true)
+			animated_roots.back().position.y += 1.8
+			animated_roots.back().set_meta("base_y", animated_roots.back().position.y)
 
 func sync_livestock(counts: Dictionary) -> void:
 	var kinds := ["گاو","گوسفند","خوک","مرغ","اسب"]
@@ -272,6 +288,9 @@ func _set_animal_animation(index: int, state: String) -> void:
 	var candidates := {
 		"idle": ["idle", "stand", "breath"],
 		"walk": ["walk", "locomotion"],
+		"peck": ["peck", "eat"],
+		"fly": ["fly", "flap", "takeoff"],
+		"call": ["call", "sing"],
 		"run": ["run", "gallop", "trot"],
 		"jump": ["jump", "hop"],
 		"death": ["death", "die"],
