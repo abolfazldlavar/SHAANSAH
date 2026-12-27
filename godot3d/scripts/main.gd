@@ -1243,6 +1243,9 @@ func _spawn_hired_unit(role: String, soldier: bool) -> void:
 	unit.name = role
 	unit.set_meta("work_cycle", 0)
 	unit.set_meta("manual_order", soldier)
+	unit.set_meta("army_order", "گشت")
+	unit.set_meta("patrol_slot", index % 8)
+	unit.set_meta("patrol_cycle", 0)
 	unit_nodes.append(unit)
 	_add_unit_pick_area(unit)
 	unit_targets.append(pos if soldier else _next_unit_waypoint(index))
@@ -2023,6 +2026,9 @@ func _spawn_demo_units() -> void:
 		unit.set_meta("health", 100.0)
 		unit.set_meta("attack_clock", 0.0)
 		unit.set_meta("manual_order", is_soldier)
+		unit.set_meta("army_order", "گشت")
+		unit.set_meta("patrol_slot", i % 8)
+		unit.set_meta("patrol_cycle", 0)
 		unit.set_meta("work_cycle", 0)
 		unit.set_meta("routine_cycle", 0)
 		unit.set_meta("routine_waiting", false)
@@ -2119,7 +2125,22 @@ func _next_unit_waypoint(index: int) -> Vector3:
 	var unit := unit_nodes[index]
 	var role := str(unit.get_meta("unit_role", unit.name))
 	if bool(unit.get_meta("is_soldier", false)) or role == "نگهبان":
-		return unit.position
+		if str(unit.get_meta("army_order", "گشت")) != "گشت":
+			return unit.position
+		# Eight staggered perimeter posts make the patrol deliberate rather than
+		# sending every guard to orbit the same point around the castle.
+		var patrol_points: Array[Vector3] = [
+			Vector3(-30.0, 0.0, -26.0), Vector3(-8.0, 0.0, -34.0),
+			Vector3(18.0, 0.0, -30.0), Vector3(34.0, 0.0, -8.0),
+			Vector3(30.0, 0.0, 20.0), Vector3(8.0, 0.0, 34.0),
+			Vector3(-18.0, 0.0, 30.0), Vector3(-34.0, 0.0, 8.0)
+		]
+		var patrol_cycle := int(unit.get_meta("patrol_cycle", 0))
+		var patrol_slot := int(unit.get_meta("patrol_slot", index % patrol_points.size()))
+		var patrol_target := patrol_points[posmod(patrol_slot + patrol_cycle, patrol_points.size())]
+		unit.set_meta("patrol_cycle", patrol_cycle + 1)
+		patrol_target.y = float(world_generator.call("get_walk_height_at", patrol_target.x, patrol_target.z)) + 0.08
+		return patrol_target
 
 	var worksite := Vector3(-12.0, 0.08, -13.0)
 	match role:
