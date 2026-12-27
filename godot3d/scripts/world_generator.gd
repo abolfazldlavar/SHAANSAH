@@ -329,7 +329,7 @@ func _nearest_navigation_point(position: Vector3) -> int:
 	var gx := clampi(roundi((position.x + WORLD_HALF) / NAV_GRID_STEP),0,NAV_GRID_COUNT-1)
 	var gz := clampi(roundi((position.z + WORLD_HALF) / NAV_GRID_STEP),0,NAV_GRID_COUNT-1)
 	var best_id := -1
-	var best_distance := INF
+	var best_distance := 1.0e20
 	for radius in range(0,7):
 		for dx in range(-radius,radius+1):
 			for dz in range(-radius,radius+1):

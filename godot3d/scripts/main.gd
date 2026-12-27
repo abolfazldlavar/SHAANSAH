@@ -178,7 +178,10 @@ func _get_navigation_target(unit: Node3D, destination: Vector3) -> Vector3:
 	var path_index := int(unit.get_meta("navigation_index",0))
 	if path.is_empty() or not unit.has_meta("navigation_target") or cached_target.distance_to(destination) > 2.0:
 		var path_result: Variant = world_generator.call("find_path",unit.position,destination)
-		path = path_result as PackedVector3Array
+		if typeof(path_result) == TYPE_PACKED_VECTOR3_ARRAY:
+			path = path_result
+		else:
+			path = PackedVector3Array()
 		path_index = 0
 		unit.set_meta("navigation_target",destination)
 	while path_index < path.size() and unit.position.distance_to(path[path_index]) < 1.5:
