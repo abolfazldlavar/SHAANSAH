@@ -10,6 +10,7 @@ var weather_clock := 0.0
 var current_weather := "clear"
 var current_label := "آسمان صاف"
 var focus_position := Vector3.ZERO
+var last_biome := ""
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -32,10 +33,11 @@ func set_biome(biome: String) -> void:
 		_apply_weather("snow")
 	elif biome == "آتشفشانی" and current_weather != "ash":
 		_apply_weather("ash")
-	elif biome == "باتلاق" and current_weather == "clear" and rng.randf() < 0.08:
-		_apply_weather("fog")
 	elif biome not in ["قله‌های برفی","آتشفشانی"] and current_weather in ["snow","ash"]:
 		_apply_weather("clear")
+	elif biome != last_biome and biome == "باتلاق" and current_weather == "clear" and rng.randf() < 0.42:
+		_apply_weather("fog")
+	last_biome = biome
 
 func _process(delta: float) -> void:
 	clock += delta
