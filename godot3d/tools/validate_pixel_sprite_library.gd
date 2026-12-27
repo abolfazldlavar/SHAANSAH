@@ -77,7 +77,7 @@ func _run() -> void:
 	var main_scene := load("res://scenes/main.tscn") as PackedScene
 	_check(main_scene != null, "pixel-enabled main scene imports")
 	if main_scene != null:
-		var game := main_scene.instantiate()
+		var game: Variant = main_scene.instantiate()
 		root.add_child(game)
 		await process_frame
 		var pixelized_units := 0
