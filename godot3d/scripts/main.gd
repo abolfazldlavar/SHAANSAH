@@ -154,7 +154,7 @@ func _process(delta: float) -> void:
 			unit_legs[i][1].rotation.x = -sin(phase) * 0.48
 			unit_legs[i][2].rotation.x = -sin(phase) * 0.32
 			unit_legs[i][3].rotation.x = sin(phase) * 0.32
-		unit.position.y = float(world_generator.call("get_height_at", unit.position.x, unit.position.z)) + 0.08 + (absf(sin(phase * 2.0)) * 0.045 if moving else 0.0)
+		unit.position.y = float(world_generator.call("get_walk_height_at", unit.position.x, unit.position.z)) + 0.08 + (absf(sin(phase * 2.0)) * 0.045 if moving else 0.0)
 		var performing_task := bool(unit.get_meta("routine_waiting", false)) and not bool(unit.get_meta("is_soldier", false))
 		if i < unit_animation_players.size() and unit_animation_players[i] != null:
 			_play_unit_animation(unit_animation_players[i], moving, "work" if performing_task else "")
