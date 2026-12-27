@@ -114,7 +114,7 @@ func _build_world() -> void:
 	# Low-poly rocks and hills make the island edge feel less like a flat test plane.
 	for i in range(12):
 		var angle := TAU * float(i) / 12.0
-		var rock_name := ["rock_single_A.gltf", "rock_single_B.gltf", "rock_single_C.gltf"][i % 3]
+		var rock_name: String = ["rock_single_A.gltf", "rock_single_B.gltf", "rock_single_C.gltf"][i % 3]
 		_add_asset(KAYKIT + "decoration/nature/" + rock_name, Vector3(cos(angle) * 31.0, -0.15, sin(angle) * 31.0), 1.7)
 	_add_asset(KAYKIT + "decoration/nature/hill_single_A.gltf", Vector3(-29, -0.1, -24), 2.2)
 	_add_asset(KAYKIT + "decoration/nature/hill_single_B.gltf", Vector3(28, -0.1, 23), 2.0)
