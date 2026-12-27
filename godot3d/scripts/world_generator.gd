@@ -40,6 +40,7 @@ func _ready() -> void:
 	_build_forest_belts()
 	_build_external_nature_variants()
 	_build_biome_flora()
+	_build_desert_dunes()
 	_build_rock_fields()
 	_build_points_of_interest()
 	_build_resource_deposits()
@@ -144,6 +145,8 @@ func get_biome_at(x: float, z: float) -> String:
 		return "جنگل کهن"
 	if x > 44.0 and z > 18.0:
 		return "باتلاق"
+	if x < -25.0 and z > 62.0:
+		return "بیابان سنگی"
 	if z > 60.0:
 		return "دشت مرتفع"
 	return "چمنزار"
@@ -156,6 +159,7 @@ func get_region_at(x: float, z: float) -> String:
 		"جنگل کهن": return "جنگل‌های شاهی"
 		"باتلاق": return "مرداب خاموش"
 		"دشت مرتفع": return "دشت‌های دوردست"
+		"بیابان سنگی": return "بیابان سرخ"
 		"ساحل": return "سواحل جنوبی"
 		_: return "دره پادشاهی"
 
@@ -650,6 +654,40 @@ func _build_external_nature_variants() -> void:
 		forest.name = "QuaterniusForestInstances"
 		add_child(forest)
 	biome_counts["external_tree_instances"] = mesh_tree_count
+
+func _build_desert_dunes() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = WORLD_SEED + 717
+	for i in range(14):
+		var x := rng.randf_range(-62.0,-28.0)
+		var z := rng.randf_range(66.0,91.0)
+		if Vector2(x,z).length() > 99.0:
+			continue
+		var dune := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 1.0
+		mesh.height = 1.0
+		dune.mesh = mesh
+		var width := rng.randf_range(3.0,7.0)
+		dune.scale = Vector3(width, rng.randf_range(0.7,1.3), width * 0.55)
+		dune.position = Vector3(x,get_height_at(x,z)-0.25,z)
+		dune.material_override = _material(Color(0.72,0.59,0.36))
+		add_child(dune)
+	for i in range(8):
+		var x := rng.randf_range(-55.0,-28.0)
+		var z := rng.randf_range(66.0,88.0)
+		if Vector2(x,z).length() > 99.0:
+			continue
+		var cactus := MeshInstance3D.new()
+		var cactus_mesh := CylinderMesh.new()
+		cactus_mesh.top_radius = 0.22
+		cactus_mesh.bottom_radius = 0.32
+		cactus_mesh.height = rng.randf_range(2.0,3.8)
+		cactus.mesh = cactus_mesh
+		cactus.position = Vector3(x,get_height_at(x,z)+cactus_mesh.height*0.5,z)
+		cactus.material_override = _material(Color(0.18,0.38,0.20))
+		add_child(cactus)
+	biome_counts["desert_dunes"] = 14
 
 func _build_rock_fields() -> void:
 	var rng := RandomNumberGenerator.new()
