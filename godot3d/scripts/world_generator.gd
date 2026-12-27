@@ -586,7 +586,7 @@ func _build_external_nature_variants() -> void:
 	var tree_paths: Array[String] = []
 	for asset_path in external_asset_paths:
 		var file_name := asset_path.get_file().to_lower()
-		if any([file_name.contains("tree"),file_name.contains("pine"),file_name.contains("birch"),file_name.contains("maple"),file_name.contains("palm")]):
+		if file_name.contains("tree") or file_name.contains("pine") or file_name.contains("birch") or file_name.contains("maple") or file_name.contains("palm"):
 			tree_paths.append(asset_path)
 	if tree_paths.is_empty():
 		return
@@ -595,7 +595,7 @@ func _build_external_nature_variants() -> void:
 	var sample := PixelSpriteLibrary.create_static_sprite(tree_paths[0].get_file().get_basename())
 	if sample != null:
 		sample.free()
-		var count := 0
+		var pixel_tree_count := 0
 		for i in range(120):
 			var x := rng.randf_range(-100.0,100.0)
 			var z := rng.randf_range(-100.0,100.0)
@@ -610,8 +610,8 @@ func _build_external_nature_variants() -> void:
 			var chosen_path := tree_paths[rng.randi_range(0,tree_paths.size()-1)]
 			var scale_value := rng.randf_range(0.72,1.08)
 			if _add_external_pixel_asset(chosen_path,Vector3(x,h,z),scale_value) != null:
-				count += 1
-		biome_counts["external_pixel_trees"] = count
+				pixel_tree_count += 1
+		biome_counts["external_pixel_trees"] = pixel_tree_count
 		return
 	var tree_mesh := _find_external_mesh("pine")
 	if tree_mesh == null:
@@ -621,7 +621,7 @@ func _build_external_nature_variants() -> void:
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.mesh = tree_mesh
-	var count := 0
+	var mesh_tree_count := 0
 	for i in range(150):
 		var x := rng.randf_range(-100.0,100.0)
 		var z := rng.randf_range(-100.0,100.0)
@@ -634,15 +634,15 @@ func _build_external_nature_variants() -> void:
 		if h < SEA_LEVEL + 1.0 or h > 10.0:
 			continue
 		var scale_value := rng.randf_range(0.65,1.05)
-		multi.instance_count = count + 1
-		multi.set_instance_transform(count,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * scale_value),Vector3(x,h,z)))
-		count += 1
-	if count > 0:
+		multi.instance_count = mesh_tree_count + 1
+		multi.set_instance_transform(mesh_tree_count,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * scale_value),Vector3(x,h,z)))
+		mesh_tree_count += 1
+	if mesh_tree_count > 0:
 		var forest := MultiMeshInstance3D.new()
 		forest.multimesh = multi
 		forest.name = "QuaterniusForestInstances"
 		add_child(forest)
-	biome_counts["external_tree_instances"] = count
+	biome_counts["external_tree_instances"] = mesh_tree_count
 
 func _build_rock_fields() -> void:
 	var rng := RandomNumberGenerator.new()
