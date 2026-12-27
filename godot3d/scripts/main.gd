@@ -26,6 +26,7 @@ var catalog_panel: PanelContainer
 var catalog_body: VBoxContainer
 var catalog_title: Label
 var catalog_status: Label
+var build_action_button: Button
 var active_catalog := "ساختمان‌ها"
 var selected_catalog_item: Dictionary = {}
 var selected_building := "خانه"
@@ -447,11 +448,11 @@ func _build_catalog_panel() -> void:
 	catalog_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	catalog_body.add_theme_constant_override("separation", 5)
 	scroll.add_child(catalog_body)
-	var build_selected := Button.new()
-	build_selected.text = "انتخاب محل ساخت روی نقشه"
-	_style_button(build_selected)
-	build_selected.pressed.connect(_begin_building_placement)
-	outer.add_child(build_selected)
+	build_action_button = Button.new()
+	build_action_button.text = "انتخاب محل ساخت روی نقشه"
+	_style_button(build_action_button)
+	build_action_button.pressed.connect(_begin_building_placement)
+	outer.add_child(build_action_button)
 	catalog_status = Label.new()
 	catalog_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	catalog_status.add_theme_color_override("font_color", Color(0.96, 0.83, 0.56))
@@ -476,6 +477,7 @@ func _refresh_catalog() -> void:
 	for child in catalog_body.get_children():
 		child.queue_free()
 	catalog_title.text = "دفتر فرمانروا  |  " + active_catalog
+	build_action_button.visible = active_catalog == "ساختمان‌ها"
 	for item in _catalog_items(active_catalog):
 		var row := PanelContainer.new()
 		row.add_theme_stylebox_override("panel", _ui_button_style())
