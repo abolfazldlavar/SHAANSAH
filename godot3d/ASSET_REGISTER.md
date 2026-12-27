@@ -18,6 +18,7 @@ All asset dependencies below are pinned to immutable upstream commits. Both sour
 - Resource counters for wood, food, stone and gold.
 - Periodic food production from farms, sheep and cows.
 - Build-farm and buy-sheep actions with resource costs.
+- Market trading: exchange 20 wood or 20 food for 5 gold through the mobile HUD.
 - Ship construction, passenger capacity, boarding/disembarking state.
 - JSON save/load data under `user://shahanshah_settlement.json`.
 - Five visible farm-animal types (cow, sheep, pig, chicken, horse), a timber dock and a sailboat with lightweight idle motion. These are original procedural meshes, not imported commercial assets.
