@@ -31,6 +31,10 @@ def import_model(path):
 
 def main():
     args = parse_args()
+    try:
+        bpy.ops.preferences.addon_enable(module="io_scene_gltf2")
+    except Exception:
+        pass
     os.makedirs(args.output_dir, exist_ok=True)
     sources = []
     for root, _, files in os.walk(args.input_dir):

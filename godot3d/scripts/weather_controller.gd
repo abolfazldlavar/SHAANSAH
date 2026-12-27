@@ -27,6 +27,16 @@ func set_focus(position: Vector3) -> void:
 	if particles != null:
 		particles.position = focus_position + Vector3(0.0, 20.0, 0.0)
 
+func set_biome(biome: String) -> void:
+	if biome == "قله‌های برفی" and current_weather != "snow":
+		_apply_weather("snow")
+	elif biome == "آتشفشانی" and current_weather != "ash":
+		_apply_weather("ash")
+	elif biome == "باتلاق" and current_weather == "clear" and rng.randf() < 0.08:
+		_apply_weather("fog")
+	elif biome not in ["قله‌های برفی","آتشفشانی"] and current_weather in ["snow","ash"]:
+		_apply_weather("clear")
+
 func _process(delta: float) -> void:
 	clock += delta
 	weather_clock += delta

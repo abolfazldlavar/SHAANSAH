@@ -149,6 +149,7 @@ func _process(delta: float) -> void:
 	_update_survival_expedition(delta)
 	if weather_controller != null:
 		weather_controller.set_focus(camera_pivot)
+		weather_controller.set_biome(str(world_generator.call("get_biome_at",camera_pivot.x,camera_pivot.z)))
 	if day_night_light != null:
 		day_night_light.rotation_degrees.x = -38.0 - sin(world_time * 0.025) * 18.0
 
