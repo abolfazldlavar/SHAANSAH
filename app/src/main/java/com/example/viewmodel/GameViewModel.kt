@@ -38,7 +38,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsRepo = SettingsRepository(application)
 
     val audio = PersianAudioEngine()
-    val sprites = SpriteSheetBank()
+    val sprites = SpriteSheetBank(application)
     val simulation = GameSimulation(
         initialEra = HistoricalEra.ACHAEMENID,
         onSoundEvent = { event -> audio.playSfx(event) }
