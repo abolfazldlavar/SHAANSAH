@@ -33,6 +33,7 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           yes | sdkmanager --licenses
 
@@ -55,6 +56,7 @@ jobs:
 
       - name: Configure Android SDK paths for Godot
         run: |
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
           mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
@@ -71,7 +73,7 @@ jobs:
       - name: Export Android debug APK
         run: |
           mkdir -p build
-          "$HOME/godot/godot" --headless --path godot3d --export-debug "Android" build/Shahanshah-debug.apk
+          "$HOME/godot/godot" --headless --path godot3d --export-debug "Android" ../build/Shahanshah-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
