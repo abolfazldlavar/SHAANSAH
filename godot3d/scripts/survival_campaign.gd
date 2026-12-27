@@ -118,11 +118,15 @@ func visit_poi(poi_name: String) -> void:
 	state_changed.emit()
 
 func _check_region_objective(region: String) -> void:
+	if campaign_completed:
+		return
 	if current_chapter == 2 and region == "قلب آتش": visit_poi("آتشفشان")
 	if current_chapter == 4 and region == "تاج یخ" and int(inventory.get("warm_cloak",0)) > 0: visit_poi("قله برفی")
 	if current_chapter == 5 and region == "دره پادشاهی" and final_guardian_defeated: _advance_chapter()
 
 func _advance_chapter() -> void:
+	if campaign_completed:
+		return
 	if current_chapter >= STORY_CHAPTERS.size() - 1:
 		campaign_completed = true
 		status_message = "پیمان کهن کامل شد؛ سرزمین تاج‌فروافتاده آزاد شد."

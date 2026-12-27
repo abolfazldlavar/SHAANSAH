@@ -1127,7 +1127,6 @@ func _process_combat(delta: float) -> void:
 					cleared_site = sites[active_encounter_index]
 					cleared_site["cleared"] = true
 					sites[active_encounter_index] = cleared_site
-					world_generator.set("encounter_sites", sites)
 					combat_message += " | اردوگاه %s پاکسازی شد." % str(cleared_site.get("name",""))
 				active_encounter_index = -1
 				if survival_campaign != null and not cleared_site.is_empty():
@@ -1142,7 +1141,6 @@ func _process_combat(delta: float) -> void:
 					var failed_site: Dictionary = sites[active_encounter_index]
 					failed_site["triggered"] = false
 					sites[active_encounter_index] = failed_site
-					world_generator.set("encounter_sites",sites)
 				active_encounter_index = -1
 		if catalog_status != null:
 			catalog_status.text = combat_message
@@ -1685,7 +1683,6 @@ func _start_world_encounter(site_index: int) -> void:
 	var site: Dictionary = sites[site_index]
 	site["triggered"] = true
 	sites[site_index] = site
-	world_generator.set("encounter_sites",sites)
 	active_encounter_index = site_index
 	battle_active = true
 	battle_wave += 1
