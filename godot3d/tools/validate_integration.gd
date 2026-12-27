@@ -61,6 +61,8 @@ func _run() -> void:
 		_check(encounter_sites.size() >= 5, "world contains faction camps and the final guardian")
 		var route: Variant = world.call("find_path",Vector3(-20.0,0.0,0.0),Vector3(30.0,0.0,20.0))
 		_check(typeof(route) == TYPE_PACKED_VECTOR3_ARRAY and route.size() > 2, "terrain A-star navigation returns a multi-node route")
+		var water_route: PackedVector3Array = world.call("find_path",Vector3.ZERO,Vector3(100.0,0.0,100.0))
+		_check(water_route.is_empty(), "A-star rejects disconnected ocean destinations instead of routing units over water")
 	_check(game.get("weather_controller") != null, "biome-aware weather controller is connected")
 	_check(game.get("audio_manager") != null, "music and sound manager is connected")
 	var farm: Variant = game.get("farm_system")
@@ -96,6 +98,16 @@ func _run() -> void:
 			if bool(unit.get_meta("is_soldier", false)):
 				soldiers += 1
 		_check(soldiers >= 7, "demo garrison exposes controllable soldiers")
+		game._select_all_soldiers()
+		_check(game.selected_units.size() == soldiers, "select-all command selects every living friendly soldier")
+		game._clear_unit_selection()
+		game._apply_army_order("گشت")
+		var patrol_index := -1
+		for i in range(game.unit_nodes.size()):
+			if bool(game.unit_nodes[i].get_meta("is_soldier", false)):
+				patrol_index = i
+				break
+		_check(patrol_index >= 0 and game.unit_targets[patrol_index].distance_to(game.unit_nodes[patrol_index].position) > 1.0, "castle patrol order assigns a real perimeter waypoint")
 		var battle_message: String = game._start_raid_battle()
 		_check(game.battle_active and not battle_message.is_empty(), "raid battle spawns a live enemy wave")
 		var test_soldier: Node3D = null
