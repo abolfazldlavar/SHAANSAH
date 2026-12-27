@@ -302,6 +302,17 @@ enum class BuildingType(
         footprint = 1,
         visionRange = 7f
     ),
+    SHIPYARD(
+        id = "shipyard",
+        labelFa = "کارگاه کشتی‌سازی",
+        descFa = "ساخت کشتی‌های سبک برای گشت‌زنی و عبور از آبراه‌ها",
+        category = BuildingCategory.MILITARY,
+        cost = ResourceCost(wood = 150, stone = 55, iron = 20),
+        buildTimeSec = 16f,
+        maxHp = 520,
+        footprint = 2,
+        visionRange = 10f
+    ),
     PALACE(
         id = "palace",
         labelFa = "کاخ شاهنشاهی",
@@ -442,6 +453,18 @@ enum class UnitType(
         visionRange = 10.5f,
         eraOnly = HistoricalEra.ACHAEMENID,
         trainedAt = BuildingType.STABLE
+    ),
+    TRANSPORT_SHIP(
+        id = "transport_ship",
+        labelFa = "کشتی بادبانی",
+        cost = ResourceCost(wood = 120, iron = 10, food = 25),
+        maxHp = 320,
+        attack = 0,
+        range = 0f,
+        speed = 3.2f,
+        attackCooldown = 2f,
+        visionRange = 11f,
+        trainedAt = BuildingType.SHIPYARD
     ),
     WAR_ELEPHANT(
         id = "war_elephant",
