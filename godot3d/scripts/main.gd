@@ -61,6 +61,7 @@ var day_night_light: DirectionalLight3D
 var world_environment: WorldEnvironment
 var battle_active := false
 var battle_wave := 0
+var active_encounter_index := -1
 var combat_message := "نیروها آماده‌اند."
 var main_layer: CanvasLayer
 var selected_units: Array[Node3D] = []
@@ -1118,6 +1119,17 @@ func _process_combat(delta: float) -> void:
 		if enemies_alive == 0:
 			var result: Dictionary = simulation.resolve_battle_result(true, 6 + battle_wave * 2)
 			combat_message = "موج دشمن دفع شد؛ %s" % str(result.get("message",""))
+			if active_encounter_index >= 0:
+				var sites: Array = world_generator.get("encounter_sites")
+				if active_encounter_index < sites.size():
+					var cleared_site: Dictionary = sites[active_encounter_index]
+					cleared_site["cleared"] = true
+					sites[active_encounter_index] = cleared_site
+					world_generator.set("encounter_sites", sites)
+					combat_message += " | اردوگاه %s پاکسازی شد." % str(cleared_site.get("name",""))
+				active_encounter_index = -1
+				if survival_campaign != null:
+					survival_campaign.story_event.emit(combat_message)
 		else:
 			var defeat_result: Dictionary = simulation.resolve_battle_result(false, 30 + battle_wave * 5)
 			combat_message = "نیروهای مدافع شکست خوردند؛ %s" % str(defeat_result.get("message",""))
@@ -1655,6 +1667,40 @@ func _center_camera() -> void:
 	camera_pivot = Vector3.ZERO
 	_update_camera()
 
+func _start_world_encounter(site_index: int) -> void:
+	var sites: Array = world_generator.get("encounter_sites")
+	if site_index < 0 or site_index >= sites.size() or battle_active:
+		return
+	var site: Dictionary = sites[site_index]
+	site["triggered"] = true
+	sites[site_index] = site
+	world_generator.set("encounter_sites",sites)
+	active_encounter_index = site_index
+	battle_active = true
+	battle_wave += 1
+	var center: Vector3 = site.position
+	var enemy_count := int(site.get("enemy_count",4))
+	for i in range(enemy_count):
+		var angle := TAU * float(i) / float(maxi(enemy_count,1))
+		var pos := center + Vector3(cos(angle) * 4.0,0.0,sin(angle) * 4.0)
+		var enemy := _make_raider(pos,i)
+		enemy.name = str(site.get("faction","دشمن"))
+		enemy.set_meta("is_soldier",false)
+		enemy.set_meta("is_enemy",true)
+		enemy.set_meta("health",300.0 if bool(site.get("boss",false)) and i == 0 else 85.0 + float(i % 3) * 15.0)
+		enemy.set_meta("attack_clock",0.0)
+		enemy.set_meta("attack_damage",18.0 if bool(site.get("boss",false)) and i == 0 else 12.0)
+		unit_nodes.append(enemy)
+		unit_targets.append(pos)
+		unit_speeds.append(0.86 if i == 0 else 0.76)
+		unit_legs.append([])
+		unit_animation_players.append(_find_animation_player(enemy))
+	combat_message = "کمین دشمن: %s — %d جنگجو" % [str(site.get("name","اردوگاه")),enemy_count]
+	if catalog_status != null:
+		catalog_status.text = combat_message
+	if survival_campaign != null:
+		survival_campaign.story_event.emit(combat_message)
+
 func _handle_survival_catalog_action(item_name: String) -> String:
 	var result: Dictionary = {"ok":false,"message":"فرمان ناشناخته است."}
 	match item_name:
@@ -1713,6 +1759,12 @@ func _update_survival_expedition(delta: float) -> void:
 			moving = true
 			break
 	survival_campaign.update_expedition(delta, party_position, biome, region, moving, world_generator.get("resource_nodes"))
+	var sites: Array = world_generator.get("encounter_sites")
+	for i in range(sites.size()):
+		var site: Dictionary = sites[i]
+		if not bool(site.get("triggered",false)) and not bool(site.get("cleared",false)) and party_position.distance_to(site.position) < 16.0 and not battle_active:
+			_start_world_encounter(i)
+			break
 	for poi in world_generator.get("points_of_interest"):
 		if party_position.distance_to(poi.position) < 8.0:
 			survival_campaign.visit_poi(str(poi.type))

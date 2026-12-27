@@ -18,6 +18,7 @@ var _river_points: Array[Vector2] = [
 ]
 var points_of_interest: Array[Dictionary] = []
 var resource_nodes: Array[Dictionary] = []
+var encounter_sites: Array[Dictionary] = []
 var biome_counts: Dictionary = {}
 
 func _ready() -> void:
@@ -36,6 +37,7 @@ func _ready() -> void:
 	_build_rock_fields()
 	_build_points_of_interest()
 	_build_resource_deposits()
+	_build_enemy_camps()
 
 func get_height_at(x: float, z: float) -> float:
 	if _heights.is_empty():
@@ -479,6 +481,45 @@ func _build_rock_fields() -> void:
 		rocks.material_override = _material(Color(0.40, 0.41, 0.39))
 		add_child(rocks)
 	biome_counts["rocks"] = count
+
+func _build_enemy_camps() -> void:
+	_add_enemy_camp("راهزنان جنگل", "گروه گرگ خاکستری", Vector3(-62.0,get_height_at(-62.0,12.0),12.0), 4, false)
+	_add_enemy_camp("دژ سنگی", "سپاه آهن سیاه", Vector3(-72.0,get_height_at(-72.0,63.0),63.0), 5, false)
+	_add_enemy_camp("نگهبانان قلب آتش", "فرقه خاکستر", Vector3(58.0,get_height_at(58.0,-48.0),-48.0), 6, true)
+	_add_enemy_camp("پاسگاه مرداب", "شکارچیان تباه", Vector3(76.0,get_height_at(76.0,56.0),56.0), 4, false)
+
+func _add_enemy_camp(camp_name: String, faction: String, pos: Vector3, enemy_count: int, boss: bool) -> void:
+	var camp := Node3D.new()
+	camp.name = "EnemyCamp_" + camp_name
+	camp.position = pos
+	add_child(camp)
+	for i in range(3):
+		var tent := MeshInstance3D.new()
+		var tent_mesh := ConeMesh.new()
+		tent_mesh.bottom_radius = 2.0
+		tent_mesh.height = 3.1
+		tent.mesh = tent_mesh
+		tent.position = Vector3(float(i - 1) * 3.6,1.55,0.0)
+		tent.material_override = _material(Color(0.36,0.16,0.12) if i % 2 == 0 else Color(0.28,0.29,0.27))
+		camp.add_child(tent)
+	var fire := MeshInstance3D.new()
+	var fire_mesh := SphereMesh.new()
+	fire_mesh.radius = 0.65
+	fire_mesh.height = 1.3
+	fire.mesh = fire_mesh
+	fire.position = Vector3(0.0,0.7,3.8)
+	fire.material_override = _material(Color(0.96,0.28,0.04))
+	camp.add_child(fire)
+	var tower := MeshInstance3D.new()
+	var tower_mesh := CylinderMesh.new()
+	tower_mesh.top_radius = 0.5
+	tower_mesh.bottom_radius = 0.8
+	tower_mesh.height = 5.0
+	tower.mesh = tower_mesh
+	tower.position = Vector3(5.2,2.5,-2.0)
+	tower.material_override = _material(Color(0.28,0.25,0.21))
+	camp.add_child(tower)
+	encounter_sites.append({"name":camp_name,"faction":faction,"position":pos,"enemy_count":enemy_count,"boss":boss,"triggered":false,"cleared":false,"visual":camp})
 
 func _build_resource_deposits() -> void:
 	_add_resource_node("wood",Vector3(-56.0,get_height_at(-56.0,-28.0),-28.0),Color(0.39,0.22,0.11),"log")
