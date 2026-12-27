@@ -170,7 +170,7 @@ jobs:
                 https://kenney.nl/*) referer="https://kenney.nl/assets/" ;;
               esac
               echo "Trying audio source: $candidate"
-              local -a curl_args=(--fail --location --connect-timeout 15 --max-time 90 --retry 2 --retry-all-errors --user-agent "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36")
+              local -a curl_args=(--fail --location --connect-timeout 15 --max-time 60 --retry 0 --user-agent "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36")
               [ -n "$referer" ] && curl_args+=(--referer "$referer")
               if timeout 100s curl "${curl_args[@]}" "$candidate" -o "$tmp" && [ -s "$tmp" ] && unzip -tq "$tmp" >/dev/null 2>&1; then
                 mv "$tmp" "$destination"
