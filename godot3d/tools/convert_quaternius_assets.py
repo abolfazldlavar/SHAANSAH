@@ -44,8 +44,13 @@ def main():
     sources.sort()
     manifest = []
     failures = []
+    seen_models = set()
     for source in sources:
         relative = os.path.relpath(source, args.input_dir).replace(os.sep, "/")
+        model_key = os.path.splitext(relative)[0].lower()
+        if model_key in seen_models:
+            continue
+        seen_models.add(model_key)
         stem = os.path.splitext(os.path.basename(source))[0]
         suffix = hashlib.sha1(relative.encode("utf-8")).hexdigest()[:7]
         output_name = "%s_%s.glb" % (stem, suffix)
