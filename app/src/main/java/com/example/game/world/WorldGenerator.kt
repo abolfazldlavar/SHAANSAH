@@ -115,7 +115,7 @@ object WorldGenerator {
 
         // 3. Archipelago: three broad islands surrounded by navigable deep-water channels.
         // Each island has a varied interior biome and a clear coastal ring for future naval routes.
-        val islandSeeds = listOf(132 to 58, 126 to 111, 73 to 137)
+        val islandSeeds = listOf(132 to 58, 126 to 111, 73 to 115)
         islandSeeds.forEachIndexed { islandIndex, (ix, iy) ->
             for (y in (iy - 17).coerceAtLeast(3)..(iy + 17).coerceAtMost(WORLD_SIZE - 4)) {
                 for (x in (ix - 19).coerceAtLeast(3)..(ix + 19).coerceAtMost(WORLD_SIZE - 4)) {
@@ -242,7 +242,7 @@ object WorldGenerator {
             NeutralVillage(2, "واحه ری", 67, 70, Faction.NEUTRAL),
             NeutralVillage(3, "دهکده اکباتان", 56, 56, Faction.NEUTRAL),
             NeutralVillage(4, "بندر پارس", 132, 58, Faction.NEUTRAL),
-            NeutralVillage(5, "جزیره مروارید", 126, 111, Faction.NEUTRAL)
+            NeutralVillage(5, "جزیره مروارید", 126, 111, Faction.NEUTRAL),\n            NeutralVillage(6, "جزیره سرو", 73, 115, Faction.NEUTRAL)
         )
         villages.forEach { v ->
             clearFlatArea(tiles, v.tileX + 1, v.tileY + 1, 3, TileType.PLAINS)
