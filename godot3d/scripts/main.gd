@@ -127,9 +127,55 @@ func _build_environment() -> void:
 	day_night_light.shadow_enabled = true
 	add_child(day_night_light)
 
+func _terrain_material() -> ShaderMaterial:
+	# Procedural variation prevents the large island from reading as a flat green plane.
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+varying vec3 world_position;
+float hash21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+float noise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+void vertex() {
+	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 p = world_position.xz;
+	float broad = noise2(p * 0.075);
+	float medium = noise2(p * 0.42);
+	float fine = noise2(p * 2.8);
+	float patch = smoothstep(0.30, 0.78, broad * 0.68 + medium * 0.32);
+	vec3 dark_grass = vec3(0.105, 0.245, 0.105);
+	vec3 light_grass = vec3(0.205, 0.355, 0.145);
+	vec3 grass = mix(dark_grass, light_grass, patch);
+	grass *= 0.91 + fine * 0.16;
+	float fleck = step(0.91, noise2(p * 7.0));
+	grass = mix(grass, vec3(0.28, 0.36, 0.16), fleck * 0.16);
+	ALBEDO = grass;
+	ROUGHNESS = 0.98;
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	return material
+
 func _build_world() -> void:
 	# Expanded 180x180 island and broad surrounding water.
-	_box(self, Vector3(180, 1.0, 180), Vector3(0, -0.55, 0), Color(0.25, 0.43, 0.24))
+	var terrain := _box(self, Vector3(180, 1.0, 180), Vector3(0, -0.55, 0), Color(0.25, 0.43, 0.24))
+	terrain.material_override = _terrain_material()
 	var water := _box(self, Vector3(260, 0.35, 260), Vector3(0, -1.2, 0), Color(0.13, 0.39, 0.59))
 	var water_material := _mat(Color(0.08, 0.30, 0.48, 0.94))
 	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
