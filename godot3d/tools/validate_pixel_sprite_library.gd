@@ -1,5 +1,7 @@
 extends SceneTree
 
+const PixelSpriteLibrary = preload("res://scripts/pixel_sprite_library.gd")
+
 var failed := false
 var checks := 0
 
@@ -51,7 +53,7 @@ func _run() -> void:
 		var sheet_path := "res://generated/pixel_sprites/" + str(clip.get("sprite_sheet", ""))
 		_check(ResourceLoader.load(sheet_path) is Texture2D, "animation atlas imports: " + clip_name)
 	_check(has_walk, "Knight has a walk or run animation atlas")
-	var sprite := load("res://scripts/pixel_sprite_library.gd").create_animated_sprite("Knight", "walk") as AnimatedSprite3D
+	var sprite: AnimatedSprite3D = PixelSpriteLibrary.create_animated_sprite("Knight", "walk")
 	_check(sprite != null, "runtime loader builds AnimatedSprite3D from baked atlas")
 	if sprite != null:
 		_check(sprite.sprite_frames != null and sprite.sprite_frames.has_animation("walk_0"), "runtime walk animation is addressable")

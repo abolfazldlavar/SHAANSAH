@@ -27,6 +27,31 @@ func _run() -> void:
 
 	var wildlife: Array = game.get("animals_nodes")
 	_check(wildlife.size() == 8, "eight centrally managed wildlife actors spawn")
+	_check(game.unit_nodes.size() >= 15, "settlement spawns soldiers, citizens and specialist workers")
+	var expected_roles := ["کشاورز", "چوب‌بُر", "سنگ‌بُر", "تاجر", "آسیابان", "نانوا"]
+	for expected_role in expected_roles:
+		var role_found := false
+		for unit in game.unit_nodes:
+			if str(unit.get_meta("unit_role", "")) == expected_role:
+				role_found = true
+				break
+		_check(role_found, "visible NPC role exists: " + expected_role)
+	var routine_index := -1
+	for i in range(game.unit_nodes.size()):
+		if str(game.unit_nodes[i].get_meta("unit_role", "")) == "کشاورز":
+			routine_index = i
+			break
+	_check(routine_index >= 0, "a farmer is available for daily routine validation")
+	if routine_index >= 0:
+		var routine_worker: Node3D = game.unit_nodes[routine_index]
+		game.unit_targets[routine_index] = routine_worker.position
+		routine_worker.set_meta("routine_waiting", false)
+		game._process(0.016)
+		_check(bool(routine_worker.get_meta("routine_waiting", false)), "NPC pauses at a destination to perform its activity")
+		game.world_time = float(routine_worker.get_meta("routine_wait_until", game.world_time)) + 0.1
+		game._process(0.016)
+		_check(not bool(routine_worker.get_meta("routine_waiting", true)), "NPC resumes its route after the activity pause")
+		_check(game.unit_targets[routine_index].distance_to(routine_worker.position) > 1.0, "NPC receives a new route destination instead of orbiting one point")
 	var farm: Variant = game.get("farm_system")
 	var ambient_bird_count := 0
 	if farm != null:
