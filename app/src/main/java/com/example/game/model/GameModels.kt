@@ -20,6 +20,27 @@ enum class HistoricalEra(
         subtitleFa = "سواران زره‌پوش و فیل جنگی",
         capitalFa = "تیسفون",
         specialtyFa = "قلعه‌های سنگی استوار، سواران سنگین و فیل‌های جنگی"
+    ),
+    PARTHIAN(
+        id = "parthian",
+        titleFa = "اشکانیان",
+        subtitleFa = "سواران کماندار و نبرد چریکی",
+        capitalFa = "صددروازه",
+        specialtyFa = "سواره‌نظام سریع، تیراندازی از پشت اسب و شبیخون در دشت"
+    ),
+    MEDIAN(
+        id = "median",
+        titleFa = "مادها",
+        subtitleFa = "دژ هگمتانه و نگهبانان زاگرس",
+        capitalFa = "هگمتانه",
+        specialtyFa = "دژهای کوهستانی، نیزه‌داران استوار و گارد سنگین"
+    ),
+    ELAMITE(
+        id = "elamite",
+        titleFa = "عیلامیان",
+        subtitleFa = "زیگورات چغازنبیل و شوش باستان",
+        capitalFa = "شوش",
+        specialtyFa = "زیگورات‌های باشکوه، کمانداران کارآزموده و تجارت کهن"
     );
 
     companion object {
@@ -296,7 +317,13 @@ enum class BuildingType(
     );
 
     fun eraDisplayLabel(era: HistoricalEra): String = when (this) {
-        PALACE -> if (era == HistoricalEra.ACHAEMENID) "تخت جمشید" else "کاخ ساسانی"
+        PALACE -> when (era) {
+            HistoricalEra.ACHAEMENID -> "تخت جمشید"
+            HistoricalEra.SASSANID -> "کاخ ساسانی"
+            HistoricalEra.PARTHIAN -> "کاخ اشکانی"
+            HistoricalEra.MEDIAN -> "دژ شاهی هگمتانه"
+            HistoricalEra.ELAMITE -> "زیگورات شاهی"
+        }
         WATCHTOWER -> if (era == HistoricalEra.ACHAEMENID) "برج نگهبانی" else "برج دیده‌بانی"
         else -> labelFa
     }
@@ -431,8 +458,20 @@ enum class UnitType(
     );
 
     fun eraLabelFa(era: HistoricalEra): String = when (this) {
-        ARMORED -> if (era == HistoricalEra.ACHAEMENID) "سرباز جاویدان" else "سوار زره‌پوش"
-        ARCHER -> if (era == HistoricalEra.ACHAEMENID) "کماندار پارسی" else "کماندار ساسانی"
+        ARMORED -> when (era) {
+            HistoricalEra.ACHAEMENID -> "سرباز جاویدان"
+            HistoricalEra.SASSANID -> "سوار زره‌پوش"
+            HistoricalEra.PARTHIAN -> "گارد سنگین اشکانی"
+            HistoricalEra.MEDIAN -> "نگهبان مادی"
+            HistoricalEra.ELAMITE -> "گارد عیلامی"
+        }
+        ARCHER -> when (era) {
+            HistoricalEra.ACHAEMENID -> "کماندار پارسی"
+            HistoricalEra.SASSANID -> "کماندار ساسانی"
+            HistoricalEra.PARTHIAN -> "کماندار سوار اشکانی"
+            HistoricalEra.MEDIAN -> "کماندار مادی"
+            HistoricalEra.ELAMITE -> "کماندار عیلامی"
+        }
         else -> labelFa
     }
 
