@@ -374,6 +374,7 @@ func _catalog_items(tab: String) -> Array:
 				{"name":"قلعه و دژ", "detail":"مرکز فرمانروایی و دفاع", "cost":"چوب 80 | سنگ 120"},
 				{"name":"خانه", "detail":"افزایش ظرفیت جمعیت", "cost":"چوب 20 | سنگ 5"},
 				{"name":"کلبه چوب‌بُر", "detail":"تولید چوب", "cost":"چوب 15"},
+				{"name":"معدن سنگ", "detail":"استخراج سنگ؛ پیش‌نیاز استخدام سنگ‌بُر", "cost":"چوب 25 | سنگ 15"},
 				{"name":"مزرعه", "detail":"تولید غذا", "cost":"چوب 20 | سنگ 10"},
 				{"name":"آسیاب", "detail":"آماده‌سازی غلات", "cost":"چوب 30 | سنگ 10"},
 				{"name":"نانوایی", "detail":"تبدیل آرد به نان", "cost":"چوب 20"},
@@ -845,7 +846,7 @@ func _center_camera() -> void:
 func _refresh_hud() -> void:
 	if hud_label == null or simulation == null: return
 	var r: Dictionary = simulation.resources
-	hud_label.text = "چوب %d  غذا %d  سنگ %d  طلا %d\nجمعیت %d/%d  محبوبیت %d  روز %d\nگندم %d  آرد %d  نان %d  پشم %d  شیر %d  تخم‌مرغ %d" % [int(r.get("wood",0)),int(r.get("food",0)),int(r.get("stone",0)),int(r.get("gold",0)),simulation.population,simulation.housing_capacity,simulation.popularity,simulation.game_day,int(r.get("wheat",0)),int(r.get("flour",0)),int(r.get("bread",0)),int(r.get("wool",0)),int(r.get("milk",0)),int(r.get("eggs",0))]
+	hud_label.text = "چوب %d/%d  غذا %d/%d  سنگ %d/%d  طلا %d/%d\nجمعیت %d/%d  محبوبیت %d  روز %d  کمبود غذا %d روز\nگندم %d  آرد %d  نان %d  پشم %d  شیر %d  تخم‌مرغ %d" % [int(r.get("wood",0)),simulation.storage_capacity("wood"),int(r.get("food",0)),simulation.storage_capacity("food"),int(r.get("stone",0)),simulation.storage_capacity("stone"),int(r.get("gold",0)),simulation.storage_capacity("gold"),simulation.population,simulation.housing_capacity,simulation.popularity,simulation.game_day,simulation.days_without_food,int(r.get("wheat",0)),int(r.get("flour",0)),int(r.get("bread",0)),int(r.get("wool",0)),int(r.get("milk",0)),int(r.get("eggs",0))]
 
 func _on_save_pressed() -> void:
 	if simulation.save_game(): hud_label.text += "\nذخیره شد."
