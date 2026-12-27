@@ -26,7 +26,9 @@ func _process(delta: float) -> void:
 		if offset.length() < 0.45:
 			var angle := clock * 0.31 + float(i) * 2.399963
 			var radius := 2.0 + float((int(clock) + i * 3) % 5)
-			wander_targets[i] = Vector3(actor.position.x + cos(angle) * radius, actor.position.y, actor.position.z + sin(angle) * radius)
+			var center: Vector3 = actor.get_meta("wander_center", actor.position)
+			var base_y := float(actor.get_meta("base_y", actor.position.y))
+			wander_targets[i] = Vector3(center.x + cos(angle) * radius, base_y, center.z + sin(angle) * radius)
 		elif offset.length() > 0.001:
 			var direction := offset.normalized()
 			actor.position += direction * wander_speeds[i] * delta
@@ -136,6 +138,7 @@ func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_
 	root.position = pos
 	root.set_meta("base_y", pos.y)
 	root.set_meta("base_rot", 0.0)
+	root.set_meta("wander_center", pos)
 	add_child(root)
 	animated_roots.append(root)
 	wander_targets.append(pos + Vector3(cos(float(animated_roots.size()) * 2.4) * 2.5, 0, sin(float(animated_roots.size()) * 2.4) * 2.5))
@@ -228,6 +231,7 @@ func _build_dock_and_boat() -> void:
 
 	boat = Node3D.new()
 	boat.position = Vector3(40.0, -0.75, 0.0)
+	boat.visible = false
 	add_child(boat)
 	_cube(boat, Vector3.ZERO, Vector3(5.2, 0.48, 1.65), Color(0.34, 0.19, 0.10))
 	_cube(boat, Vector3(0.0, 0.28, 0.0), Vector3(4.3, 0.16, 1.25), Color(0.57, 0.36, 0.19))
@@ -240,3 +244,8 @@ func _build_dock_and_boat() -> void:
 	_cube(boat, Vector3(0.78, 2.35, 0), Vector3(1.65, 2.25, 0.10), Color(0.91, 0.83, 0.64))
 	_cube(boat, Vector3(0.78, 2.35, 0.09), Vector3(1.65, 2.25, 0.08), Color(0.76, 0.20, 0.13))
 	_cube(boat, Vector3(0.0, 0.85, 0.0), Vector3(1.4, 0.45, 0.85), Color(0.46, 0.29, 0.16))
+
+
+func sync_fleet(ship_count: int) -> void:
+	if boat != null:
+		boat.visible = ship_count > 0

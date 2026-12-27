@@ -660,8 +660,12 @@ func _spawn_catalog_animal(_kind: String) -> void:
 	_sync_livestock_visuals()
 
 func _sync_livestock_visuals() -> void:
-	if farm_system != null and farm_system.has_method("sync_livestock") and simulation != null:
+	if farm_system == null or simulation == null:
+		return
+	if farm_system.has_method("sync_livestock"):
 		farm_system.sync_livestock(simulation.animals)
+	if farm_system.has_method("sync_fleet"):
+		farm_system.sync_fleet(simulation.ships)
 
 
 func _build_settings_panel() -> void:
