@@ -365,9 +365,10 @@ func find_path(start: Vector3, destination: Vector3) -> PackedVector3Array:
 	var start_id := _nearest_navigation_point(start)
 	var end_id := _nearest_navigation_point(destination)
 	if start_id < 0 or end_id < 0:
-		result.append(destination)
 		return result
 	var ids := navigation_grid.get_id_path(start_id,end_id)
+	if ids.is_empty():
+		return result
 	for point_id in ids:
 		result.append(navigation_grid.get_point_position(point_id))
 	var grounded_destination := Vector3(destination.x,get_walk_height_at(destination.x,destination.z),destination.z)

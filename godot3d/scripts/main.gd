@@ -177,6 +177,8 @@ func _get_navigation_target(unit: Node3D, destination: Vector3) -> Vector3:
 	var cached_target: Vector3 = unit.get_meta("navigation_target",Vector3.ZERO)
 	var path: PackedVector3Array = unit.get_meta("navigation_path",PackedVector3Array())
 	var path_index := int(unit.get_meta("navigation_index",0))
+	if bool(unit.get_meta("navigation_failed", false)) and unit.has_meta("navigation_target") and cached_target.distance_to(destination) <= 2.0:
+		return unit.position
 	if path.is_empty() or not unit.has_meta("navigation_target") or cached_target.distance_to(destination) > 2.0:
 		var path_result: Variant = world_generator.call("find_path",unit.position,destination)
 		if typeof(path_result) == TYPE_PACKED_VECTOR3_ARRAY:
@@ -185,6 +187,12 @@ func _get_navigation_target(unit: Node3D, destination: Vector3) -> Vector3:
 			path = PackedVector3Array()
 		path_index = 0
 		unit.set_meta("navigation_target",destination)
+		if path.is_empty():
+			unit.set_meta("navigation_failed", true)
+			unit.set_meta("navigation_path", path)
+			unit.set_meta("navigation_index", 0)
+			return unit.position
+		unit.set_meta("navigation_failed", false)
 	while path_index < path.size() and unit.position.distance_to(path[path_index]) < 1.5:
 		path_index += 1
 	unit.set_meta("navigation_path",path)
@@ -1661,6 +1669,17 @@ func _issue_selected_move(screen_position: Vector2) -> bool:
 		selection_status_label.text = "نقطهٔ مقصد روی زمین نیست."
 		return false
 	var target: Vector3 = destination
+	# Validate every route before issuing any order so a disconnected island
+	# or water tile cannot split the selected formation.
+	for i in range(selected_units.size()):
+		var unit := selected_units[i]
+		if not is_instance_valid(unit) or bool(unit.get_meta("dead", false)):
+			continue
+		var route_offset := Vector3((float(i) - float(selected_units.size() - 1) * 0.5) * 1.8, 0.08, 0.0)
+		var route: PackedVector3Array = world_generator.call("find_path", unit.position, target + route_offset)
+		if route.is_empty():
+			selection_status_label.text = "این مقصد مسیر زمینی پیوسته ندارد؛ برای عبور از آب از ناوگان استفاده کنید."
+			return false
 	for i in range(selected_units.size()):
 		var unit := selected_units[i]
 		if not is_instance_valid(unit) or bool(unit.get_meta("dead", false)):
