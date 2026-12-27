@@ -1,4 +1,6 @@
 extends Node3D
+
+const PixelSpriteLibrary = preload("res://scripts/pixel_sprite_library.gd")
 ## Procedural low-poly farm life and harbor props for the first 3D slice.
 ## These meshes are original project geometry; no external asset license is required.
 
@@ -277,6 +279,13 @@ func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_
 			var model := packed.instantiate() as Node3D
 			if model != null:
 				rig_root.add_child(model)
+				var asset_stem := String(FARM_ANIMAL_ASSETS[kind]).get_file().get_basename()
+				var pixel_animal: AnimatedSprite3D = PixelSpriteLibrary.create_animated_sprite(asset_stem, "walk")
+				if pixel_animal != null:
+					rig_root.add_child(pixel_animal)
+					pixel_animal.position = Vector3(0.0, 0.65, 0.0)
+					rig_root.set_meta("pixel_sprite", pixel_animal)
+					_set_model_meshes_visible(model, false)
 				animated_roots.append(rig_root)
 				wander_targets.append(pos + Vector3(cos(float(animated_roots.size()) * 2.4) * 2.5, 0, sin(float(animated_roots.size()) * 2.4) * 2.5))
 				wander_speeds.append(0.55 if kind == "اسب" else 0.38)
@@ -386,9 +395,30 @@ func _find_animation_player(root: Node) -> AnimationPlayer:
 			return found
 	return null
 
+func _set_model_meshes_visible(node: Node, is_visible: bool) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			(child as MeshInstance3D).visible = is_visible
+		_set_model_meshes_visible(child, is_visible)
+
 func _set_animal_animation(index: int, state: String) -> void:
 	if index < 0 or index >= animal_animation_players.size():
 		return
+	if index < animated_roots.size():
+		var actor := animated_roots[index]
+		if is_instance_valid(actor) and actor.has_meta("pixel_sprite"):
+			var pixel_sprite = actor.get_meta("pixel_sprite")
+			if is_instance_valid(pixel_sprite) and pixel_sprite is AnimatedSprite3D and pixel_sprite.sprite_frames != null:
+				var pixel_action := state.to_lower()
+				if pixel_action in ["run", "gallop", "trot", "walk"]:
+					pixel_action = "walk"
+				elif pixel_action in ["death", "dead", "die"]:
+					pixel_action = "death"
+				elif pixel_action not in ["idle", "attack", "hit"]:
+					pixel_action = "idle"
+				var pixel_animation := "%s_0" % pixel_action
+				if pixel_sprite.sprite_frames.has_animation(pixel_animation) and pixel_sprite.animation != pixel_animation:
+					pixel_sprite.play(pixel_animation)
 	var player := animal_animation_players[index]
 	if player == null or not is_instance_valid(player):
 		return
