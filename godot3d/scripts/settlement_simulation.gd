@@ -197,6 +197,16 @@ func _advance_day() -> void:
 					animals[animal_name] = int(animals[animal_name]) - 1
 					break
 			_sync_legacy_animals()
+	if int(buildings.get("آغل دام",0)) > 0 and int(resources.get("food",0)) > 0:
+		animal_breeding_days += 1
+		if animal_breeding_days >= 7:
+			var breedable := ["گوسفند","گاو","خوک","مرغ"]
+			var selected_animal: String = breedable[(game_day + season_index) % breedable.size()]
+			animals[selected_animal] = int(animals.get(selected_animal,0)) + 1
+			_sync_legacy_animals()
+			animal_breeding_days = 0
+	else:
+		animal_breeding_days = 0
 	var food_need := maxi(1, int(ceil(float(population) * 0.35)))
 	var available_food := int(resources.get("food",0))
 	if available_food >= food_need:
@@ -360,6 +370,7 @@ func resolve_raid(enemy_strength: int) -> Dictionary:
 		popularity = maxi(0,popularity - 10)
 		last_raid_report = "یورش دشمن خسارت زد؛ خزانه و آذوقه کاهش یافت."
 	raid_cooldown_days = 5
+	_clamp_resources_to_storage()
 	state_changed.emit()
 	return {"success":won,"message":last_raid_report,"gold_loss":gold_loss,"food_loss":food_loss,"defense":defense,"threat":threat}
 
