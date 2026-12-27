@@ -745,7 +745,7 @@ func _process_combat(delta: float) -> void:
 				soldier.set_meta("attack_clock",cooldown)
 	if enemies_alive == 0:
 		battle_active = false
-		var result: Dictionary = simulation.resolve_raid(12 + battle_wave * 2)
+		var result: Dictionary = simulation.resolve_raid(6 + battle_wave * 2)
 		combat_message = "موج دشمن دفع شد؛ %s" % str(result.get("message",""))
 		if catalog_status != null:
 			catalog_status.text = combat_message

@@ -485,7 +485,6 @@ func load_game() -> bool:
 	army = parsed.get("army",army)
 	animals = parsed.get("animals",animals)
 	farms = int(parsed.get("farms",buildings.get("مزرعه",farms)))
-	_sync_legacy_animals()
 	# The animal dictionary is the canonical roster; rebuild legacy counters from it.
 	_sync_legacy_animals()
 	ships = int(parsed.get("ships",ships))
