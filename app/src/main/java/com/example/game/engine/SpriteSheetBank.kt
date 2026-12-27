@@ -39,8 +39,8 @@ class SpriteSheetBank {
             }
         }
         // Generate wild animals
-        animalSprites[0] = createAnimalBitmap(0) // Gazelle
-        animalSprites[1] = createAnimalBitmap(1) // Camel
+        // Six cached wildlife silhouettes.
+        for (kind in 0..5) animalSprites[kind] = createAnimalBitmap(kind)
         // Village sprite
         villageSprite = createVillageBitmap()
 
@@ -235,28 +235,48 @@ class SpriteSheetBank {
     }
 
     private fun createAnimalBitmap(kind: Int): Bitmap {
-        val (bmp, c) = newPixelBitmap(14, 12)
+        val (bmp, c) = newPixelBitmap(22, 18)
         val p = Paint().apply { isAntiAlias = false }
-        if (kind == 0) {
-            // Gazelle
-            px(c, p, 3, 5, 7, 3, 0xFFC79B63.toInt())
-            px(c, p, 9, 3, 3, 3, 0xFFD9AE73.toInt())
-            px(c, p, 4, 8, 1, 3, 0xFF6E4E2E.toInt())
-            px(c, p, 8, 8, 1, 3, 0xFF6E4E2E.toInt())
-            dot(c, p, 10, 1, 0xFF47321C.toInt())
-            dot(c, p, 11, 2, 0xFF47321C.toInt())
-        } else {
-            // Desert Camel
-            px(c, p, 3, 5, 8, 4, 0xFFD1A05E.toInt())
-            px(c, p, 5, 3, 4, 2, 0xFFBA8A4A.toInt()) // hump
-            px(c, p, 10, 2, 2, 5, 0xFFD1A05E.toInt()) // neck
-            px(c, p, 11, 1, 3, 2, 0xFFE0B475.toInt()) // head
-            px(c, p, 3, 9, 1, 3, 0xFF7D5930.toInt())
-            px(c, p, 9, 9, 1, 3, 0xFF7D5930.toInt())
+        px(c,p,4,15,14,2,0x44000000)
+        when (kind) {
+            0 -> { // Persian gazelle
+                px(c,p,5,7,9,5,0xFFC79B63.toInt()); px(c,p,12,5,4,5,0xFFD9AE73.toInt())
+                px(c,p,15,4,4,3,0xFFE6C99B.toInt()); px(c,p,7,11,1,5,0xFF6E4E2E.toInt())
+                px(c,p,12,11,1,5,0xFF6E4E2E.toInt()); px(c,p,17,2,1,3,0xFF47321C.toInt())
+                px(c,p,19,1,1,3,0xFF47321C.toInt()); dot(c,p,18,4,0xFF20170F.toInt())
+            }
+            1 -> { // Bactrian camel
+                px(c,p,4,8,12,6,0xFFD1A05E.toInt()); px(c,p,6,5,4,4,0xFFBA8A4A.toInt())
+                px(c,p,12,5,4,4,0xFFBA8A4A.toInt()); px(c,p,15,4,2,7,0xFFD1A05E.toInt())
+                px(c,p,17,2,4,3,0xFFE0B475.toInt()); px(c,p,6,13,2,4,0xFF7D5930.toInt())
+                px(c,p,14,13,2,4,0xFF7D5930.toInt()); dot(c,p,20,3,0xFF21170E.toInt())
+            }
+            2 -> { // Horse
+                px(c,p,3,8,13,6,0xFF8A5732.toInt()); px(c,p,13,5,4,6,0xFF9B6840.toInt())
+                px(c,p,16,3,4,4,0xFFB98554.toInt()); px(c,p,17,2,1,2,0xFF3B2517.toInt())
+                px(c,p,5,13,2,4,0xFF4A2D1A.toInt()); px(c,p,13,13,2,4,0xFF4A2D1A.toInt())
+                px(c,p,14,5,3,1,0xFF38251A.toInt()); px(c,p,2,8,2,2,0xFF38251A.toInt()); dot(c,p,19,4,0xFF1D1712.toInt())
+            }
+            3 -> { // Wolf
+                px(c,p,4,8,13,6,0xFF737C82.toInt()); px(c,p,15,6,5,5,0xFF8D969A.toInt())
+                px(c,p,16,4,2,3,0xFF535D63.toInt()); px(c,p,19,4,2,3,0xFF535D63.toInt())
+                px(c,p,6,13,2,4,0xFF42494D.toInt()); px(c,p,14,13,2,4,0xFF42494D.toInt())
+                px(c,p,19,9,3,2,0xFFB7BFC0.toInt()); dot(c,p,19,7,0xFF161A1C.toInt())
+            }
+            4 -> { // Wild boar
+                px(c,p,4,8,14,7,0xFF594334.toInt()); px(c,p,15,6,5,6,0xFF6E5140.toInt())
+                px(c,p,18,8,4,3,0xFFB68A68.toInt()); px(c,p,6,14,2,3,0xFF33251E.toInt())
+                px(c,p,14,14,2,3,0xFF33251E.toInt()); px(c,p,8,6,8,2,0xFF33251E.toInt())
+                dot(c,p,19,7,0xFF15110E.toInt()); dot(c,p,20,10,0xFFF0E1C6.toInt())
+            }
+            else -> { // Sheep
+                px(c,p,4,7,13,8,0xFFE5DDC8.toInt()); px(c,p,6,5,4,3,0xFFF4EBDD.toInt())
+                px(c,p,11,5,4,3,0xFFF4EBDD.toInt()); px(c,p,16,8,4,5,0xFF6B5140.toInt())
+                px(c,p,6,14,2,3,0xFF55463A.toInt()); px(c,p,14,14,2,3,0xFF55463A.toInt()); dot(c,p,19,9,0xFF17120F.toInt())
+            }
         }
         return bmp
     }
-
     private fun createVillageBitmap(): Bitmap {
         val (bmp, c) = newPixelBitmap(32, 32)
         val p = Paint().apply { isAntiAlias = false }
@@ -584,7 +604,7 @@ class SpriteSheetBank {
         val size = when (type) {
             UnitType.WAR_ELEPHANT -> 28
             UnitType.CHARIOT -> 24
-            UnitType.CAVALRY -> 20
+            UnitType.CAVALRY -> 28
             else -> 16
         }
         val (bmp, c) = newPixelBitmap(size, size)
@@ -675,19 +695,20 @@ class SpriteSheetBank {
                 px(c, p, 12, 0, 3, 3, steel)
             }
             UnitType.CAVALRY -> {
-                // Horse body
-                px(c, p, 4, 10, 11, 5, brown)
-                px(c, p, 13, 7, 3, 5, brown) // neck
-                px(c, p, 15, 6, 3, 3, 0xFF8C5B32.toInt()) // head
-                px(c, p, 5, 15, 2, 4, 0xFF472B17.toInt())
-                px(c, p, 12, 15, 2, 4, 0xFF472B17.toInt())
-                // Rider
-                px(c, p, 7, 4, 4, 3, skin)
-                px(c, p, 6, 2, 6, 2, trimGold)
-                px(c, p, 6, 6, 6, 6, mainColor)
-                // Lance
-                px(c, p, 11, 1, 1, 11, steel)
-                px(c, p, 10, 0, 3, 2, trimGold)
+                // Complete horse silhouette: chest, neck, muzzle, ears, mane, saddle and four legs.
+                px(c,p,4,15,17,7,brown); px(c,p,17,10,4,9,0xFF8C5B32.toInt())
+                px(c,p,19,7,5,5,0xFFB98554.toInt()); px(c,p,22,6,2,2,0xFF4B2D1A.toInt())
+                px(c,p,23,10,3,2,0xFF6A3F25.toInt())
+                px(c,p,5,20,2,6,0xFF472B17.toInt()); px(c,p,10,20,2,6,0xFF472B17.toInt())
+                px(c,p,17,20,2,6,0xFF472B17.toInt()); px(c,p,21,19,2,7,0xFF472B17.toInt())
+                px(c,p,17,9,3,5,0xFF38251A.toInt()); px(c,p,7,14,8,3,trimGold)
+                px(c,p,8,13,7,4,mainColor)
+                // Rider torso, neck and unmistakable face/head under a helmet.
+                px(c,p,10,7,6,7,mainColor); px(c,p,12,5,3,3,skin)
+                px(c,p,10,3,7,3,trimGold); px(c,p,11,2,5,2,steel)
+                px(c,p,12,4,3,1,0xFF33251D.toInt())
+                // Upright lance.
+                px(c,p,8,0,1,12,steel); px(c,p,7,0,3,2,trimGold)
             }
             UnitType.CHARIOT -> {
                 // Two pulling horses
