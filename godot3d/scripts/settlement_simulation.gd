@@ -73,6 +73,7 @@ const ANIMAL_COSTS := {
 	"مرغ":{"gold":4,"food":2}
 }
 var resources: Dictionary = {"wood":120,"food":80,"stone":60,"gold":35,"wheat":0,"flour":0,"bread":0,"wool":0,"milk":0,"eggs":0,"leather":0,"iron":0,"tools":0,"weapons":0,"armor":0}
+var building_placements: Array[Dictionary] = []
 var buildings: Dictionary = {"قلعه و دژ":1,"خانه":2,"مزرعه":1,"بازار":1,"پادگان":1}
 var workers: Dictionary = {"دهقان":2,"چوب‌بُر":1,"کشاورز":1}
 var army: Dictionary = {"شوالیه":2}
@@ -232,6 +233,10 @@ func _sync_legacy_animals() -> void:
 	horses = int(animals.get("اسب",0))
 	chickens = int(animals.get("مرغ",0))
 
+func register_building_placement(name: String, position: Vector3) -> void:
+	building_placements.append({"name":name,"x":position.x,"z":position.z})
+	state_changed.emit()
+
 func set_tax_rate(value: int) -> void:
 	tax_rate = clampi(value,0,5)
 	state_changed.emit()
@@ -282,7 +287,7 @@ func disembark_passenger() -> bool:
 
 func save_game() -> bool:
 	var payload := {
-		"version":SAVE_VERSION,"resources":resources,"buildings":buildings,
+		"version":SAVE_VERSION,"resources":resources,"buildings":buildings,"building_placements":building_placements,
 		"workers":workers,"army":army,"animals":animals,"farms":farms,
 		"sheep":sheep,"cows":cows,"pigs":pigs,"horses":horses,
 		"chickens":chickens,"ships":ships,"passengers":passengers,
@@ -301,6 +306,7 @@ func load_game() -> bool:
 	if typeof(parsed) != TYPE_DICTIONARY: return false
 	resources = parsed.get("resources",resources)
 	buildings = parsed.get("buildings",buildings)
+	building_placements = parsed.get("building_placements",building_placements)
 	workers = parsed.get("workers",workers)
 	army = parsed.get("army",army)
 	animals = parsed.get("animals",animals)
