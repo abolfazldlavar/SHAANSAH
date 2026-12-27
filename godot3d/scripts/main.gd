@@ -27,6 +27,7 @@ func _ready() -> void:
 	simulation.state_changed.connect(_refresh_hud)
 	_build_hud()
 	_spawn_demo_units()
+	_spawn_wildlife()
 	_update_camera()
 
 func _build_environment() -> void:
@@ -225,6 +226,13 @@ func _spawn_demo_units() -> void:
 			_box(unit, Vector3(0.65, 1.2, 0.55), Vector3(0, 0.7, 0), Color(0.23, 0.35, 0.68))
 			_box(unit, Vector3(0.55, 0.55, 0.55), Vector3(0, 1.55, 0), Color(0.83, 0.66, 0.48))
 		unit_nodes.append(unit)
+
+
+func _spawn_wildlife() -> void:
+	# Real CC0 Vuena GLB wildlife models; farm livestock is a separate asset task.
+	_add_asset(VUENA + "Animals/GLB/animal_fox.glb", Vector3(22, 0.1, 8), 1.2)
+	_add_asset(VUENA + "Animals/GLB/animal_cat.glb", Vector3(-18, 0.1, -3), 1.0)
+	_add_asset(VUENA + "Animals/GLB/animal_owl.glb", Vector3(18, 2.2, -18), 1.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
