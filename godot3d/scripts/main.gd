@@ -1605,7 +1605,7 @@ func _on_load_pressed() -> void:
 		hud_label.text += "\nبارگذاری شد."
 
 func _spawn_demo_units() -> void:
-	var knight_path := VUENA+"Characters/GLB/blocky_03_knight.glb"
+	var knight_path := ADVENTURERS+"Knight.glb"
 	var demo_roles := [
 		"نگهبان", "نگهبان", "نگهبان", "نگهبان", "نگهبان", "نگهبان", "نگهبان",
 		"شهروند", "شهروند", "کشاورز", "چوب‌بُر", "سنگ‌بُر", "تاجر", "آسیابان", "نانوا"
@@ -1620,7 +1620,7 @@ func _spawn_demo_units() -> void:
 		if unit == null:
 			unit = _make_humanoid(pos, is_soldier)
 		if i < 4 and unit != null:
-			var pixel_visual: AnimatedSprite3D = PixelSpriteLibrary.create_animated_sprite("blocky_03_knight", "walk")
+			var pixel_visual: AnimatedSprite3D = PixelSpriteLibrary.create_animated_sprite("Knight", "walk")
 			if pixel_visual != null:
 				unit.add_child(pixel_visual)
 				pixel_visual.position = Vector3(0.0, 1.0, 0.0)

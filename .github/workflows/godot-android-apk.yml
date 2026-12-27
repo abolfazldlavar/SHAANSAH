@@ -8,7 +8,7 @@ permissions:
 
 concurrency:
   group: godot-android-validation-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   export-android:
@@ -117,6 +117,7 @@ jobs:
           mkdir -p godot3d/generated/pixel_sprites
           cp -a artifacts/pixel_sprites/. godot3d/generated/pixel_sprites/
           "$HOME/godot/godot" --headless --editor --path godot3d --quit
+          "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_pixel_sprite_library.gd
 
       - name: Upload generated pixel sprite sheets
         uses: actions/upload-artifact@v4
