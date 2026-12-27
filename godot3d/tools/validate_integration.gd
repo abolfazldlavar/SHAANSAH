@@ -63,8 +63,23 @@ func _run() -> void:
 		_check(typeof(route) == TYPE_PACKED_VECTOR3_ARRAY and route.size() > 2, "terrain A-star navigation returns a multi-node route")
 		var water_route: PackedVector3Array = world.call("find_path",Vector3.ZERO,Vector3(100.0,0.0,100.0))
 		_check(water_route.is_empty(), "A-star rejects disconnected ocean destinations instead of routing units over water")
-	_check(game.get("weather_controller") != null, "biome-aware weather controller is connected")
-	_check(game.get("audio_manager") != null, "music and sound manager is connected")
+	var weather: Variant = game.get("weather_controller")
+	_check(weather != null, "biome-aware weather controller is connected")
+	if weather != null:
+		var weather_particles: Variant = weather.get("particles")
+		_check(weather_particles is GPUParticles3D, "weather uses GPU particles supported by its process material")
+		if weather_particles is GPUParticles3D:
+			_check(weather_particles.process_material is ParticleProcessMaterial, "weather particle process material is assigned")
+			weather.call("_apply_weather", "rain")
+			_check(weather_particles.emitting, "rain enables weather particles")
+			weather.call("_apply_weather", "clear")
+	var audio: Variant = game.get("audio_manager")
+	_check(audio != null, "music and sound manager is connected")
+	if audio != null:
+		_check(audio.get("music_player") is AudioStreamPlayer, "music player initializes")
+		_check(audio.call("_load_audio", "res://assets/audio/music/missing_validation_track.mp3") == null, "missing optional audio is handled without loading a nonexistent resource")
+		audio.call("play_music", "exploration")
+		audio.call("play_sfx", "missing_validation_category")
 	var farm: Variant = game.get("farm_system")
 	var ambient_bird_count := 0
 	if farm != null:
