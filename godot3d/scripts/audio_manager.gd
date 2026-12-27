@@ -77,6 +77,10 @@ func play_music(category: String = "exploration") -> void:
 	if stream == null and category == "battle":
 		stream = load(MUSIC_PATH) as AudioStream
 	if stream == null:
+		var fallback_jingle := _choose("jingles")
+		if not fallback_jingle.is_empty():
+			stream = load(fallback_jingle) as AudioStream
+	if stream == null:
 		return
 	music_player.stream = stream
 	music_player.play()
