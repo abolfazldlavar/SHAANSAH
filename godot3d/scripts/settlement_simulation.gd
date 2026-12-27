@@ -1,134 +1,255 @@
 extends Node
-## Lightweight settlement economy for the first Godot gameplay slice.
-## All values are local game state and can later be migrated to a save schema.
-
+## Deterministic settlement economy and roster model. Visual actors are managed by main.gd.
 signal state_changed
 
 const SAVE_PATH := "user://shahanshah_settlement.json"
-
-var resources: Dictionary = {
-	"wood": 120,
-	"food": 80,
-	"stone": 60,
-	"gold": 35
+const SAVE_VERSION := 3
+const BUILDING_COSTS := {
+	"خانه":{"wood":20,"stone":5},
+	"کلبه چوب‌بُر":{"wood":15},
+	"مزرعه":{"wood":20,"stone":10},
+	"آسیاب":{"wood":30,"stone":10},
+	"نانوایی":{"wood":20},
+	"بازار":{"wood":30,"stone":10},
+	"انبار":{"wood":25},
+	"انبار غذا":{"wood":20},
+	"چاه":{"wood":10,"stone":15},
+	"کلیسا":{"wood":30,"stone":30},
+	"مسافرخانه":{"wood":25},
+	"پادگان":{"wood":35,"stone":20},
+	"میدان تیراندازی":{"wood":25},
+	"کارگاه آهنگری":{"wood":20,"stone":20},
+	"کارگاه کمان‌سازی":{"wood":20},
+	"کارگاه نیزه‌سازی":{"wood":20},
+	"کارگاه زره‌سازی":{"wood":25,"stone":10},
+	"برج نگهبانی":{"stone":35,"wood":10},
+	"دیوار و دروازه":{"stone":20},
+	"اسطبل":{"wood":35},
+	"بندر و اسکله":{"wood":45,"stone":15}
 }
+const WORKER_COST := {"food":2}
+const UNIT_COSTS := {
+	"نیزه‌دار":{"gold":5,"food":2},
+	"کماندار":{"gold":8,"food":2},
+	"کماندار پولادی":{"gold":12,"food":3},
+	"شمشیرزن":{"gold":12,"food":3},
+	"گرزدار":{"gold":7,"food":2},
+	"نیزه‌دار عرب":{"gold":7,"food":2},
+	"کماندار عرب":{"gold":10,"food":2},
+	"سواره‌نظام":{"gold":18,"food":4},
+	"شوالیه":{"gold":25,"food":5},
+	"مهندس محاصره":{"gold":15,"food":3},
+	"آتش‌انداز":{"gold":20,"food":3},
+	"فرمانده":{"gold":30,"food":4}
+}
+const ANIMAL_COSTS := {
+	"گوسفند":{"gold":8,"food":5},
+	"گاو":{"gold":14,"food":8},
+	"خوک":{"gold":10,"food":5},
+	"اسب":{"gold":18,"food":8},
+	"مرغ":{"gold":4,"food":2}
+}
+var resources: Dictionary = {"wood":120,"food":80,"stone":60,"gold":35}
+var buildings: Dictionary = {"قلعه و دژ":1,"خانه":2,"مزرعه":1,"بازار":1,"پادگان":1}
+var workers: Dictionary = {"دهقان":2,"چوب‌بُر":1,"کشاورز":1}
+var army: Dictionary = {"شوالیه":2}
+var animals: Dictionary = {"گوسفند":2,"گاو":1}
 var farms: int = 1
 var sheep: int = 2
 var cows: int = 1
+var pigs: int = 0
+var horses: int = 0
+var chickens: int = 0
 var ships: int = 0
 var passengers: int = 0
 var ship_capacity: int = 8
+var population: int = 6
+var tax_rate: int = 0
+var popularity: int = 50
 var production_clock: float = 0.0
+var day_clock: float = 0.0
+var game_day: int = 1
 
 func _process(delta: float) -> void:
 	production_clock += delta
+	day_clock += delta
 	if production_clock >= 10.0:
-		production_clock -= 10.0
-		_produce_food()
+		production_clock = fmod(production_clock, 10.0)
+		_produce_resources()
+	if day_clock >= 60.0:
+		day_clock = fmod(day_clock, 60.0)
+		_advance_day()
 
-func _produce_food() -> void:
-	var produced := farms * 2 + sheep + cows * 2
-	resources["food"] = int(resources.get("food", 0)) + produced
+func _produce_resources() -> void:
+	var food_gain := int(buildings.get("مزرعه", farms)) * 2
+	food_gain += int(animals.get("گوسفند", sheep)) + int(animals.get("گاو", cows)) * 2
+	food_gain += int(workers.get("کشاورز", 0)) * 2
+	var wood_gain := int(workers.get("چوب‌بُر", 0))
+	resources["food"] = int(resources.get("food",0)) + food_gain
+	resources["wood"] = int(resources.get("wood",0)) + wood_gain
 	state_changed.emit()
 
-func gather_wood(amount: int = 10) -> void:
-	resources["wood"] = int(resources.get("wood", 0)) + max(1, amount)
+func _advance_day() -> void:
+	game_day += 1
+	var food_need := maxi(1, population / 4)
+	resources["food"] = maxi(0, int(resources.get("food",0)) - food_need)
+	if int(resources.get("food",0)) == 0:
+		popularity = maxi(0, popularity - 5)
+	else:
+		popularity = mini(100, popularity + 1)
+	if tax_rate > 0:
+		resources["gold"] = int(resources.get("gold",0)) + tax_rate * maxi(1, population / 10)
 	state_changed.emit()
-
-func build_farm() -> bool:
-	if not _can_pay({"wood": 20, "stone": 10}):
-		return false
-	_pay({"wood": 20, "stone": 10})
-	farms += 1
-	state_changed.emit()
-	return true
-
-func buy_sheep() -> bool:
-	if not _can_pay({"gold": 8, "food": 5}):
-		return false
-	_pay({"gold": 8, "food": 5})
-	sheep += 1
-	state_changed.emit()
-	return true
-
-func build_ship() -> bool:
-	if not _can_pay({"wood": 45, "stone": 15}):
-		return false
-	_pay({"wood": 45, "stone": 15})
-	ships += 1
-	state_changed.emit()
-	return true
-
-func trade_wood_for_gold() -> bool:
-	if not _can_pay({"wood": 20}):
-		return false
-	_pay({"wood": 20})
-	resources["gold"] = int(resources.get("gold", 0)) + 5
-	state_changed.emit()
-	return true
-
-func trade_food_for_gold() -> bool:
-	if not _can_pay({"food": 20}):
-		return false
-	_pay({"food": 20})
-	resources["gold"] = int(resources.get("gold", 0)) + 5
-	state_changed.emit()
-	return true
-
-func board_passenger() -> bool:
-	if ships <= 0 or passengers >= ships * ship_capacity:
-		return false
-	passengers += 1
-	state_changed.emit()
-	return true
-
-func disembark_passenger() -> bool:
-	if passengers <= 0:
-		return false
-	passengers -= 1
-	state_changed.emit()
-	return true
 
 func _can_pay(cost: Dictionary) -> bool:
 	for key in cost:
-		if int(resources.get(key, 0)) < int(cost[key]):
+		if int(resources.get(key,0)) < int(cost[key]):
 			return false
 	return true
 
 func _pay(cost: Dictionary) -> void:
 	for key in cost:
-		resources[key] = int(resources.get(key, 0)) - int(cost[key])
+		resources[key] = int(resources.get(key,0)) - int(cost[key])
+
+func build_structure(name: String) -> bool:
+	if not BUILDING_COSTS.has(name):
+		return false
+	var cost: Dictionary = BUILDING_COSTS[name]
+	if not _can_pay(cost):
+		return false
+	_pay(cost)
+	buildings[name] = int(buildings.get(name,0)) + 1
+	if name == "مزرعه":
+		farms = int(buildings[name])
+	state_changed.emit()
+	return true
+
+func hire_worker(role: String) -> bool:
+	if role not in ["شهروند","دهقان","چوب‌بُر","سنگ‌بُر","کشاورز","نانوا","آهنگر","تاجر","کشیش","ملوان"]:
+		return false
+	if not _can_pay(WORKER_COST):
+		return false
+	_pay(WORKER_COST)
+	workers[role] = int(workers.get(role,0)) + 1
+	population += 1
+	state_changed.emit()
+	return true
+
+func recruit_unit(name: String) -> bool:
+	if not UNIT_COSTS.has(name) or int(buildings.get("پادگان",0)) <= 0:
+		return false
+	var cost: Dictionary = UNIT_COSTS[name]
+	if not _can_pay(cost):
+		return false
+	_pay(cost)
+	army[name] = int(army.get(name,0)) + 1
+	population += 1
+	state_changed.emit()
+	return true
+
+func buy_animal(name: String) -> bool:
+	if not ANIMAL_COSTS.has(name):
+		return false
+	var cost: Dictionary = ANIMAL_COSTS[name]
+	if not _can_pay(cost):
+		return false
+	_pay(cost)
+	animals[name] = int(animals.get(name,0)) + 1
+	_sync_legacy_animals()
+	state_changed.emit()
+	return true
+
+func _sync_legacy_animals() -> void:
+	sheep = int(animals.get("گوسفند",0))
+	cows = int(animals.get("گاو",0))
+	pigs = int(animals.get("خوک",0))
+	horses = int(animals.get("اسب",0))
+	chickens = int(animals.get("مرغ",0))
+
+func set_tax_rate(value: int) -> void:
+	tax_rate = clampi(value,0,5)
+	state_changed.emit()
+
+func gather_wood(amount: int = 10) -> void:
+	resources["wood"] = int(resources.get("wood",0)) + maxi(1,amount)
+	state_changed.emit()
+
+func build_farm() -> bool:
+	return build_structure("مزرعه")
+
+func buy_sheep() -> bool:
+	return buy_animal("گوسفند")
+
+func build_ship() -> bool:
+	if not _can_pay({"wood":45,"stone":15}) or int(buildings.get("بندر و اسکله",0)) <= 0:
+		return false
+	_pay({"wood":45,"stone":15})
+	ships += 1
+	state_changed.emit()
+	return true
+
+func trade_wood_for_gold() -> bool:
+	if not _can_pay({"wood":20}) or int(buildings.get("بازار",0)) <= 0: return false
+	_pay({"wood":20})
+	resources["gold"] = int(resources.get("gold",0)) + 5
+	state_changed.emit()
+	return true
+
+func trade_food_for_gold() -> bool:
+	if not _can_pay({"food":20}) or int(buildings.get("بازار",0)) <= 0: return false
+	_pay({"food":20})
+	resources["gold"] = int(resources.get("gold",0)) + 5
+	state_changed.emit()
+	return true
+
+func board_passenger() -> bool:
+	if ships <= 0 or passengers >= ships * ship_capacity: return false
+	passengers += 1
+	state_changed.emit()
+	return true
+
+func disembark_passenger() -> bool:
+	if passengers <= 0: return false
+	passengers -= 1
+	state_changed.emit()
+	return true
 
 func save_game() -> bool:
 	var payload := {
-		"version": 2,
-		"resources": resources,
-		"farms": farms,
-		"sheep": sheep,
-		"cows": cows,
-		"ships": ships,
-		"passengers": passengers
+		"version":SAVE_VERSION,"resources":resources,"buildings":buildings,
+		"workers":workers,"army":army,"animals":animals,"farms":farms,
+		"sheep":sheep,"cows":cows,"pigs":pigs,"horses":horses,
+		"chickens":chickens,"ships":ships,"passengers":passengers,
+		"population":population,"tax_rate":tax_rate,"popularity":popularity,"game_day":game_day
 	}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file == null:
-		return false
+	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
+	if file == null: return false
 	file.store_string(JSON.stringify(payload))
-	return true
+	return file.get_error() == OK
 
 func load_game() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return false
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if file == null:
-		return false
+	if not FileAccess.file_exists(SAVE_PATH): return false
+	var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
+	if file == null: return false
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return false
-	resources = parsed.get("resources", resources)
-	farms = int(parsed.get("farms", farms))
-	sheep = int(parsed.get("sheep", sheep))
-	cows = int(parsed.get("cows", cows))
-	ships = int(parsed.get("ships", ships))
-	passengers = clampi(int(parsed.get("passengers", passengers)), 0, ships * ship_capacity)
+	if typeof(parsed) != TYPE_DICTIONARY: return false
+	resources = parsed.get("resources",resources)
+	buildings = parsed.get("buildings",buildings)
+	workers = parsed.get("workers",workers)
+	army = parsed.get("army",army)
+	animals = parsed.get("animals",animals)
+	farms = int(parsed.get("farms",buildings.get("مزرعه",farms)))
+	_sync_legacy_animals()
+	sheep = int(parsed.get("sheep",sheep))
+	cows = int(parsed.get("cows",cows))
+	pigs = int(parsed.get("pigs",pigs))
+	horses = int(parsed.get("horses",horses))
+	chickens = int(parsed.get("chickens",chickens))
+	ships = int(parsed.get("ships",ships))
+	passengers = clampi(int(parsed.get("passengers",passengers)),0,ships*ship_capacity)
+	population = int(parsed.get("population",population))
+	tax_rate = clampi(int(parsed.get("tax_rate",tax_rate)),0,5)
+	popularity = clampi(int(parsed.get("popularity",popularity)),0,100)
+	game_day = maxi(1,int(parsed.get("game_day",game_day)))
 	state_changed.emit()
 	return true
