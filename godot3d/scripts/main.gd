@@ -8,6 +8,7 @@ const ADVENTURERS := "res://assets/adventurers/addons/kaykit_character_pack_adve
 const SettlementSimulation = preload("res://scripts/settlement_simulation.gd")
 const FarmAndHarbor = preload("res://scripts/farm_and_harbor.gd")
 const KingdomSystems = preload("res://scripts/kingdom_systems.gd")
+const PixelSpriteLibrary = preload("res://scripts/pixel_sprite_library.gd")
 
 var camera: Camera3D
 var camera_pivot := Vector3.ZERO
@@ -1611,6 +1612,13 @@ func _spawn_demo_units() -> void:
 			unit = _add_asset(knight_path,pos,0.95)
 		if unit == null:
 			unit = _make_humanoid(pos,i>=7)
+		if i < 4 and unit != null:
+			var pixel_visual: AnimatedSprite3D = PixelSpriteLibrary.create_animated_sprite("blocky_03_knight", "walk")
+			if pixel_visual != null:
+				unit.add_child(pixel_visual)
+				pixel_visual.position = Vector3(0.0, 1.0, 0.0)
+				unit.set_meta("pixel_sprite", pixel_visual)
+				_set_model_meshes_visible(unit, false)
 		unit.name = "سرباز" if i < 7 else "شهروند"
 		unit.set_meta("unit_role", "نگهبان" if i < 7 else "شهروند")
 		unit.set_meta("is_soldier", i < 7)
@@ -1631,9 +1639,13 @@ func _spawn_demo_units() -> void:
 		if unit_animation_players[i] != null:
 			_play_unit_animation(unit_animation_players[i], true)
 
+func _set_model_meshes_visible(node: Node, is_visible: bool) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			(child as MeshInstance3D).visible = is_visible
+		_set_model_meshes_visible(child, is_visible)
+
 func _play_unit_animation(player: AnimationPlayer, moving: bool, action: String = "") -> void:
-	if player == null:
-		return
 	var wanted := action.to_lower()
 	if wanted == "":
 		wanted = "walk" if moving else "idle"
@@ -1648,12 +1660,35 @@ func _play_unit_animation(player: AnimationPlayer, moving: bool, action: String 
 		aliases = ["hit", "block_hit"]
 	elif wanted == "death":
 		aliases = ["death"]
-	for alias in aliases:
-		for animation_name in player.get_animation_list():
-			if String(animation_name).to_lower().contains(alias):
-				if player.current_animation != animation_name:
-					player.play(animation_name)
-				return
+	if player != null:
+		for alias in aliases:
+			for animation_name in player.get_animation_list():
+				if String(animation_name).to_lower().contains(alias):
+					if player.current_animation != animation_name:
+						player.play(animation_name)
+					break
+	var pixel_sprite: AnimatedSprite3D = null
+	if is_instance_valid(get_tree().current_scene):
+		# Pixel sprites are optional until the generated sprite batch is imported.
+		for unit in unit_nodes:
+			if is_instance_valid(unit) and unit.has_meta("pixel_sprite"):
+				var candidate = unit.get_meta("pixel_sprite")
+				if candidate is AnimatedSprite3D and (player == null or _find_animation_player(unit) == player):
+					pixel_sprite = candidate
+					break
+	if pixel_sprite != null and pixel_sprite.sprite_frames != null:
+		var action_key := "walk" if moving else "idle"
+		if wanted in ["attack", "hit", "death"]:
+			action_key = wanted
+		var direction_index := 0
+		if camera != null and pixel_sprite.get_parent() is Node3D:
+			var actor := pixel_sprite.get_parent() as Node3D
+			var relative_angle := wrapf(actor.rotation.y - camera.rotation.y, -PI, PI)
+			direction_index = posmod(int(round(relative_angle / TAU * 8.0)), 8)
+		var animation_key := "%s_%d" % [action_key, direction_index]
+		if pixel_sprite.sprite_frames.has_animation(animation_key):
+			if pixel_sprite.animation != animation_key:
+				pixel_sprite.play(animation_key)
 
 func _unit_activity_duration(unit: Node3D) -> float:
 	var role := str(unit.get_meta("unit_role", unit.name))

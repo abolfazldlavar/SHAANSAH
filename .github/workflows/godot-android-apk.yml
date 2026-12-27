@@ -114,6 +114,9 @@ jobs:
           print("Models skipped:", data["failed"])
           assert data["converted"] >= 10, "Not enough converted sprite sheets"
           PY
+          mkdir -p godot3d/generated/pixel_sprites
+          cp -a artifacts/pixel_sprites/. godot3d/generated/pixel_sprites/
+          "$HOME/godot/godot" --headless --editor --path godot3d --quit
 
       - name: Upload generated pixel sprite sheets
         uses: actions/upload-artifact@v4
