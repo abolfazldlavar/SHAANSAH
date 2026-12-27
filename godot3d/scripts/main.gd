@@ -1606,13 +1606,19 @@ func _on_load_pressed() -> void:
 
 func _spawn_demo_units() -> void:
 	var knight_path := VUENA+"Characters/GLB/blocky_03_knight.glb"
-	for i in range(10):
-		var pos := Vector3(-15.0+float(i%5)*3.0,0.08,7.0+float(i/5)*3.0)
+	var demo_roles := [
+		"نگهبان", "نگهبان", "نگهبان", "نگهبان", "نگهبان", "نگهبان", "نگهبان",
+		"شهروند", "شهروند", "کشاورز", "چوب‌بُر", "سنگ‌بُر", "تاجر", "آسیابان", "نانوا"
+	]
+	for i in range(demo_roles.size()):
+		var pos := Vector3(-15.0 + float(i % 5) * 3.0, 0.08, 7.0 + float(i / 5) * 3.0)
+		var is_soldier := i < 7
+		var role := str(demo_roles[i])
 		var unit: Node3D
 		if i < 4:
-			unit = _add_asset(knight_path,pos,0.95)
+			unit = _add_asset(knight_path, pos, 0.95)
 		if unit == null:
-			unit = _make_humanoid(pos,i>=7)
+			unit = _make_humanoid(pos, is_soldier)
 		if i < 4 and unit != null:
 			var pixel_visual: AnimatedSprite3D = PixelSpriteLibrary.create_animated_sprite("blocky_03_knight", "walk")
 			if pixel_visual != null:
@@ -1620,17 +1626,19 @@ func _spawn_demo_units() -> void:
 				pixel_visual.position = Vector3(0.0, 1.0, 0.0)
 				unit.set_meta("pixel_sprite", pixel_visual)
 				_set_model_meshes_visible(unit, false)
-		unit.name = "سرباز" if i < 7 else "شهروند"
-		unit.set_meta("unit_role", "نگهبان" if i < 7 else "شهروند")
-		unit.set_meta("is_soldier", i < 7)
+		unit.name = "سرباز" if is_soldier else role
+		unit.set_meta("unit_role", role)
+		unit.set_meta("is_soldier", is_soldier)
 		unit.set_meta("is_enemy", false)
 		unit.set_meta("health", 100.0)
 		unit.set_meta("attack_clock", 0.0)
-		unit.set_meta("manual_order", i < 7)
+		unit.set_meta("manual_order", is_soldier)
 		unit.set_meta("work_cycle", 0)
+		unit.set_meta("routine_cycle", 0)
+		unit.set_meta("routine_waiting", false)
 		unit_nodes.append(unit)
 		_add_unit_pick_area(unit)
-		unit_targets.append(pos if i < 7 else _next_unit_waypoint(i))
+		unit_targets.append(pos if is_soldier else _next_unit_waypoint(i))
 		unit_speeds.append(0.75 + float(i % 4) * 0.12)
 		var legs: Array = []
 		if i >= 4:
