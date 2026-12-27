@@ -16,6 +16,7 @@ concurrency:
 jobs:
   export-android:
     runs-on: ubuntu-22.04
+    timeout-minutes: 90
     steps:
       - name: Checkout project and pinned asset packs
         uses: actions/checkout@v4
