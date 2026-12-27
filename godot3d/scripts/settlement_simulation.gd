@@ -16,6 +16,8 @@ const BUILDING_COSTS := {
 	"انبار غذا":{"wood":20},
 	"چاه":{"wood":10,"stone":15},
 	"معدن سنگ":{"wood":25,"stone":15},
+	"معدن آهن":{"wood":35,"stone":30},
+	"آغل دام":{"wood":30,"stone":10},
 	"کلیسا":{"wood":30,"stone":30},
 	"مسافرخانه":{"wood":25},
 	"پادگان":{"wood":35,"stone":20},
@@ -34,7 +36,9 @@ const BUILDING_REQUIREMENTS := {
 	"نانوایی":["آسیاب"],
 	"پادگان":["خانه"],
 	"میدان تیراندازی":["پادگان"],
-	"کارگاه آهنگری":["بازار"],
+	"کارگاه آهنگری":["معدن آهن"],
+	"معدن آهن":["معدن سنگ"],
+	"آغل دام":["مزرعه"],
 	"کارگاه کمان‌سازی":["بازار"],
 	"کارگاه نیزه‌سازی":["بازار"],
 	"کارگاه زره‌سازی":["کارگاه آهنگری"],
@@ -44,6 +48,7 @@ const BUILDING_REQUIREMENTS := {
 const WORKER_REQUIREMENTS := {
 	"چوب‌بُر":"کلبه چوب‌بُر",
 	"سنگ‌بُر":"معدن سنگ",
+	"معدن‌کار":"معدن آهن",
 	"کشاورز":"مزرعه",
 	"آسیابان":"آسیاب",
 	"نانوا":"نانوایی",
@@ -101,6 +106,10 @@ var worker_priority: Dictionary = {"کشاورز":1,"چوب‌بُر":1,"سنگ�
 var game_day: int = 1
 var days_without_food: int = 0
 var growth_clock_days: int = 0
+var season_index: int = 0
+var raid_cooldown_days: int = 0
+var raid_losses: int = 0
+var last_raid_report: String = "قلمرو در آرامش است."
 
 func _process(delta: float) -> void:
 	production_clock += delta
@@ -139,11 +148,24 @@ func _produce_resources() -> void:
 	resources["eggs"] = int(resources.get("eggs",0)) + int(animals.get("مرغ",chickens))
 	var wood_gain := _prioritized_workers("چوب‌بُر", int(workers.get("چوب‌بُر", 0)))
 	var stone_gain := _prioritized_workers("سنگ‌بُر", int(workers.get("سنگ‌بُر", 0)))
+	var iron_gain := int(workers.get("معدن‌کار",0))
 	var gold_gain := int(workers.get("تاجر", 0))
 	resources["stone"] = int(resources.get("stone",0)) + stone_gain
+	resources["iron"] = int(resources.get("iron",0)) + iron_gain
 	resources["gold"] = int(resources.get("gold",0)) + gold_gain
 	resources["food"] = int(resources.get("food",0)) + food_gain
 	resources["wood"] = int(resources.get("wood",0)) + wood_gain
+	var smiths := int(workers.get("آهنگر",0))
+	var craft_tools := mini(smiths, mini(int(resources.get("iron",0)), int(resources.get("wood",0)) / 2))
+	if craft_tools > 0:
+		resources["iron"] = int(resources.iron) - craft_tools
+		resources["wood"] = int(resources.wood) - craft_tools * 2
+		resources["tools"] = int(resources.get("tools",0)) + craft_tools
+	var craft_weapons := mini(maxi(0, smiths - craft_tools), mini(int(resources.get("iron",0)), int(resources.get("wood",0))))
+	if craft_weapons > 0:
+		resources["iron"] = int(resources.iron) - craft_weapons
+		resources["wood"] = int(resources.wood) - craft_weapons
+		resources["weapons"] = int(resources.get("weapons",0)) + craft_weapons
 	_clamp_resources_to_storage()
 	state_changed.emit()
 
@@ -155,6 +177,24 @@ func _prioritized_workers(role: String, count: int) -> int:
 
 func _advance_day() -> void:
 	game_day += 1
+	season_index = int((game_day - 1) / 30) % 4
+	if raid_cooldown_days > 0:
+		raid_cooldown_days -= 1
+	var herd_size := 0
+	for animal_count in animals.values():
+		herd_size += int(animal_count)
+	var animal_feed := int(ceil(float(herd_size) * 0.18))
+	if int(resources.get("food",0)) >= animal_feed:
+		resources["food"] = int(resources.get("food",0)) - animal_feed
+	else:
+		var shortage := animal_feed - int(resources.get("food",0))
+		resources["food"] = 0
+		if shortage >= 2:
+			for animal_name in animals.keys():
+				if int(animals[animal_name]) > 0:
+					animals[animal_name] = int(animals[animal_name]) - 1
+					break
+			_sync_legacy_animals()
 	var food_need := maxi(1, int(ceil(float(population) * 0.35)))
 	var available_food := int(resources.get("food",0))
 	if available_food >= food_need:
@@ -176,6 +216,10 @@ func _advance_day() -> void:
 			growth_clock_days = 0
 	else:
 		growth_clock_days = 0
+	if int(buildings.get("چاه",0)) > 0 and int(buildings.get("کلیسا",0)) > 0:
+		popularity = mini(100,popularity + 2)
+	if int(buildings.get("مسافرخانه",0)) > 0 and int(resources.get("food",0)) > 0:
+		resources["gold"] = int(resources.get("gold",0)) + int(buildings["مسافرخانه"])
 	if tax_rate > 0:
 		resources["gold"] = int(resources.get("gold",0)) + tax_rate * maxi(1, int(population / 10))
 		popularity = maxi(0, popularity - maxi(0, tax_rate - 1))
@@ -286,6 +330,40 @@ func register_building_placement(name: String, position: Vector3) -> void:
 	building_placements.append({"name":name,"x":position.x,"z":position.z})
 	state_changed.emit()
 
+func resolve_raid(enemy_strength: int) -> Dictionary:
+	if raid_cooldown_days > 0:
+		return {"success":false,"message":"گزارش دیده‌بانی: هنوز زمان یورش بعدی نرسیده."}
+	var defense := int(buildings.get("برج نگهبانی",0)) * 8 + int(buildings.get("دیوار و دروازه",0)) * 5
+	for unit_name in army.keys():
+		var unit_power := 3
+		if unit_name in ["کماندار پولادی","شمشیرزن","سواره‌نظام","شوالیه","فرمانده"]:
+			unit_power = 6
+		elif unit_name in ["مهندس محاصره","آتش‌انداز"]:
+			unit_power = 5
+		defense += int(army[unit_name]) * unit_power
+	var threat := maxi(1,enemy_strength)
+	var won := defense >= threat
+	var gold_loss := 0
+	var food_loss := 0
+	if won:
+		resources["gold"] = int(resources.get("gold",0)) + threat
+		popularity = mini(100,popularity + 3)
+		last_raid_report = "دفاع موفق! نیروهای قلمرو مهاجمان را عقب راندند."
+	else:
+		gold_loss = mini(int(resources.get("gold",0)),threat * 2)
+		food_loss = mini(int(resources.get("food",0)),threat * 3)
+		resources["gold"] = int(resources.get("gold",0)) - gold_loss
+		resources["food"] = int(resources.get("food",0)) - food_loss
+		raid_losses += 1
+		popularity = maxi(0,popularity - 10)
+		last_raid_report = "یورش دشمن خسارت زد؛ خزانه و آذوقه کاهش یافت."
+	raid_cooldown_days = 5
+	state_changed.emit()
+	return {"success":won,"message":last_raid_report,"gold_loss":gold_loss,"food_loss":food_loss,"defense":defense,"threat":threat}
+
+func season_name() -> String:
+	return ["بهار","تابستان","پاییز","زمستان"][season_index]
+
 func set_tax_rate(value: int) -> void:
 	tax_rate = clampi(value,0,5)
 	state_changed.emit()
@@ -369,7 +447,7 @@ func save_game() -> bool:
 		"workers":workers,"worker_priority":worker_priority,"army":army,"animals":animals,"farms":farms,
 		"sheep":sheep,"cows":cows,"pigs":pigs,"horses":horses,
 		"chickens":chickens,"ships":ships,"passengers":passengers,
-		"population":population,"housing_capacity":housing_capacity,"tax_rate":tax_rate,"popularity":popularity,"game_day":game_day,"days_without_food":days_without_food,"growth_clock_days":growth_clock_days,"trade_route_active":trade_route_active
+		"population":population,"housing_capacity":housing_capacity,"tax_rate":tax_rate,"popularity":popularity,"game_day":game_day,"days_without_food":days_without_food,"growth_clock_days":growth_clock_days,"season_index":season_index,"raid_cooldown_days":raid_cooldown_days,"raid_losses":raid_losses,"trade_route_active":trade_route_active
 	}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file == null: return false
@@ -409,6 +487,9 @@ func load_game() -> bool:
 	game_day = maxi(1,int(parsed.get("game_day",game_day)))
 	days_without_food = clampi(int(parsed.get("days_without_food",0)),0,2)
 	growth_clock_days = clampi(int(parsed.get("growth_clock_days",0)),0,2)
+	season_index = clampi(int(parsed.get("season_index",0)),0,3)
+	raid_cooldown_days = clampi(int(parsed.get("raid_cooldown_days",0)),0,5)
+	raid_losses = maxi(0,int(parsed.get("raid_losses",0)) )
 	_clamp_resources_to_storage()
 	state_changed.emit()
 	return true
