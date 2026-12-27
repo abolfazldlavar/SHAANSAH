@@ -9,6 +9,9 @@ var clock := 0.0
 var wander_targets: Array[Vector3] = []
 var wander_speeds: Array[float] = []
 var managed_livestock: Dictionary = {}
+var animal_animation_players: Array[AnimationPlayer] = []
+var animal_animation_names: Array[String] = []
+const FARM_ANIMAL_ASSETS := {"گاو":"res://assets/farm_animals/Cow.fbx", "گوسفند":"res://assets/farm_animals/Sheep.fbx", "خوک":"res://assets/farm_animals/Pig.fbx", "اسب":"res://assets/farm_animals/Horse.fbx"}
 var active_ship_count := 0
 
 func _ready() -> void:
@@ -34,8 +37,10 @@ func _process(delta: float) -> void:
 			var direction := offset.normalized()
 			actor.position += direction * wander_speeds[i] * delta
 			actor.rotation.y = atan2(direction.x, direction.z)
+			_set_animal_animation(i, "walk")
 		else:
 			actor.rotation.y = float(actor.get_meta("base_rot", 0.0)) + sin(clock * 0.7 + float(i)) * 0.035
+			_set_animal_animation(i, "idle")
 	for i in range(animated_limbs.size()):
 		animated_limbs[i].rotation.x = sin(clock * 2.8 + float(i) * 1.15) * 0.28
 	if boat != null:
@@ -133,6 +138,8 @@ func sync_livestock(counts: Dictionary) -> void:
 				animated_roots.remove_at(root_index)
 				wander_targets.remove_at(root_index)
 				wander_speeds.remove_at(root_index)
+				if root_index < animal_animation_players.size(): animal_animation_players.remove_at(root_index)
+				if root_index < animal_animation_names.size(): animal_animation_names.remove_at(root_index)
 			for limb in animated_limbs.duplicate():
 				if actor.is_ancestor_of(limb):
 					animated_limbs.erase(limb)
@@ -140,6 +147,29 @@ func sync_livestock(counts: Dictionary) -> void:
 		managed_livestock[kind] = roster
 
 func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_value: float) -> void:
+	if FARM_ANIMAL_ASSETS.has(kind):
+		var packed := load(String(FARM_ANIMAL_ASSETS[kind])) as PackedScene
+		if packed != null:
+			var rig_root := Node3D.new()
+			rig_root.name = "Livestock_" + kind
+			rig_root.position = pos
+			rig_root.scale = Vector3.ONE * size_value
+			rig_root.set_meta("base_y", pos.y)
+			rig_root.set_meta("base_rot", 0.0)
+			rig_root.set_meta("wander_center", pos)
+			add_child(rig_root)
+			var model := packed.instantiate() as Node3D
+			if model != null:
+				rig_root.add_child(model)
+				animated_roots.append(rig_root)
+				wander_targets.append(pos + Vector3(cos(float(animated_roots.size()) * 2.4) * 2.5, 0, sin(float(animated_roots.size()) * 2.4) * 2.5))
+				wander_speeds.append(0.55 if kind == "اسب" else 0.38)
+				var player := _find_animation_player(model)
+				animal_animation_players.append(player)
+				animal_animation_names.append("")
+				if player != null:
+					_set_animal_animation(animal_animation_players.size() - 1, "idle")
+				return
 	var root := Node3D.new()
 	root.position = pos
 	root.set_meta("base_y", pos.y)
@@ -149,6 +179,8 @@ func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_
 	animated_roots.append(root)
 	wander_targets.append(pos + Vector3(cos(float(animated_roots.size()) * 2.4) * 2.5, 0, sin(float(animated_roots.size()) * 2.4) * 2.5))
 	wander_speeds.append(0.18 + float(animated_roots.size() % 3) * 0.05)
+	animal_animation_players.append(null)
+	animal_animation_names.append("")
 
 	var body_scale := Vector3(0.72, 0.48, 0.43) * size_value
 	if kind == "گوسفند":
@@ -220,6 +252,35 @@ func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_
 			animated_limbs.append(pivot)
 	if kind == "گاو":
 		_sphere(root, Vector3(-0.75, 0.74, 0) * size_value, Vector3(0.08, 0.28, 0.08) * size_value, accent)
+
+
+func _set_animal_animation(index: int, state: String) -> void:
+	if index < 0 or index >= animal_animation_players.size():
+		return
+	var player := animal_animation_players[index]
+	if player == null or not is_instance_valid(player):
+		return
+	var candidates := {
+		"idle": ["idle", "stand", "breath"],
+		"walk": ["walk", "locomotion", "run"],
+		"eat": ["eat", "graze", "feed"],
+		"lie": ["lie", "sleep", "rest"]
+	}
+	var selected := ""
+	for animation_name in player.get_animation_list():
+		var normalized := String(animation_name).to_lower()
+		for token in candidates.get(state.to_lower(), [state.to_lower()]):
+			if normalized.contains(token):
+				selected = String(animation_name)
+				break
+		if not selected.is_empty():
+			break
+	if selected.is_empty():
+		return
+	if animal_animation_names[index] == selected and player.is_playing():
+		return
+	animal_animation_names[index] = selected
+	player.play(selected)
 
 func _build_dock_and_boat() -> void:
 	var dock := Node3D.new()
