@@ -1,5 +1,7 @@
 extends Node3D
 ## Deterministic, gameplay-aware island continent for SHAANSAH.
+
+const PixelSpriteLibrary = preload("res://scripts/pixel_sprite_library.gd")
 ## Heightfield, biome masks, collision, river, waterfall, volcano, caves and POIs
 ## are generated from one seed so visuals and world queries stay consistent.
 
@@ -59,13 +61,29 @@ func _scan_external_directory(directory_path: String) -> void:
 	for child_directory in directory.get_directories():
 		_scan_external_directory(directory_path.path_join(child_directory))
 
-func get_external_scene(keyword: String) -> PackedScene:
+func _find_external_asset_path(keyword: String) -> String:
 	for asset_path in external_asset_paths:
 		if asset_path.get_file().to_lower().contains(keyword.to_lower()):
-			var packed := load(asset_path) as PackedScene
-			if packed != null:
-				return packed
-	return null
+			return asset_path
+	return ""
+
+func _add_external_pixel_prop(keyword: String, position: Vector3, scale_value: float, parent: Node = self) -> Sprite3D:
+	var asset_path := _find_external_asset_path(keyword)
+	if asset_path.is_empty():
+		return null
+	var sprite := PixelSpriteLibrary.create_static_sprite(asset_path.get_file().get_basename())
+	if sprite == null:
+		return null
+	sprite.position = position
+	sprite.scale = Vector3.ONE * scale_value
+	parent.add_child(sprite)
+	return sprite
+
+func get_external_scene(keyword: String) -> PackedScene:
+	var asset_path := _find_external_asset_path(keyword)
+	if asset_path.is_empty():
+		return null
+	return load(asset_path) as PackedScene
 
 func _find_mesh_recursive(node: Node) -> Mesh:
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
@@ -86,6 +104,9 @@ func _find_external_mesh(keyword: String) -> Mesh:
 	return found
 
 func spawn_external_prop(keyword: String, position: Vector3, scale_value: float = 1.0) -> Node3D:
+	var pixel_prop := _add_external_pixel_prop(keyword,position,scale_value)
+	if pixel_prop != null:
+		return pixel_prop
 	var packed := get_external_scene(keyword)
 	if packed == null:
 		return null
@@ -558,13 +579,39 @@ func _build_biome_flora() -> void:
 	biome_counts["marsh_reeds"] = reed_count
 
 func _build_external_nature_variants() -> void:
+	var tree_path := _find_external_asset_path("pine")
+	if tree_path.is_empty():
+		tree_path = _find_external_asset_path("tree")
+	if tree_path.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = WORLD_SEED + 515
+	var sprite_stem := tree_path.get_file().get_basename()
+	var sample_sprite := PixelSpriteLibrary.create_static_sprite(sprite_stem)
+	if sample_sprite != null:
+		sample_sprite.free()
+		var count := 0
+		for i in range(110):
+			var x := rng.randf_range(-100.0,100.0)
+			var z := rng.randf_range(-100.0,100.0)
+			var forest_zone := (x < -22.0 and z < 28.0) or (x > 42.0 and z < -8.0)
+			if not forest_zone or Vector2(x,z).length() > 99.0 or Vector2(x,z).length() < 36.0:
+				continue
+			if _distance_to_river(Vector2(x,z)) < 9.0:
+				continue
+			var h := get_height_at(x,z)
+			if h < SEA_LEVEL + 1.0 or h > 10.0:
+				continue
+			var scale_value := rng.randf_range(0.75,1.1)
+			_add_external_pixel_prop("pine" if "pine" in tree_path.to_lower() else "tree",Vector3(x,h,z),scale_value)
+			count += 1
+		biome_counts["external_pixel_trees"] = count
+		return
 	var tree_mesh := _find_external_mesh("pine")
 	if tree_mesh == null:
 		tree_mesh = _find_external_mesh("tree")
 	if tree_mesh == null:
 		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = WORLD_SEED + 515
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.mesh = tree_mesh
@@ -630,6 +677,8 @@ func _add_enemy_camp(camp_name: String, faction: String, pos: Vector3, enemy_cou
 	add_child(camp)
 	var external_tent := get_external_scene("tent")
 	for i in range(3):
+		if _add_external_pixel_prop("tent",Vector3(float(i - 1) * 3.6,0.0,0.0),1.25,camp) != null:
+			continue
 		if external_tent != null:
 			var tent_actor := external_tent.instantiate() as Node3D
 			if tent_actor != null:
@@ -646,7 +695,7 @@ func _add_enemy_camp(camp_name: String, faction: String, pos: Vector3, enemy_cou
 		tent.material_override = _material(Color(0.36,0.16,0.12) if i % 2 == 0 else Color(0.28,0.29,0.27))
 		camp.add_child(tent)
 	var external_bonfire := get_external_scene("bonfire")
-	if external_bonfire != null:
+	if _add_external_pixel_prop("bonfire",Vector3(0.0,0.0,3.8),0.9,camp) == null and external_bonfire != null:
 		var fire_actor := external_bonfire.instantiate() as Node3D
 		if fire_actor != null:
 			fire_actor.position = Vector3(0.0,0.0,3.8)
@@ -690,6 +739,12 @@ func _build_resource_deposits() -> void:
 
 func _add_resource_node(resource: String, pos: Vector3, color: Color, shape_kind: String) -> void:
 	var external_keyword := "wood log" if resource == "wood" else ("rock" if resource in ["stone","iron_ore","crystal"] else ("mushroom" if resource == "mushrooms" else ("plant" if resource in ["fiber","herbs"] else "water bottle")))
+	var pixel_resource := _add_external_pixel_prop(external_keyword,pos+Vector3(0.0,0.1,0.0),0.85)
+	if pixel_resource != null:
+		pixel_resource.name = "Gather_" + resource
+		pixel_resource.set_meta("resource_kind",resource)
+		resource_nodes.append({"resource":resource,"position":pos,"amount":8,"visual":pixel_resource})
+		return
 	var external_scene := get_external_scene(external_keyword)
 	if external_scene != null:
 		var external_visual := external_scene.instantiate() as Node3D

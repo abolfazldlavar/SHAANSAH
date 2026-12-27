@@ -92,6 +92,20 @@ def collect_assets(root):
             break
         add(path, "nature", 8)
 
+    # Bring the downloaded CC0 packs into the same isometric pixel pipeline.
+    external_nature = os.path.join(root, "external/quaternius_nature")
+    external_nature_models = sorted(
+        glob.glob(os.path.join(external_nature, "**/*.gltf"), recursive=True)
+        + glob.glob(os.path.join(external_nature, "**/*.glb"), recursive=True)
+    )
+    for path in external_nature_models[:48]:
+        add(path, "nature", 8)
+
+    external_props = os.path.join(root, "external/converted")
+    external_prop_models = sorted(glob.glob(os.path.join(external_props, "*.glb")))
+    for path in external_prop_models[:48]:
+        add(path, "props", 8)
+
     # Deduplicate paths while preserving the first category assignment.
     unique = {}
     for item in assets:
