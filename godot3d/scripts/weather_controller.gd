@@ -50,7 +50,7 @@ func _process(delta: float) -> void:
 func _build_particles() -> void:
 	particles = CPUParticles3D.new()
 	particles.name = "WeatherParticles"
-	particles.amount = 420
+	particles.amount = 240
 	particles.lifetime = 3.2
 	particles.emitting = false
 	particles.local_coords = false

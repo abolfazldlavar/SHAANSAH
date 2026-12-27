@@ -363,6 +363,13 @@ func _build_waterfall(base: Vector3) -> void:
 	sheet.material_override = _water_material()
 	sheet.name = "GreatWaterfall"
 	add_child(sheet)
+	var cliff := MeshInstance3D.new()
+	var cliff_mesh := BoxMesh.new()
+	cliff_mesh.size = Vector3(14.0,16.0,2.4)
+	cliff.mesh = cliff_mesh
+	cliff.position = Vector3(base.x,top-7.5,base.z-1.7)
+	cliff.material_override = _material(Color(0.31,0.33,0.32))
+	add_child(cliff)
 	var pool := MeshInstance3D.new()
 	var pool_mesh := CylinderMesh.new()
 	pool_mesh.top_radius = 8.0
@@ -858,6 +865,14 @@ func _add_marker(region: String, pos: Vector3, kind: String, color: Color) -> vo
 	beacon.position = pos
 	beacon.material_override = _material(color)
 	beacon.name = "POI_" + kind
+	var label := Label3D.new()
+	label.text = region
+	label.position = pos + Vector3(0.0,1.8,0.0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.font_size = 28
+	label.pixel_size = 0.012
+	label.modulate = Color(0.96,0.88,0.67)
+	add_child(label)
 	beacon.set_meta("world_region", region)
 	beacon.set_meta("poi_type", kind)
 	add_child(beacon)
