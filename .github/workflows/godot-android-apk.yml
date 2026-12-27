@@ -96,6 +96,18 @@ jobs:
             unzip -oq "$archive" -d "$destination"
           done
           find godot3d/assets/external/quaternius_nature -type f | wc -l
+          mkdir -p godot3d/assets/audio/source godot3d/assets/audio/music
+          curl -fL "https://kenney.nl/media/pages/assets/ui-audio/490d233f68-1677590494/kenney_ui-audio.zip" -o godot3d/assets/audio/source/ui-audio.zip
+          curl -fL "https://kenney.nl/media/pages/assets/interface-sounds/fa43c1dd4d-1677589452/kenney_interface-sounds.zip" -o godot3d/assets/audio/source/interface-sounds.zip
+          curl -fL "https://kenney.nl/media/pages/assets/impact-sounds/87b4ddecda-1677589768/kenney_impact-sounds.zip" -o godot3d/assets/audio/source/impact-sounds.zip
+          curl -fL "https://kenney.nl/media/pages/assets/rpg-audio/8e99002d76-1677590336/kenney_rpg-audio.zip" -o godot3d/assets/audio/source/rpg-audio.zip
+          curl -fL "https://kenney.nl/media/pages/assets/music-jingles/f37e530b9e-1677590399/kenney_music-jingles.zip" -o godot3d/assets/audio/source/music-jingles.zip
+          curl -fL "https://bit.ly/3cm9b82" -o godot3d/assets/audio/music/medieval_exploration.mp3 || true
+          find godot3d/assets/audio/source -name "*.zip" -print0 | while IFS= read -r -d '' archive; do
+            unzip -oq "$archive" -d "${archive%.zip}_extracted"
+          done
+          python3 godot3d/tools/build_audio_manifest.py --input-dir godot3d/assets/audio/source --output godot3d/assets/audio/audio_manifest.json
+          find godot3d/assets/audio -type f | wc -l
           find godot3d/assets/external/quaternius_survival -type f | wc -l
 
       - name: Convert Quaternius survival props to Godot-ready GLB
