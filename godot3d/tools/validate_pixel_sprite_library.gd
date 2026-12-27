@@ -16,6 +16,12 @@ func _check(condition: bool, label: String) -> void:
 	else:
 		print("PIXEL SPRITE OK: " + label)
 
+func _count_type(node: Node, wanted: Variant) -> int:
+	var total := 1 if is_instance_of(node, wanted) else 0
+	for child in node.get_children():
+		total += _count_type(child, wanted)
+	return total
+
 func _run() -> void:
 	const manifest_path := "res://generated/pixel_sprites/manifest.json"
 	_check(FileAccess.file_exists(manifest_path), "generated sprite manifest is present")
@@ -68,6 +74,20 @@ func _run() -> void:
 	if cow_sprite != null:
 		_check(cow_sprite.sprite_frames != null and cow_sprite.sprite_frames.get_animation_names().size() > 0, "livestock animation frames are addressable")
 		cow_sprite.free()
+	var main_scene := load("res://scenes/main.tscn") as PackedScene
+	_check(main_scene != null, "pixel-enabled main scene imports")
+	if main_scene != null:
+		var game := main_scene.instantiate()
+		root.add_child(game)
+		await process_frame
+		var pixelized_units := 0
+		for unit in game.unit_nodes:
+			if unit.has_meta("pixel_sprite"):
+				pixelized_units += 1
+		_check(pixelized_units >= 4, "four player-side rigged units use animated pixel sprites")
+		_check(_count_type(game, Sprite3D) > 0, "buildings and nature use static pixel sprites")
+		game.queue_free()
+		await process_frame
 	if failed:
 		push_error("Pixel sprite validation failed: %d checks." % checks)
 		quit(1)
