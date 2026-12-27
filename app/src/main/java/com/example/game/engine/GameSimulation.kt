@@ -504,7 +504,7 @@ class GameSimulation(
             }
             val shipIndex = world.units.indexOfFirst { it.id == ship.id }
             if (shipIndex >= 0) world.units[shipIndex] = ship.copy(isSelected = true)
-            showStatus("\${passengers.size} نیرو در ساحل پیاده شدند.", 3f)
+            showStatus("${passengers.size} نیرو در ساحل پیاده شدند.", 3f)
             spawnParticles(shore.first + 0.5f, shore.second + 0.5f, 10, ParticleKind.DUST, Color.rgb(205, 185, 145))
             onSoundEvent?.invoke(SoundEvent.UI_CLICK)
             return
@@ -657,7 +657,7 @@ class GameSimulation(
                         )
                     }
                     val rejected = selectedLandUnits.size - toBoard.size
-                    showStatus("\${toBoard.size} نیرو به‌سمت کشتی حرکت کردند.\${if (rejected > 0) " ظرفیت باقی‌مانده کافی نیست." else ""}", 3f)
+                    showStatus("${toBoard.size} نیرو به‌سمت کشتی حرکت کردند.${if (rejected > 0) " ظرفیت باقی‌مانده کافی نیست." else ""}", 3f)
                 }
                 selectedBuildingId = -1
                 return
