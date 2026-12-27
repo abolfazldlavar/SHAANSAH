@@ -116,22 +116,22 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = Sky.new()
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.72, 0.79, 0.88)
-	environment.ambient_light_energy = 0.72
+	environment.ambient_light_color = Color(0.58, 0.66, 0.72)
+	environment.ambient_light_energy = 0.52
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_env.environment = environment
 	add_child(world_env)
 	day_night_light = DirectionalLight3D.new()
 	day_night_light.rotation_degrees = Vector3(-48, -35, 0)
-	day_night_light.light_energy = 1.15
+	day_night_light.light_energy = 0.88
 	day_night_light.shadow_enabled = true
 	add_child(day_night_light)
 
 func _build_world() -> void:
 	# Expanded 180x180 island and broad surrounding water.
-	_box(self, Vector3(180, 1.0, 180), Vector3(0, -0.55, 0), Color(0.34, 0.56, 0.30))
+	_box(self, Vector3(180, 1.0, 180), Vector3(0, -0.55, 0), Color(0.25, 0.43, 0.24))
 	var water := _box(self, Vector3(260, 0.35, 260), Vector3(0, -1.2, 0), Color(0.13, 0.39, 0.59))
-	var water_material := _mat(Color(0.13, 0.39, 0.59, 0.94))
+	var water_material := _mat(Color(0.08, 0.30, 0.48, 0.94))
 	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	water.material_override = water_material
 	var castle := _add_asset(KAYKIT + "buildings/green/building_castle_green.gltf", Vector3.ZERO, 2.2)
@@ -150,7 +150,7 @@ func _build_world() -> void:
 
 func _build_river() -> void:
 	# Winding river represented by linked water segments with sandy banks.
-	var points := [Vector3(-83,-0.75,-35),Vector3(-62,-0.75,-27),Vector3(-43,-0.75,-14),Vector3(-25,-0.75,0),Vector3(-8,-0.75,17),Vector3(12,-0.75,28),Vector3(34,-0.75,34),Vector3(58,-0.75,30),Vector3(83,-0.75,18)]
+	var points := [Vector3(-83,0.10,-35),Vector3(-62,0.10,-27),Vector3(-43,0.10,-14),Vector3(-25,0.10,0),Vector3(-8,0.10,17),Vector3(12,0.10,28),Vector3(34,0.10,34),Vector3(58,0.10,30),Vector3(83,0.10,18)]
 	for i in range(points.size()-1):
 		var a: Vector3 = points[i]
 		var b: Vector3 = points[i+1]
@@ -159,9 +159,9 @@ func _build_river() -> void:
 		var angle := atan2(b.z-a.z,b.x-a.x)
 		var water := _box(self, Vector3(length+2.5,0.22,8.5), mid, Color(0.10,0.42,0.66))
 		water.rotation.y = -angle
-		var bank1 := _box(self, Vector3(length+3.0,0.28,1.4), mid+Vector3(0,-0.05,5.0), Color(0.67,0.58,0.36))
+		var bank1 := _box(self, Vector3(length+3.0,0.28,1.4), mid+Vector3(0,-0.10,5.0), Color(0.67,0.58,0.36))
 		bank1.rotation.y = -angle
-		var bank2 := _box(self, Vector3(length+3.0,0.28,1.4), mid+Vector3(0,-0.05,-5.0), Color(0.67,0.58,0.36))
+		var bank2 := _box(self, Vector3(length+3.0,0.28,1.4), mid+Vector3(0,-0.10,-5.0), Color(0.67,0.58,0.36))
 		bank2.rotation.y = -angle
 
 func _build_forest() -> void:
