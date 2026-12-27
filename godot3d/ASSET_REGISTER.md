@@ -1,14 +1,20 @@
-# SHAHANSHAH 3D Asset Register
+# 3D Asset Register
 
-| Category | Source | Current contents |
+All asset dependencies below are pinned to immutable upstream commits. Both sources are CC0 and permit commercial use; retain their attribution/license files in the checked-out submodules.
+
+| Category | Source | Status |
 |---|---|---|
-| Medieval buildings | KayKit Medieval Hexagon Pack | Castle, houses, barracks, blacksmith, market, windmill, lumbermill, archery range |
-| Modular defenses | KayKit Medieval Hexagon Pack | Walls, gates, towers, bridges, catapult structures |
-| Terrain and nature | KayKit Medieval Hexagon Pack | Hex tiles, hills, mountains, rocks, trees and clouds |
-| Humanoid characters | Vuena CC0 Mega Starter | Rigged knight, hero, wizard, pirate, princess and other characters |
-| Wildlife starter | Vuena CC0 Mega Starter | Cat, fox, owl and monster assets |
-| Farming animals | Not yet integrated | Dedicated horse, sheep, cow and pig pack still to be added |
-| Ships and boats | Not yet integrated | Dedicated watercraft models still to be added |
-| Audio | Not yet integrated | Licensed music and SFX still to be added |
+| Medieval buildings (castle, homes, lumbermill, market, windmill, barracks, blacksmith, archery range) | [KayKit Medieval Hexagon Pack](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0) | Connected as pinned submodule; referenced by the 3D scene |
+| Walls, gates, bridges, modular medieval environment | KayKit Medieval Hexagon Pack | Connected; not all pieces placed in gameplay yet |
+| Trees and nature | KayKit Medieval Hexagon Pack | Connected; current scene still uses some procedural trees |
+| Knight character starter model | [Vuena CC0 Mega Starter](https://github.com/Vuena/free-game-assets-mega-starter-cc0) | Connected; knight path referenced by the scene |
+| Farm animals (cow, sheep, pig, chicken, horse) | — | Not yet integrated |
+| Ships and boats | — | Not yet integrated |
+| Character locomotion/combat animation sets | — | Not yet integrated |
+| Sound effects and music | — | Not yet integrated |
 
-All external packs are pinned as submodules. See `README.md` and each upstream license file before redistributing assets outside this project.
+## Exact pinned revisions
+- KayKit: `84fa4e91af6a88989be7c99e0891cede11f2ca38`
+- Vuena: `a03dbe1dcfce15e6f1d704661989de087d5aa8c8`
+
+The parent repository stores Git submodule pointers, not duplicated copies of the upstream binary assets. A recursive clone fetches the actual models and their license files.

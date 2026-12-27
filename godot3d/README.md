@@ -1,23 +1,14 @@
-# SHAHANSHAH 3D — Asset Integration
+# SHAHANSHAH 3D — Godot Android build
 
-This folder is the separate Godot 4 low-poly isometric prototype. The original Kotlin Android game remains on the main branch.
+## Project
+- Engine: Godot 4.3
+- Renderer: Compatibility (mobile-friendly)
+- Art direction: professional low-poly, isometric camera
+- Android target: arm64-v8a debug APK
+- Main branch remains the existing Kotlin build; this project is isolated on `migration/godot-3d`.
 
-## Included external asset sources
-
-The project pins these repositories as Git submodules so their original files, directory structure, attribution and licenses remain intact:
-
-- **KayKit Medieval Hexagon Pack** — 200+ optimized medieval buildings, walls, bridges, hex terrain and nature props. CC0 1.0; free commercial use, no attribution required.
-  - Source: https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0
-  - Used by the prototype: green castle, homes, lumbermill, market, windmill, barracks, blacksmith and archery range.
-- **Vuena Free Game Assets Mega Starter** — CC0 GLB collection including rigged knight/hero characters, animals and props.
-  - Source: https://github.com/Vuena/free-game-assets-mega-starter-cc0
-  - Used by the prototype: rigged knight GLB; additional assets remain available for future wildlife and props.
-
-Both sources are CC0 according to their upstream repository licenses/readmes. Their original license files are preserved inside each submodule. The external repositories are pinned to specific commit IDs in the parent Git tree.
-
-## Get the complete project including asset files
-
-When cloning locally, initialize the pinned asset repositories:
+## Assets
+The KayKit Medieval Hexagon and Vuena CC0 packs are pinned Git submodules. Always clone with:
 
 ```bash
 git clone --recurse-submodules https://github.com/abolfazldlavar/SHAANSAH.git
@@ -26,18 +17,14 @@ git checkout migration/godot-3d
 git submodule update --init --recursive
 ```
 
-If the repository was already cloned:
+See [ASSET_REGISTER.md](ASSET_REGISTER.md) for asset provenance and what is not integrated yet.
 
-```bash
-git submodule update --init --recursive
-```
+## Build
+GitHub Actions workflow: `.github/workflows/godot-android-apk.yml`.
 
-Then import `godot3d/project.godot` with Godot 4.x. The prototype loads actual glTF/GLB assets from the pinned submodules and uses procedural fallback meshes if import fails.
+It installs Godot 4.3 and matching export templates, Android SDK + Java 17, imports the project, runs a headless smoke test, exports an arm64 debug APK, and uploads it as an Actions artifact. Trigger it from **Actions → Godot Android APK → Run workflow**, or push a change to this branch.
 
-## Current status
+The workflow creates a **debug APK only**. A Play Store / Myket release needs a private release keystore and signed release preset; never commit signing keys or passwords to this repository.
 
-- Real CC0 medieval building models are referenced by the prototype.
-- A rigged knight GLB is referenced by the prototype.
-- The full source asset packs are linked as submodules, not duplicated into the parent repository.
-- Animal models in the starter pack are available, but a dedicated farm-animal pack (horse, sheep, cow, pig) and production-ready animation/state integration are still required.
-- This is not yet a complete game or verified Android APK.
+## Current limitations
+This is an early 3D migration prototype, not yet a full port of the existing Kotlin game's systems. The current scene demonstrates an isometric 3D settlement, imported medieval buildings, camera controls, and sample knight units. Economy, building placement, farming, animal husbandry, ships, combat AI, saving, UI flows, audio, and complete character animation still need implementation and in-engine verification.
