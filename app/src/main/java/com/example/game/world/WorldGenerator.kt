@@ -49,7 +49,7 @@ class GeneratedWorld(
 }
 
 object WorldGenerator {
-    const val WORLD_SIZE = 96
+    const val WORLD_SIZE = 160
     const val CHUNK_SIZE = 16 // 6x6 = 36 chunks
 
     fun generate(era: HistoricalEra, seed: Long = System.currentTimeMillis()): GeneratedWorld {
@@ -81,7 +81,7 @@ object WorldGenerator {
                     // Fertile green player valley (SW)
                     hypot(x - 20f, y - 74f) < 22f -> TileType.GRASS
                     // Enemy highland plains (NE)
-                    hypot(x - 76f, y - 20f) < 18f -> TileType.PLAINS
+                    hypot(x - 138f, y - 24f) < 23f -> TileType.PLAINS
                     // Lush forests
                     n1 > 0.25 && n2 > -0.15 -> TileType.FOREST_GROUND
                     n1 > -0.15 -> TileType.GRASS
@@ -113,9 +113,31 @@ object WorldGenerator {
             }
         }
 
-        // 3. Desert Oasis lake in SE
-        val ox = 69
-        val oy = 74
+        // 3. Archipelago: three broad islands surrounded by navigable deep-water channels.
+        // Each island has a varied interior biome and a clear coastal ring for future naval routes.
+        val islandSeeds = listOf(132 to 58, 126 to 111, 73 to 137)
+        islandSeeds.forEachIndexed { islandIndex, (ix, iy) ->
+            for (y in (iy - 17).coerceAtLeast(3)..(iy + 17).coerceAtMost(WORLD_SIZE - 4)) {
+                for (x in (ix - 19).coerceAtLeast(3)..(ix + 19).coerceAtMost(WORLD_SIZE - 4)) {
+                    val d = hypot((x - ix).toFloat() / 1.12f, (y - iy).toFloat())
+                    val idx = y * WORLD_SIZE + x
+                    if (d < 12.5f) {
+                        tiles[idx] = when {
+                            d > 9.5f -> TileType.SAND_DUNE
+                            islandIndex == 1 && (x + y) % 7 == 0 -> TileType.FOREST_GROUND
+                            islandIndex == 2 && d < 4f -> TileType.OASIS_GRASS
+                            else -> TileType.GRASS
+                        }
+                    } else if (d < 17f) {
+                        tiles[idx] = if (d > 14.5f) TileType.DEEP_WATER else TileType.WATER
+                    }
+                }
+            }
+        }
+
+        // 4. Desert Oasis lake in SE
+        val ox = 119
+        val oy = 128
         for (y in oy - 6..oy + 6) {
             for (x in ox - 7..ox + 7) {
                 val d = hypot((x - ox).toFloat(), (y - oy).toFloat())
@@ -127,8 +149,8 @@ object WorldGenerator {
             }
         }
 
-        // 4. Carve Royal Road (جاده شاهی) linking player estate, center ford, and enemy fort
-        val roadPoints = listOf(22 to 73, 35 to 60, 48 to 50, 62 to 36, 75 to 22)
+        // 5. Carve Royal Road (جاده شاهی) linking player estate, center ford, and enemy fort
+        val roadPoints = listOf(22 to 73, 46 to 65, 75 to 54, 105 to 40, 137 to 24)
         for (i in 0 until roadPoints.size - 1) {
             var x = roadPoints[i].first
             var y = roadPoints[i].second
@@ -148,12 +170,12 @@ object WorldGenerator {
 
         // Clear flat buildable area around player start (18, 72) and enemy fort (74, 18)
         clearFlatArea(tiles, 20, 74, 11, TileType.GRASS)
-        clearFlatArea(tiles, 76, 20, 11, TileType.PLAINS)
+        clearFlatArea(tiles, 138, 24, 12, TileType.PLAINS)
 
         val nodes = mutableListOf<ResourceNode>()
         var nodeId = 1
 
-        // 5. Place guaranteed starter resources close to player base so economy kicks off fast
+        // 6. Place guaranteed starter resources close to player base so economy kicks off fast
         val starterWood = listOf(11 to 68, 12 to 69, 13 to 68, 11 to 71, 12 to 72, 10 to 74, 12 to 78, 13 to 79)
         starterWood.forEach { (x, y) ->
             nodes.add(ResourceNode(nodeId++, ResourceType.WOOD, x, y, 220, 220, rng.nextInt(2)))
@@ -175,7 +197,7 @@ object WorldGenerator {
         val occupied = nodes.map { it.tileX to it.tileY }.toMutableSet()
         for (y in 4 until WORLD_SIZE - 4) {
             for (x in 4 until WORLD_SIZE - 4) {
-                if (hypot(x - 20f, y - 74f) < 11f || hypot(x - 76f, y - 20f) < 11f) continue
+                if (hypot(x - 20f, y - 74f) < 11f || hypot(x - 138f, y - 24f) < 12f) continue
                 val t = tiles[y * WORLD_SIZE + x]
                 if ((x to y) in occupied) continue
                 when (t) {
@@ -202,18 +224,20 @@ object WorldGenerator {
             }
         }
 
-        // 6. Ancient neutral villages across open world (capturable!)
+        // 7. Ancient neutral villages across open world (capturable!)
         val villages = mutableListOf(
             NeutralVillage(1, "شوش باستان", 32, 34, Faction.NEUTRAL),
             NeutralVillage(2, "واحه ری", 67, 70, Faction.NEUTRAL),
-            NeutralVillage(3, "دهکده اکباتان", 56, 56, Faction.NEUTRAL)
+            NeutralVillage(3, "دهکده اکباتان", 56, 56, Faction.NEUTRAL),
+            NeutralVillage(4, "بندر پارس", 132, 58, Faction.NEUTRAL),
+            NeutralVillage(5, "جزیره مروارید", 126, 111, Faction.NEUTRAL)
         )
         villages.forEach { v ->
             clearFlatArea(tiles, v.tileX + 1, v.tileY + 1, 3, TileType.PLAINS)
             nodes.removeAll { hypot((it.tileX - v.tileX).toFloat(), (it.tileY - v.tileY).toFloat()) < 3.5f }
         }
 
-        // 7. Player starting royal estate
+        // 8. Player starting royal estate
         val buildings = mutableListOf<Building>()
         var bid = 1
         buildings.add(Building(bid++, BuildingType.PALACE, Faction.PLAYER, 18, 72, BuildingType.PALACE.maxHp.toFloat(), BuildingType.PALACE.maxHp.toFloat(), 1, 1f, era = era))
@@ -222,7 +246,7 @@ object WorldGenerator {
         buildings.add(Building(bid++, BuildingType.FARM, Faction.PLAYER, 22, 71, BuildingType.FARM.maxHp.toFloat(), BuildingType.FARM.maxHp.toFloat(), 1, 1f, era = era))
         buildings.add(Building(bid++, BuildingType.WATCHTOWER, Faction.PLAYER, 24, 68, BuildingType.WATCHTOWER.maxHp.toFloat(), BuildingType.WATCHTOWER.maxHp.toFloat(), 1, 1f, era = era))
 
-        // 8. Enemy rival citadel (opposite era style for visual contrast!)
+        // 9. Enemy rival citadel (opposite era style for visual contrast!)
         val enemyEra = when (era) {
             HistoricalEra.ACHAEMENID -> HistoricalEra.SASSANID
             HistoricalEra.SASSANID -> HistoricalEra.PARTHIAN
@@ -230,14 +254,14 @@ object WorldGenerator {
             HistoricalEra.MEDIAN -> HistoricalEra.ELAMITE
             HistoricalEra.ELAMITE -> HistoricalEra.ACHAEMENID
         }
-        buildings.add(Building(bid++, BuildingType.PALACE, Faction.ENEMY, 75, 17, 1300f, 1300f, 1, 1f, era = enemyEra))
-        buildings.add(Building(bid++, BuildingType.BARRACKS, Faction.ENEMY, 71, 20, 440f, 440f, 1, 1f, era = enemyEra))
-        buildings.add(Building(bid++, BuildingType.WATCHTOWER, Faction.ENEMY, 69, 24, 400f, 400f, 1, 1f, era = enemyEra))
-        buildings.add(Building(bid++, BuildingType.WATCHTOWER, Faction.ENEMY, 78, 25, 400f, 400f, 1, 1f, era = enemyEra))
+        buildings.add(Building(bid++, BuildingType.PALACE, Faction.ENEMY, 137, 21, 1300f, 1300f, 1, 1f, era = enemyEra))
+        buildings.add(Building(bid++, BuildingType.BARRACKS, Faction.ENEMY, 133, 25, 440f, 440f, 1, 1f, era = enemyEra))
+        buildings.add(Building(bid++, BuildingType.WATCHTOWER, Faction.ENEMY, 130, 29, 400f, 400f, 1, 1f, era = enemyEra))
+        buildings.add(Building(bid++, BuildingType.WATCHTOWER, Faction.ENEMY, 145, 30, 400f, 400f, 1, 1f, era = enemyEra))
         // Enemy forward camp guarding the mid-map road
-        buildings.add(Building(bid++, BuildingType.WATCHTOWER, Faction.ENEMY, 58, 36, 360f, 360f, 1, 1f, era = enemyEra))
+        buildings.add(Building(bid++, BuildingType.WATCHTOWER, Faction.ENEMY, 105, 42, 360f, 360f, 1, 1f, era = enemyEra))
 
-        // 9. Starting units
+        // 10. Starting units
         val units = mutableListOf<Unit>()
         var uid = 1
         // 3 Player workers ready to auto-gather
@@ -250,13 +274,13 @@ object WorldGenerator {
         units.add(Unit(uid++, UnitType.ARMORED, Faction.PLAYER, 24.5f, 70.6f, 230f, 230f, era = era, order = OrderType.DEFEND, targetX = 24.5f, targetY = 70.6f))
 
         // Enemy defenders
-        units.add(Unit(uid++, UnitType.SWORDSMAN, Faction.ENEMY, 72.5f, 23.5f, 105f, 105f, era = enemyEra, order = OrderType.DEFEND, targetX = 72.5f, targetY = 23.5f))
-        units.add(Unit(uid++, UnitType.SPEARMAN, Faction.ENEMY, 74.0f, 24.5f, 95f, 95f, era = enemyEra, order = OrderType.DEFEND, targetX = 74.0f, targetY = 24.5f))
-        units.add(Unit(uid++, UnitType.ARCHER, Faction.ENEMY, 70.5f, 23.0f, 75f, 75f, era = enemyEra, order = OrderType.DEFEND, targetX = 70.5f, targetY = 23.0f))
-        units.add(Unit(uid++, UnitType.SWORDSMAN, Faction.ENEMY, 59.0f, 38.0f, 100f, 100f, era = enemyEra, order = OrderType.DEFEND, targetX = 59.0f, targetY = 38.0f))
-        units.add(Unit(uid++, UnitType.ARCHER, Faction.ENEMY, 57.5f, 37.5f, 70f, 70f, era = enemyEra, order = OrderType.DEFEND, targetX = 57.5f, targetY = 37.5f))
+        units.add(Unit(uid++, UnitType.SWORDSMAN, Faction.ENEMY, 134.5f, 27.5f, 105f, 105f, era = enemyEra, order = OrderType.DEFEND, targetX = 134.5f, targetY = 27.5f))
+        units.add(Unit(uid++, UnitType.SPEARMAN, Faction.ENEMY, 136.0f, 28.5f, 95f, 95f, era = enemyEra, order = OrderType.DEFEND, targetX = 136.0f, targetY = 28.5f))
+        units.add(Unit(uid++, UnitType.ARCHER, Faction.ENEMY, 132.5f, 27.0f, 75f, 75f, era = enemyEra, order = OrderType.DEFEND, targetX = 132.5f, targetY = 27.0f))
+        units.add(Unit(uid++, UnitType.SWORDSMAN, Faction.ENEMY, 106.0f, 44.0f, 100f, 100f, era = enemyEra, order = OrderType.DEFEND, targetX = 106.0f, targetY = 44.0f))
+        units.add(Unit(uid++, UnitType.ARCHER, Faction.ENEMY, 104.5f, 43.5f, 70f, 70f, era = enemyEra, order = OrderType.DEFEND, targetX = 104.5f, targetY = 43.5f))
 
-        // 10. Peaceful wild animals roaming the open world
+        // 11. Peaceful wild animals roaming the open world
         val animals = mutableListOf<WildAnimal>()
         for (i in 1..14) {
             val ax = rng.nextInt(10, WORLD_SIZE - 10).toFloat()
