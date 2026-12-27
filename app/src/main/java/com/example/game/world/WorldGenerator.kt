@@ -141,7 +141,7 @@ object WorldGenerator {
                 if (x in 0 until WORLD_SIZE) tiles[y * WORLD_SIZE + x] = if (x in 112..114) TileType.DEEP_WATER else TileType.WATER
             }
         }
-        for (y in 134..140) for (x in 73..116) {
+        for (y in 132..140) for (x in 73..116) {
             if (x in 0 until WORLD_SIZE && y in 0 until WORLD_SIZE) {
                 tiles[y * WORLD_SIZE + x] = if (y in 136..138) TileType.DEEP_WATER else TileType.WATER
             }
