@@ -1485,7 +1485,7 @@ func _begin_building_placement() -> void:
 func _build_selection_controls() -> void:
 	var panel := PanelContainer.new()
 	panel.position = Vector2(12, 166)
-	panel.custom_minimum_size = Vector2(392, 58)
+	panel.custom_minimum_size = Vector2(420, 58)
 	panel.add_theme_stylebox_override("panel", _fantasy_dock_style())
 	main_layer.add_child(panel)
 	var row := HBoxContainer.new()
@@ -1629,7 +1629,6 @@ func _pick_unit_at(screen_position: Vector2) -> Node3D:
 	# nearest visible friendly soldier in screen space, using a generous radius.
 	var best_unit: Node3D = null
 	var best_distance := 54.0
-	var best_depth := INF
 	for unit in unit_nodes:
 		if not is_instance_valid(unit) or not unit.visible:
 			continue
@@ -1640,10 +1639,8 @@ func _pick_unit_at(screen_position: Vector2) -> Node3D:
 			continue
 		var projected := camera.unproject_position(anchor)
 		var screen_distance := projected.distance_to(screen_position)
-		var depth := camera.global_position.distance_to(anchor)
-		if screen_distance <= best_distance and depth < best_depth + 0.01:
+		if screen_distance < best_distance:
 			best_distance = screen_distance
-			best_depth = depth
 			best_unit = unit
 	return best_unit
 
