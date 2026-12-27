@@ -52,6 +52,10 @@ def main():
         output_path = os.path.join(args.output_dir, output_name)
         try:
             bpy.ops.wm.read_factory_settings(use_empty=True)
+            try:
+                bpy.ops.preferences.addon_enable(module="io_scene_gltf2")
+            except Exception:
+                pass
             if not import_model(source):
                 failures.append({"source": relative, "reason": "No mesh objects imported"})
                 continue
