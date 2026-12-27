@@ -67,8 +67,7 @@ func _find_external_asset_path(keyword: String) -> String:
 			return asset_path
 	return ""
 
-func _add_external_pixel_prop(keyword: String, position: Vector3, scale_value: float, parent: Node = null) -> Sprite3D:
-	var asset_path := _find_external_asset_path(keyword)
+func _add_external_pixel_asset(asset_path: String, position: Vector3, scale_value: float, parent: Node = null) -> Sprite3D:
 	if asset_path.is_empty():
 		return null
 	var sprite := PixelSpriteLibrary.create_static_sprite(asset_path.get_file().get_basename())
@@ -80,6 +79,9 @@ func _add_external_pixel_prop(keyword: String, position: Vector3, scale_value: f
 	sprite.scale = Vector3.ONE * scale_value
 	target_parent.add_child(sprite)
 	return sprite
+
+func _add_external_pixel_prop(keyword: String, position: Vector3, scale_value: float, parent: Node = null) -> Sprite3D:
+	return _add_external_pixel_asset(_find_external_asset_path(keyword),position,scale_value,parent)
 
 func get_external_scene(keyword: String) -> PackedScene:
 	var asset_path := _find_external_asset_path(keyword)
@@ -581,19 +583,20 @@ func _build_biome_flora() -> void:
 	biome_counts["marsh_reeds"] = reed_count
 
 func _build_external_nature_variants() -> void:
-	var tree_path := _find_external_asset_path("pine")
-	if tree_path.is_empty():
-		tree_path = _find_external_asset_path("tree")
-	if tree_path.is_empty():
+	var tree_paths: Array[String] = []
+	for asset_path in external_asset_paths:
+		var file_name := asset_path.get_file().to_lower()
+		if any([file_name.contains("tree"),file_name.contains("pine"),file_name.contains("birch"),file_name.contains("maple"),file_name.contains("palm")]):
+			tree_paths.append(asset_path)
+	if tree_paths.is_empty():
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WORLD_SEED + 515
-	var sprite_stem := tree_path.get_file().get_basename()
-	var sample_sprite := PixelSpriteLibrary.create_static_sprite(sprite_stem)
-	if sample_sprite != null:
-		sample_sprite.free()
+	var sample := PixelSpriteLibrary.create_static_sprite(tree_paths[0].get_file().get_basename())
+	if sample != null:
+		sample.free()
 		var count := 0
-		for i in range(110):
+		for i in range(120):
 			var x := rng.randf_range(-100.0,100.0)
 			var z := rng.randf_range(-100.0,100.0)
 			var forest_zone := (x < -22.0 and z < 28.0) or (x > 42.0 and z < -8.0)
@@ -604,9 +607,10 @@ func _build_external_nature_variants() -> void:
 			var h := get_height_at(x,z)
 			if h < SEA_LEVEL + 1.0 or h > 10.0:
 				continue
-			var scale_value := rng.randf_range(0.75,1.1)
-			_add_external_pixel_prop("pine" if "pine" in tree_path.to_lower() else "tree",Vector3(x,h,z),scale_value)
-			count += 1
+			var chosen_path := tree_paths[rng.randi_range(0,tree_paths.size()-1)]
+			var scale_value := rng.randf_range(0.72,1.08)
+			if _add_external_pixel_asset(chosen_path,Vector3(x,h,z),scale_value) != null:
+				count += 1
 		biome_counts["external_pixel_trees"] = count
 		return
 	var tree_mesh := _find_external_mesh("pine")
