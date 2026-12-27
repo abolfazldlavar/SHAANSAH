@@ -616,6 +616,7 @@ class SpriteSheetBank {
             UnitType.WAR_ELEPHANT -> 28
             UnitType.CHARIOT -> 24
             UnitType.CAVALRY -> 28
+            UnitType.TRANSPORT_SHIP -> 28
             else -> 16
         }
         val (bmp, c) = newPixelBitmap(size, size)
@@ -771,6 +772,15 @@ class SpriteSheetBank {
                 px(c, p, 4, 1, 1, 9, trimGold)
                 px(c, p, 1, 1, 3, 4, mainColor)
             }
+        // Fine silhouette accents for human NPCs: face, eyes, belt, sleeve and boot highlights.
+        if (type == UnitType.WORKER || type == UnitType.SWORDSMAN || type == UnitType.SPEARMAN ||
+            type == UnitType.ARCHER || type == UnitType.ARMORED) {
+            px(c,p,6,5,4,1,0xFF3B2A20.toInt())
+            dot(c,p,7,4,0xFF211914.toInt()); dot(c,p,9,4,0xFF211914.toInt())
+            px(c,p,6,11,5,1,trimGold)
+            px(c,p,5,13,2,2,0xFF35251B.toInt()); px(c,p,9,13,2,2,0xFF35251B.toInt())
+            px(c,p,5,7,1,3,0xFFE2C9A6.toInt()); px(c,p,10,7,1,3,0xFFE2C9A6.toInt())
+        }
         }
         return bmp
     }
