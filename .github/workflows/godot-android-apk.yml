@@ -58,12 +58,12 @@ jobs:
               return 0
             fi
             rm -f "$tmp"
-            if timeout 100s curl --fail --location --connect-timeout 15 --max-time 90 --retry 2 --retry-all-errors "$url" -o "$tmp" && [ -s "$tmp" ] && [ "$(stat -c%s "$tmp")" -gt 10000 ]; then
+            if timeout 65s curl --fail --location --connect-timeout 15 --max-time 60 --retry 0 "$url" -o "$tmp" && [ -s "$tmp" ] && [ "$(stat -c%s "$tmp")" -gt 10000 ]; then
               mv "$tmp" "$destination"
               echo "Wildlife model ready: $destination"
             else
               rm -f "$tmp"
-              echo "::warning::Wildlife model unavailable; game fallback will be used for $destination"
+              echo "::warning::Required wildlife model unavailable; asset validation will flag the missing species: $destination"
             fi
           }
           download_model "https://gobkit.com/freebies/animal006/Fox.glb" godot3d/assets/wildlife/fox.glb
@@ -137,7 +137,7 @@ jobs:
                 return 0
               fi
               echo "Google Drive attempt $attempt/2: $destination"
-              timeout 5m python3 -m gdown --remaining-ok --folder "$url" -O "$destination" || echo "::warning::Drive download attempt $attempt timed out or was partial"
+              timeout 90s python3 -m gdown --remaining-ok --folder "$url" -O "$destination" || echo "::warning::Drive download attempt $attempt timed out or was partial"
               file_count="$(find "$destination" -type f | wc -l)"
               echo "Files currently available in $destination: $file_count"
               [ "$file_count" -ge "$minimum_files" ] && return 0
@@ -192,13 +192,13 @@ jobs:
           download_optional_zip "https://kenney.nl/media/pages/assets/music-jingles/f37e530b9e-1677590399/kenney_music-jingles.zip" godot3d/assets/audio/source/music-jingles.zip
 
           if [ ! -s godot3d/assets/audio/music/medieval_exploration.mp3 ]; then
-            timeout 100s curl --fail --location --connect-timeout 15 --max-time 90 --retry 1 --retry-all-errors "https://bit.ly/3cm9b82" -o /tmp/medieval_exploration.mp3 || true
+            timeout 50s curl --fail --location --connect-timeout 15 --max-time 45 --retry 0 "https://bit.ly/3cm9b82" -o /tmp/medieval_exploration.mp3 || true
             if [ -s /tmp/medieval_exploration.mp3 ] && file /tmp/medieval_exploration.mp3 2>/dev/null | grep -Eqi "MPEG|audio"; then
               cp /tmp/medieval_exploration.mp3 godot3d/assets/audio/music/medieval_exploration.mp3
             fi
           fi
           if [ ! -s godot3d/assets/audio/music/battlefield_ambience.mp3 ]; then
-            timeout 100s curl --fail --location --connect-timeout 15 --max-time 90 --retry 1 --retry-all-errors "https://sfxmint.com/dl/battlefield-ambience-02.mp3" -o /tmp/battlefield_ambience.mp3 || true
+            timeout 50s curl --fail --location --connect-timeout 15 --max-time 45 --retry 0 "https://sfxmint.com/dl/battlefield-ambience-02.mp3" -o /tmp/battlefield_ambience.mp3 || true
             if [ -s /tmp/battlefield_ambience.mp3 ] && file /tmp/battlefield_ambience.mp3 2>/dev/null | grep -Eqi "MPEG|audio"; then
               cp /tmp/battlefield_ambience.mp3 godot3d/assets/audio/music/battlefield_ambience.mp3
             fi
