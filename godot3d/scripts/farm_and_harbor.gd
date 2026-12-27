@@ -47,8 +47,8 @@ func _cube(parent: Node3D, pos: Vector3, size: Vector3, color: Color) -> MeshIns
 
 func _sphere(parent: Node3D, pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 	var shape := SphereMesh.new()
-	shape.radial_segments = 8
-	shape.rings = 5
+	shape.radial_segments = 16
+	shape.rings = 10
 	return _mesh(parent, shape, pos, size, color)
 
 func _spawn_farm() -> void:
@@ -83,8 +83,32 @@ func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_
 		head_pos = Vector3(0.57, 1.35, -0.02) * size_value
 	if kind == "مرغ":
 		head_pos = Vector3(0.28, 1.0, -0.02) * size_value
-	_sphere(root, head_pos, Vector3(0.30, 0.30, 0.29) * size_value, coat)
-	_sphere(root, head_pos + Vector3(0.12, -0.12, -0.12) * size_value, Vector3(0.11, 0.08, 0.10) * size_value, accent)
+	var head_size := Vector3(0.30, 0.30, 0.29)
+	if kind == "اسب":
+		head_size = Vector3(0.27, 0.34, 0.25)
+	elif kind == "خوک":
+		head_size = Vector3(0.34, 0.30, 0.31)
+	elif kind == "مرغ":
+		head_size = Vector3(0.23, 0.24, 0.22)
+	_sphere(root, head_pos, head_size * size_value, coat)
+	# Face details: muzzle, paired eyes and ears give each animal a readable silhouette.
+	var muzzle_color := accent
+	if kind == "گاو":
+		muzzle_color = Color(0.72, 0.48, 0.43)
+	elif kind == "خوک":
+		muzzle_color = Color(0.94, 0.57, 0.58)
+	_sphere(root, head_pos + Vector3(0.18, -0.12, 0) * size_value, Vector3(0.18, 0.13, 0.22) * size_value, muzzle_color)
+	for side in [-1.0, 1.0]:
+		_sphere(root, head_pos + Vector3(0.08, 0.07, side * 0.135) * size_value, Vector3(0.045, 0.05, 0.035) * size_value, Color(0.08, 0.07, 0.06))
+		var ear_color := accent if kind != "گوسفند" else coat
+		_sphere(root, head_pos + Vector3(-0.02, 0.20, side * 0.19) * size_value, Vector3(0.10, 0.17, 0.07) * size_value, ear_color)
+	if kind == "اسب":
+		_cube(root, head_pos + Vector3(-0.17, 0.18, 0) * size_value, Vector3(0.32, 0.16, 0.34) * size_value, accent)
+	if kind == "خوک":
+		_sphere(root, head_pos + Vector3(0.30, -0.10, 0) * size_value, Vector3(0.055, 0.07, 0.13) * size_value, Color(0.56, 0.25, 0.25))
+	if kind == "گاو":
+		for side in [-1.0, 1.0]:
+			_sphere(root, head_pos + Vector3(-0.02, 0.28, side * 0.12) * size_value, Vector3(0.06, 0.16, 0.06) * size_value, Color(0.90, 0.83, 0.63))
 
 	if kind == "گاو":
 		_sphere(root, Vector3(-0.15, 0.94, 0.40) * size_value, Vector3(0.28, 0.25, 0.05) * size_value, accent)
