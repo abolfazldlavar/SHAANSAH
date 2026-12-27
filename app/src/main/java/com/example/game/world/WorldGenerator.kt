@@ -223,7 +223,13 @@ object WorldGenerator {
         buildings.add(Building(bid++, BuildingType.WATCHTOWER, Faction.PLAYER, 24, 68, BuildingType.WATCHTOWER.maxHp.toFloat(), BuildingType.WATCHTOWER.maxHp.toFloat(), 1, 1f, era = era))
 
         // 8. Enemy rival citadel (opposite era style for visual contrast!)
-        val enemyEra = if (era == HistoricalEra.ACHAEMENID) HistoricalEra.SASSANID else HistoricalEra.ACHAEMENID
+        val enemyEra = when (era) {
+            HistoricalEra.ACHAEMENID -> HistoricalEra.SASSANID
+            HistoricalEra.SASSANID -> HistoricalEra.PARTHIAN
+            HistoricalEra.PARTHIAN -> HistoricalEra.MEDIAN
+            HistoricalEra.MEDIAN -> HistoricalEra.ELAMITE
+            HistoricalEra.ELAMITE -> HistoricalEra.ACHAEMENID
+        }
         buildings.add(Building(bid++, BuildingType.PALACE, Faction.ENEMY, 75, 17, 1300f, 1300f, 1, 1f, era = enemyEra))
         buildings.add(Building(bid++, BuildingType.BARRACKS, Faction.ENEMY, 71, 20, 440f, 440f, 1, 1f, era = enemyEra))
         buildings.add(Building(bid++, BuildingType.WATCHTOWER, Faction.ENEMY, 69, 24, 400f, 400f, 1, 1f, era = enemyEra))
