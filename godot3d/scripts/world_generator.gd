@@ -296,8 +296,8 @@ func _build_navigation_graph() -> void:
 	navigation_grid = AStar3D.new()
 	for gx in range(NAV_GRID_COUNT):
 		for gz in range(NAV_GRID_COUNT):
-			var x := -WORLD_HALF + float(gx) * NAV_GRID_STEP
-			var z := -WORLD_HALF + float(gz) * NAV_GRID_STEP
+			var x := -HALF_SIZE + float(gx) * NAV_GRID_STEP
+			var z := -HALF_SIZE + float(gz) * NAV_GRID_STEP
 			var height := get_height_at(x,z)
 			var bridge_zone := Vector2(x-4.0,z-9.0).length() <= 7.0
 			if height <= SEA_LEVEL + 0.55 and not bridge_zone:
@@ -332,8 +332,8 @@ func _build_navigation_graph() -> void:
 func _nearest_navigation_point(position: Vector3) -> int:
 	if navigation_grid == null:
 		return -1
-	var gx := clampi(roundi((position.x + WORLD_HALF) / NAV_GRID_STEP),0,NAV_GRID_COUNT-1)
-	var gz := clampi(roundi((position.z + WORLD_HALF) / NAV_GRID_STEP),0,NAV_GRID_COUNT-1)
+	var gx := clampi(roundi((position.x + HALF_SIZE) / NAV_GRID_STEP),0,NAV_GRID_COUNT-1)
+	var gz := clampi(roundi((position.z + HALF_SIZE) / NAV_GRID_STEP),0,NAV_GRID_COUNT-1)
 	var best_id := -1
 	var best_distance := 1.0e20
 	for radius in range(0,7):
