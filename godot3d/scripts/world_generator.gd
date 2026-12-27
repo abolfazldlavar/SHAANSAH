@@ -293,8 +293,11 @@ func _build_navigation_graph() -> void:
 			var x := -WORLD_HALF + float(gx) * NAV_GRID_STEP
 			var z := -WORLD_HALF + float(gz) * NAV_GRID_STEP
 			var height := get_height_at(x,z)
-			if height <= SEA_LEVEL + 0.55:
+			var bridge_zone := Vector2(x-4.0,z-9.0).length() <= 7.0
+			if height <= SEA_LEVEL + 0.55 and not bridge_zone:
 				continue
+			if bridge_zone:
+				height += 1.0
 			var slope_x := absf(get_height_at(x+2.0,z)-get_height_at(x-2.0,z))
 			var slope_z := absf(get_height_at(x,z+2.0)-get_height_at(x,z-2.0))
 			if maxf(slope_x,slope_z) > 5.2:

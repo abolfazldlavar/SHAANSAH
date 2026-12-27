@@ -114,7 +114,7 @@ func _process(delta: float) -> void:
 		var target := _get_navigation_target(unit,final_target)
 		var to_target := target - unit.position
 		to_target.y = 0.0
-		if unit.position.distance_to(final_target) < 0.8:
+		if Vector2(unit.position.x-final_target.x,unit.position.z-final_target.z).length() < 0.8:
 			if bool(unit.get_meta("manual_order", false)) or (bool(unit.get_meta("is_soldier", false)) and str(unit.get_meta("army_order", "")) in ["آرایش خطی", "آرایش دفاعی", "تجمع نیروها"]):
 				unit_targets[i] = unit.position
 			elif not bool(unit.get_meta("routine_waiting", false)):
@@ -132,6 +132,20 @@ func _process(delta: float) -> void:
 		var moving := to_target.length() > 0.12
 		if moving:
 			var direction := to_target.normalized()
+			var separation := Vector3.ZERO
+			for other_index in range(unit_nodes.size()):
+				if other_index == i:
+					continue
+				var other := unit_nodes[other_index]
+				if not is_instance_valid(other) or bool(other.get_meta("dead",false)):
+					continue
+				var away := unit.position - other.position
+				away.y = 0.0
+				var distance := away.length()
+				if distance > 0.01 and distance < 1.35:
+					separation += away.normalized() * (1.35-distance)
+			if separation.length() > 0.01:
+				direction = (direction + separation.normalized() * 0.55).normalized()
 			unit.position += direction * unit_speeds[i] * delta
 			unit.rotation.y = lerp_angle(unit.rotation.y, atan2(direction.x, direction.z), minf(delta * 5.0, 1.0))
 		var phase := world_time * (7.0 if moving else 2.0) + float(i) * 1.4
@@ -163,7 +177,8 @@ func _get_navigation_target(unit: Node3D, destination: Vector3) -> Vector3:
 	var path: PackedVector3Array = unit.get_meta("navigation_path",PackedVector3Array())
 	var path_index := int(unit.get_meta("navigation_index",0))
 	if path.is_empty() or not unit.has_meta("navigation_target") or cached_target.distance_to(destination) > 2.0:
-		path = world_generator.call("find_path",unit.position,destination)
+		var path_result: Variant = world_generator.call("find_path",unit.position,destination)
+		path = path_result as PackedVector3Array
 		path_index = 0
 		unit.set_meta("navigation_target",destination)
 	while path_index < path.size() and unit.position.distance_to(path[path_index]) < 1.5:
