@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -121,6 +122,51 @@ fun EraSelectScreen(
             accent = TurquoiseLight,
             onChoose = { onSelectEra(HistoricalEra.SASSANID) },
             testTag = "select_era_sassanid"
+        )
+
+        Spacer(Modifier.height(16.dp))
+        EraCard(
+            era = HistoricalEra.PARTHIAN,
+            imageRes = R.drawable.img_era_parthian_1798312735686,
+            highlights = listOf(
+                "پایتخت صددروازه و دژهای کاروانی",
+                "سواره‌نظام تندرو و تیراندازی از پشت اسب",
+                "یورش سریع و عقب‌نشینی تاکتیکی",
+                "اسب و چوب بیشتر برای گسترش سواره‌نظام"
+            ),
+            accent = Color(0xFFE06055),
+            onChoose = { onSelectEra(HistoricalEra.PARTHIAN) },
+            testTag = "select_era_parthian"
+        )
+
+        Spacer(Modifier.height(16.dp))
+        EraCard(
+            era = HistoricalEra.MEDIAN,
+            imageRes = R.drawable.img_era_median_1798312735998,
+            highlights = listOf(
+                "دژ کوهستانی هگمتانه",
+                "نیزه‌داران مقاوم و نگهبانان سنگین",
+                "زمین‌های مرتفع و مسیرهای دفاعی",
+                "سنگ بیشتر برای استحکامات آغازین"
+            ),
+            accent = Color(0xFF34D399),
+            onChoose = { onSelectEra(HistoricalEra.MEDIAN) },
+            testTag = "select_era_median"
+        )
+
+        Spacer(Modifier.height(16.dp))
+        EraCard(
+            era = HistoricalEra.ELAMITE,
+            imageRes = R.drawable.img_era_elamite_1798312735530,
+            highlights = listOf(
+                "زیگورات چغازنبیل و شهر کهن شوش",
+                "کمانداران آموزش‌دیده و نگهبانان معابد",
+                "تجارت منابع و توسعه شهر",
+                "اقتصاد آغازین متعادل برای ساخت‌وساز"
+            ),
+            accent = Color(0xFFF59E0B),
+            onChoose = { onSelectEra(HistoricalEra.ELAMITE) },
+            testTag = "select_era_elamite"
         )
     }
 }
