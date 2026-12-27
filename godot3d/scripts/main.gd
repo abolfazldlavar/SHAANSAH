@@ -687,7 +687,8 @@ func _catalog_items(tab: String) -> Array:
 				{"name":"پایان سفر و بازگشت","detail":"خاتمه سفر اکتشافی","cost":"اقدام فوری"},
 				{"name":"خوردن جیره","detail":"افزایش سطح گرسنگی","cost":"یک غذا"},
 				{"name":"نوشیدن آب","detail":"افزایش سطح تشنگی","cost":"یک آب"},
-				{"name":"استراحت در اردوگاه","detail":"بازیابی توان، سلامت و گرما","cost":"چادر یا کیت آتش"},
+				{"name":"برپایی اردوگاه","detail":"ساخت سرپناه و آتش در محل گروه","cost":"چادر یا کیت آتش"},
+				{"name":"استراحت در اردوگاه","detail":"بازیابی توان، سلامت و گرما","cost":"ابتدا اردوگاه برپا کن"},
 				{"name":"درمان زخم","detail":"بازیابی سلامت","cost":"یک بانداژ"},
 				{"name":"برداشت چوب از طبیعت","detail":"جمع‌آوری مواد ساخت از محیط","cost":"محدوده جنگلی"},
 				{"name":"استخراج سنگ از طبیعت","detail":"استخراج سنگ از زمین","cost":"محدوده کوهستانی"},
@@ -1733,6 +1734,48 @@ func _start_world_encounter(site_index: int) -> void:
 	if survival_campaign != null:
 		survival_campaign.story_event.emit(combat_message)
 
+func _deploy_expedition_camp() -> Dictionary:
+	var party_position := Vector3.ZERO
+	var party_count := 0
+	for unit in selected_units:
+		if is_instance_valid(unit):
+			party_position += unit.global_position
+			party_count += 1
+	if party_count == 0 and unit_nodes.size() > 0:
+		party_position = unit_nodes[0].global_position
+		party_count = 1
+	if party_count == 0:
+		return {"ok":false,"message":"گروه اعزامی پیدا نشد."}
+	party_position /= float(party_count)
+	party_position.y = float(world_generator.call("get_height_at",party_position.x,party_position.z))
+	var result: Dictionary = survival_campaign.deploy_camp(party_position)
+	if not bool(result.get("ok",false)):
+		return result
+	if bool(result.get("tent",false)):
+		var tent: Variant = world_generator.call("spawn_external_prop","tent",party_position,1.0)
+		if tent == null:
+			var tent_mesh := ConeMesh.new()
+			tent_mesh.bottom_radius = 2.2
+			tent_mesh.height = 3.2
+			_add_mesh(world_generator,tent_mesh,party_position+Vector3(0,1.6,0),Color(0.39,0.19,0.13))
+	if bool(result.get("fire",false)):
+		var fire: Variant = world_generator.call("spawn_external_prop","bonfire",party_position+Vector3(3.0,0.0,0.0),0.8)
+		if fire == null:
+			var fire_mesh := SphereMesh.new()
+			fire_mesh.radius = 0.65
+			fire_mesh.height = 1.3
+			_add_mesh(world_generator,fire_mesh,party_position+Vector3(3.0,0.65,0.0),Color(0.96,0.28,0.04))
+	return result
+
+func _add_mesh(parent: Node, mesh: Mesh, position: Vector3, color: Color) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.position = position
+	var material := _mat(color)
+	instance.material_override = material
+	parent.add_child(instance)
+	return instance
+
 func _handle_survival_catalog_action(item_name: String) -> String:
 	var result: Dictionary = {"ok":false,"message":"فرمان ناشناخته است."}
 	match item_name:
@@ -1742,6 +1785,7 @@ func _handle_survival_catalog_action(item_name: String) -> String:
 			survival_campaign.save_state()
 		"خوردن جیره": result = survival_campaign.consume("غذا")
 		"نوشیدن آب": result = survival_campaign.consume("آب")
+		"برپایی اردوگاه": result = _deploy_expedition_camp()
 		"استراحت در اردوگاه": result = survival_campaign.rest()
 		"درمان زخم": result = survival_campaign.heal()
 		"برداشت چوب از طبیعت": result = survival_campaign.gather("wood",2)

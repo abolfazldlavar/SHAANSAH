@@ -36,6 +36,8 @@ var thirst := 100.0
 var stamina := 100.0
 var warmth := 100.0
 var expedition_active := false
+var camp_deployed := false
+var camp_position := Vector3.ZERO
 var inventory: Dictionary = {"food":8,"water":8,"wood":0,"stone":0,"fiber":0,"herbs":0,"mushrooms":0,"hide":0,"leather":0,"stone_axe":0,"stone_pickaxe":0,"hunting_spear":0,"simple_bow":0,"arrows":0,"torch":0,"bandage":1,"antidote":0,"warm_cloak":0,"tent":0,"campfire_kit":0,"waterskin":0,"fish":0,"fishing_rod":0,"iron_ore":0,"crystal":0,"iron_sword":0,"iron_armor":0}
 var discovered_regions: Array[String] = ["دره پادشاهی"]
 var visited_pois: Array[String] = []
@@ -61,6 +63,7 @@ func begin_expedition() -> Dictionary:
 
 func end_expedition() -> Dictionary:
 	expedition_active = false
+	camp_deployed = false
 	status_message = "گروه به اردوگاه بازگشت."
 	state_changed.emit()
 	return {"ok":true,"message":status_message}
@@ -211,9 +214,24 @@ func consume(item: String) -> Dictionary:
 	state_changed.emit()
 	return {"ok":true,"message":"مصرف شد؛ وضعیت گروه بهتر شد."}
 
+func deploy_camp(position: Vector3) -> Dictionary:
+	if not expedition_active:
+		return {"ok":false,"message":"ابتدا سفر اکتشافی را آغاز کن."}
+	var has_tent := int(inventory.get("tent",0)) > 0
+	var has_fire := int(inventory.get("campfire_kit",0)) > 0
+	if not has_tent and not has_fire:
+		return {"ok":false,"message":"برای اردوگاه به چادر یا کیت آتش نیاز داری."}
+	if has_tent: inventory["tent"] = int(inventory.tent) - 1
+	if has_fire: inventory["campfire_kit"] = int(inventory.campfire_kit) - 1
+	camp_deployed = true
+	camp_position = position
+	status_message = "اردوگاه موقت برپا شد."
+	state_changed.emit()
+	return {"ok":true,"message":status_message,"tent":has_tent,"fire":has_fire}
+
 func rest() -> Dictionary:
 	if not expedition_active: return {"ok":false,"message":"گروه در سفر نیست."}
-	if int(inventory.get("campfire_kit",0)) <= 0 and int(inventory.get("tent",0)) <= 0: return {"ok":false,"message":"برای استراحت امن به چادر یا کیت آتش نیاز داری."}
+	if not camp_deployed: return {"ok":false,"message":"ابتدا چادر یا آتش اردوگاه را در محل امن برپا کن."}
 	stamina = minf(100.0,stamina + 45.0)
 	health = minf(100.0,health + 8.0)
 	warmth = minf(100.0,warmth + 12.0)
