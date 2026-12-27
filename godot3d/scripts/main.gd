@@ -35,6 +35,7 @@ var build_count := 0
 var placement_mode := false
 var placement_preview: MeshInstance3D
 var placed_building_positions: Array[Vector3] = []
+var placed_building_visuals: Array[Node3D] = []
 var world_time := 0.0
 var day_night_light: DirectionalLight3D
 var main_layer: CanvasLayer
@@ -681,6 +682,21 @@ func _try_place_building_at(screen_position: Vector2) -> void:
 		catalog_status.text = "منابع یا پیش‌نیازهای لازم برای ساخت کافی نیست."
 		return
 	build_count += 1
+	var placed := _create_building_visual(selected_building,pos)
+	if placed != null:
+		placed_building_visuals.append(placed)
+	placed_building_positions.append(pos)
+	simulation.register_building_placement(selected_building,pos)
+	if placement_preview != null:
+		placement_preview.queue_free()
+		placement_preview = null
+	placement_mode = false
+	catalog_status.text = selected_building + " در محل انتخاب‌شده ساخته شد و هزینه کسر شد."
+	catalog_panel.visible = false
+	_refresh_hud()
+
+
+func _create_building_visual(building_name: String, pos: Vector3) -> Node3D:
 	var asset_paths := {
 		"خانه":KAYKIT+"buildings/green/building_home_A_green.gltf",
 		"بازار":KAYKIT+"buildings/green/building_market_green.gltf",
@@ -690,24 +706,33 @@ func _try_place_building_at(screen_position: Vector2) -> void:
 		"کلبه چوب‌بُر":KAYKIT+"buildings/green/building_lumbermill_green.gltf"
 	}
 	var placed: Node3D
-	if asset_paths.has(selected_building):
-		placed = _add_asset(asset_paths[selected_building],pos,1.8)
+	if asset_paths.has(building_name):
+		placed = _add_asset(asset_paths[building_name],pos,1.8)
 	if placed == null:
 		var colors := {"مزرعه":Color(0.35,0.58,0.25),"برج نگهبانی":Color(0.60,0.58,0.53),"کلبه چوب‌بُر":Color(0.48,0.34,0.21),"دیوار و دروازه":Color(0.52,0.52,0.49)}
 		var root := Node3D.new()
 		root.position = pos
 		add_child(root)
-		_box(root,Vector3(4.0,2.8,4.0),Vector3(0,1.4,0),colors.get(selected_building,Color(0.62,0.49,0.34)))
+		_box(root,Vector3(4.0,2.8,4.0),Vector3(0,1.4,0),colors.get(building_name,Color(0.62,0.49,0.34)))
 		_box(root,Vector3(4.6,0.45,4.6),Vector3(0,2.95,0),Color(0.35,0.19,0.12))
-	placed_building_positions.append(pos)
-	if placement_preview != null:
-		placement_preview.queue_free()
-		placement_preview = null
-	placement_mode = false
-	catalog_status.text = selected_building + " در محل انتخاب‌شده ساخته شد و هزینه کسر شد."
-	catalog_panel.visible = false
-	_refresh_hud()
+		placed = root
+	return placed
 
+func _restore_placed_buildings() -> void:
+	for visual in placed_building_visuals:
+		if is_instance_valid(visual):
+			visual.queue_free()
+	placed_building_visuals.clear()
+	placed_building_positions.clear()
+	build_count = 0
+	for entry in simulation.building_placements:
+		var building_name := str(entry.get("name",""))
+		var pos := Vector3(float(entry.get("x",0.0)),0.0,float(entry.get("z",0.0)))
+		var visual := _create_building_visual(building_name,pos)
+		if visual != null:
+			placed_building_visuals.append(visual)
+		placed_building_positions.append(pos)
+		build_count += 1
 
 func _set_zoom(value: float) -> void:
 	camera_distance = clampf(value, CAMERA_MIN_ZOOM, CAMERA_MAX_ZOOM)
@@ -754,7 +779,9 @@ func _on_save_pressed() -> void:
 	if simulation.save_game(): hud_label.text += "\nذخیره شد."
 
 func _on_load_pressed() -> void:
-	if simulation.load_game(): hud_label.text += "\nبارگذاری شد."
+	if simulation.load_game():
+		_restore_placed_buildings()
+		hud_label.text += "\nبارگذاری شد."
 
 func _spawn_demo_units() -> void:
 	var knight_path := VUENA+"Characters/GLB/blocky_03_knight.glb"
