@@ -36,11 +36,13 @@ func _run() -> void:
 	_check(sim.disembark_passenger(), "passenger disembarking")
 	sim.set_tax_rate(99)
 	_check(sim.tax_rate == 5, "tax rate clamped")
+	sim.register_building_placement("خانه",Vector3(12.0,0.0,15.0))
 	_check(sim.save_game(), "save game")
 	var saved_gold := int(sim.resources.gold)
 	sim.resources.gold = 0
 	_check(sim.load_game(), "load game")
 	_check(int(sim.resources.gold) == saved_gold, "saved resources restored")
+	_check(sim.building_placements.size() == 1, "placed buildings restored")
 	sim.queue_free()
 	if failed:
 		push_error("Settlement simulation validation failed.")
