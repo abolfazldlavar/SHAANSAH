@@ -638,7 +638,13 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 		"خرید گوسفند", "گوسفند":
 			message += "گوسفند به دامداری اضافه شد." if simulation.buy_sheep() else "طلا یا غذا کافی نیست."
 		"ساخت کشتی", "کشتی تجاری":
-			message += "کشتی به ناوگان اضافه شد." if simulation.build_ship() else "منابع کافی نیست."
+			message += "کشتی تجاری به ناوگان اضافه شد." if simulation.build_ship() else "برای ساخت کشتی به بندر و منابع کافی نیاز دارید."
+		"کشتی ماهیگیری", "کشتی جنگی":
+			var ship_kind := "ماهیگیری" if item_name == "کشتی ماهیگیری" else "جنگی"
+			if simulation.build_special_ship(ship_kind):
+				message += "کشتی %s ساخته شد و به ناوگان پیوست." % ship_kind
+			else:
+				message += "برای ساخت این کشتی به بندر و منابع کافی نیاز دارید."
 		"سوار کردن مسافر":
 			message += "مسافر سوار شد." if simulation.board_passenger() else "کشتی یا ظرفیت آزاد وجود ندارد."
 		"پیاده کردن مسافر":
@@ -707,6 +713,9 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 			var region := {"اکتشاف جزیره زمرد":"جزیره زمرد","اکتشاف دشت‌های دوردست":"دشت‌های دوردست","اکتشاف سواحل جنوبی":"سواحل جنوبی"}[item_name]
 			var explore_result: Dictionary = kingdom_systems.explore(region)
 			message += str(explore_result.get("message", ""))
+			if bool(explore_result.get("ok", false)) and farm_system != null:
+				if farm_system.set_ship_destination(region):
+					message += " ناوگان به‌سوی منطقهٔ تازه‌کشف‌شده حرکت کرد."
 		"دریافت پاداش شکارچی ماهر", "دریافت پاداش بازرگان جوان", "دریافت پاداش کاوشگر":
 			var quest := item_name.replace("دریافت پاداش ", "")
 			var quest_result: Dictionary = kingdom_systems.claim_quest(quest)
@@ -1480,6 +1489,7 @@ func _spawn_wildlife() -> void:
 		animal.set_meta("ai_attack_clock", 0.0)
 		animal.set_meta("animation_player", _find_animation_player(animal))
 		animals_nodes.append(animal)
+		_add_wildlife_pick_area(animal)
 		_play_wildlife_animation(animal, "idle")
 
 	_add_asset(VUENA+"Animals/GLB/animal_cat.glb",Vector3(-35,0.1,-15),1.0)
@@ -1497,17 +1507,48 @@ func _hunt_nearest_wildlife() -> String:
 			nearest = animal
 	if nearest == null:
 		return "حیوان قابل شکار در شعاع ۱۸ متری پیدا نشد؛ دوربین را به زیستگاه نزدیک کنید."
-	var species := str(nearest.get_meta("hunt_species", ""))
+	return _hunt_wildlife_animal(nearest)
+
+func _hunt_wildlife_animal(animal: Node3D) -> String:
+	if not is_instance_valid(animal) or bool(animal.get_meta("hunted", false)) or not bool(animal.get_meta("huntable", false)):
+		return "این جانور اکنون قابل شکار نیست."
+	var distance := Vector2(animal.position.x, animal.position.z).distance_to(Vector2(camera_pivot.x, camera_pivot.z))
+	if distance > 18.0:
+		return "برای شکار باید به محدودهٔ ۱۸ متری جانور نزدیک شوید."
+	var species := str(animal.get_meta("hunt_species", ""))
 	var result: Dictionary = kingdom_systems.hunt(species)
 	if not bool(result.get("ok", false)):
 		return str(result.get("message", "شکار انجام نشد."))
-	nearest.set_meta("hunted", true)
-	nearest.set_meta("hide_at", world_time + 1.1)
-	nearest.set_meta("respawn_at", world_time + 36.0)
-	nearest.set_meta("ai_state", "dead")
-	_play_wildlife_animation(nearest, "death")
-	_spawn_wildlife_carcass(nearest.position)
+	animal.set_meta("hunted", true)
+	animal.set_meta("hide_at", world_time + 1.1)
+	animal.set_meta("respawn_at", world_time + 36.0)
+	animal.set_meta("ai_state", "dead")
+	_play_wildlife_animation(animal, "death")
+	_spawn_wildlife_carcass(animal.position)
 	return str(result.get("message", "شکار موفق بود.")) + " لاشه برای مدت محدودی در محل باقی می‌ماند؛ جانور پس از ۳۶ ثانیه در زیستگاه احیا می‌شود."
+
+func _add_wildlife_pick_area(animal: Node3D) -> void:
+	var area := Area3D.new()
+	area.name = "HuntInteractionArea"
+	area.input_ray_pickable = true
+	var collision := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 1.65
+	collision.shape = sphere
+	collision.position.y = 0.9
+	area.add_child(collision)
+	animal.add_child(area)
+	area.input_event.connect(_on_wildlife_input_event.bind(animal))
+
+func _on_wildlife_input_event(_camera: Node, event: InputEvent, _event_position: Vector3, _normal: Vector3, _shape_idx: int, animal: Node3D) -> void:
+	var pressed := event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
+	pressed = pressed or (event is InputEventScreenTouch and event.pressed)
+	if not pressed:
+		return
+	var message := _hunt_wildlife_animal(animal)
+	if catalog_status != null:
+		catalog_status.text = message
+	_refresh_hud()
 
 func _process_wildlife_respawns() -> void:
 	for animal in animals_nodes:

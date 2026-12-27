@@ -105,6 +105,7 @@ jobs:
           "$HOME/godot/godot" --headless --path godot3d --quit-after 8
           "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_simulation.gd
           "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_assets.gd
+          "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_integration.gd
 
       - name: Capture rendered game preview
         run: |

@@ -92,6 +92,7 @@ var pigs: int = 0
 var horses: int = 0
 var chickens: int = 0
 var ships: int = 0
+var ship_types: Dictionary = {"تجاری": 0, "ماهیگیری": 0, "جنگی": 0}
 var passengers: int = 0
 var ship_capacity: int = 8
 var population: int = 6
@@ -345,7 +346,7 @@ func register_building_placement(name: String, position: Vector3) -> void:
 func resolve_raid(enemy_strength: int) -> Dictionary:
 	if raid_cooldown_days > 0:
 		return {"success":false,"message":"گزارش دیده‌بانی: هنوز زمان یورش بعدی نرسیده."}
-	var defense := int(buildings.get("برج نگهبانی",0)) * 8 + int(buildings.get("دیوار و دروازه",0)) * 5
+	var defense := int(buildings.get("برج نگهبانی",0)) * 8 + int(buildings.get("دیوار و دروازه",0)) * 5 + int(ship_types.get("جنگی", 0)) * 10
 	for unit_name in army.keys():
 		var unit_power := 3
 		if unit_name in ["کماندار پولادی","شمشیرزن","سواره‌نظام","شوالیه","فرمانده"]:
@@ -428,6 +429,7 @@ func process_trade_route() -> bool:
 		return false
 	resources["food"] = int(resources.get("food",0)) - 2
 	resources["gold"] = int(resources.get("gold",0)) + 8
+	resources["food"] = int(resources.get("food",0)) + int(ship_types.get("ماهیگیری", 0)) * 4
 	_clamp_resources_to_storage()
 	state_changed.emit()
 	return true
@@ -448,6 +450,19 @@ func build_ship() -> bool:
 		return false
 	_pay({"wood":45,"stone":15})
 	ships += 1
+	ship_types["تجاری"] = int(ship_types.get("تجاری", 0)) + 1
+	state_changed.emit()
+	return true
+
+func build_special_ship(kind: String) -> bool:
+	if kind not in ["ماهیگیری", "جنگی"] or int(buildings.get("بندر و اسکله", 0)) <= 0:
+		return false
+	var cost := {"wood": 32, "gold": 5} if kind == "ماهیگیری" else {"wood": 55, "iron": 8, "gold": 12}
+	if not _can_pay(cost):
+		return false
+	_pay(cost)
+	ships += 1
+	ship_types[kind] = int(ship_types.get(kind, 0)) + 1
 	state_changed.emit()
 	return true
 
@@ -482,7 +497,7 @@ func save_game() -> bool:
 		"version":SAVE_VERSION,"resources":resources,"buildings":buildings,"building_placements":building_placements,
 		"workers":workers,"worker_priority":worker_priority,"army":army,"animals":animals,"farms":farms,
 		"sheep":sheep,"cows":cows,"pigs":pigs,"horses":horses,
-		"chickens":chickens,"ships":ships,"passengers":passengers,
+		"chickens":chickens,"ships":ships,"ship_types":ship_types,"passengers":passengers,
 		"population":population,"housing_capacity":housing_capacity,"tax_rate":tax_rate,"popularity":popularity,"game_day":game_day,"days_without_food":days_without_food,"growth_clock_days":growth_clock_days,"season_index":season_index,"raid_cooldown_days":raid_cooldown_days,"raid_losses":raid_losses,"animal_breeding_days":animal_breeding_days,"trade_route_active":trade_route_active
 	}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
@@ -511,6 +526,8 @@ func load_game() -> bool:
 	# The animal dictionary is the canonical roster; rebuild legacy counters from it.
 	_sync_legacy_animals()
 	ships = int(parsed.get("ships",ships))
+	ship_types = parsed.get("ship_types", {"تجاری": ships, "ماهیگیری": 0, "جنگی": 0})
+	ships = maxi(ships, int(ship_types.get("تجاری", 0)) + int(ship_types.get("ماهیگیری", 0)) + int(ship_types.get("جنگی", 0)))
 	passengers = clampi(int(parsed.get("passengers",passengers)),0,ships*ship_capacity)
 	population = maxi(0,int(parsed.get("population",population)))
 	housing_capacity = maxi(population,int(parsed.get("housing_capacity",housing_capacity)))

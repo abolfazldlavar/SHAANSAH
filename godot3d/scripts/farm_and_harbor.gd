@@ -13,6 +13,11 @@ var animal_animation_players: Array[AnimationPlayer] = []
 var animal_animation_names: Array[String] = []
 const FARM_ANIMAL_ASSETS := {"گاو":"res://assets/farm_animals/Cow.fbx", "گوسفند":"res://assets/farm_animals/Sheep.fbx", "خوک":"res://assets/farm_animals/Pig.fbx", "اسب":"res://assets/farm_animals/Horse.fbx", "مرغ":"res://assets/birds/chicken.glb", "کلاغ":"res://assets/birds/hooded_crow.glb"}
 var active_ship_count := 0
+var ship_destination := Vector3.ZERO
+var ship_route_active := false
+var ship_route_region := ""
+var island_destinations: Dictionary = {}
+var island_nodes: Dictionary = {}
 
 func _ready() -> void:
 	_spawn_farm()
@@ -20,6 +25,7 @@ func _ready() -> void:
 	# Main scene owns huntable wildlife and its predator/prey AI.
 	# This node only owns livestock, ambient birds and harbor visuals.
 	_build_dock_and_boat()
+	_build_island_destinations()
 
 func _process(delta: float) -> void:
 	clock += delta
@@ -78,11 +84,18 @@ func _process(delta: float) -> void:
 		animated_limbs[i].rotation.x = sin(clock * 2.8 + float(i) * 1.15) * 0.28
 	if boat != null:
 		boat.position.y = -0.75 + sin(clock * 1.4) * 0.10
-		if active_ship_count > 0:
-			boat.position.x = 48.0 + sin(clock * 0.16) * 10.0
-			boat.rotation.y = cos(clock * 0.16) * 0.12
+		if active_ship_count > 0 and ship_route_active:
+			var route_offset := ship_destination - boat.position
+			route_offset.y = 0.0
+			if route_offset.length() <= 1.25:
+				boat.position.x = ship_destination.x
+				boat.position.z = ship_destination.z
+				ship_route_active = false
+			else:
+				var heading := route_offset.normalized()
+				boat.position += heading * 7.5 * delta
+				boat.rotation.y = atan2(heading.x, heading.z)
 		else:
-			boat.position.x = 40.0
 			boat.rotation.y = sin(clock * 0.35) * 0.06
 		boat.rotation.z = sin(clock * 1.1) * 0.025
 
@@ -432,7 +445,56 @@ func _build_dock_and_boat() -> void:
 	_cube(boat, Vector3(0.0, 0.85, 0.0), Vector3(1.4, 0.45, 0.85), Color(0.46, 0.29, 0.16))
 
 
+func _build_island_destinations() -> void:
+	island_destinations = {
+		"جزیره زمرد": Vector3(96.0, -0.55, -66.0),
+		"دشت‌های دوردست": Vector3(-108.0, -0.55, -52.0),
+		"سواحل جنوبی": Vector3(54.0, -0.55, 112.0)
+	}
+	for region in island_destinations:
+		var island := Node3D.new()
+		island.name = "Island_" + str(region)
+		island.position = island_destinations[region]
+		island.visible = false
+		add_child(island)
+		var rock := CylinderMesh.new()
+		rock.top_radius = 10.0
+		rock.bottom_radius = 13.0
+		rock.height = 3.2
+		_mesh(island, rock, Vector3(0, -0.55, 0), Vector3.ONE, Color(0.42, 0.37, 0.28))
+		var grass := CylinderMesh.new()
+		grass.top_radius = 9.8
+		grass.bottom_radius = 9.8
+		grass.height = 0.75
+		_mesh(island, grass, Vector3(0, 1.35, 0), Vector3.ONE, Color(0.24, 0.43, 0.20))
+		for tree_index in range(5):
+			var angle := TAU * float(tree_index) / 5.0
+			var trunk := CylinderMesh.new()
+			trunk.top_radius = 0.22
+			trunk.bottom_radius = 0.32
+			trunk.height = 2.2
+			_mesh(island, trunk, Vector3(cos(angle) * 4.2, 2.65, sin(angle) * 4.2), Vector3.ONE, Color(0.30, 0.19, 0.11))
+			var crown := SphereMesh.new()
+			_mesh(island, crown, Vector3(cos(angle) * 4.2, 4.05, sin(angle) * 4.2), Vector3(1.7, 2.0, 1.7), Color(0.16, 0.36, 0.18))
+		island_nodes[region] = island
+
+func set_ship_destination(region: String) -> bool:
+	if active_ship_count <= 0 or not island_destinations.has(region) or boat == null:
+		return false
+	ship_route_region = region
+	ship_destination = island_destinations[region]
+	ship_route_active = true
+	var island: Node3D = island_nodes.get(region)
+	if island != null:
+		island.visible = true
+	return true
+
+func is_ship_travelling() -> bool:
+	return ship_route_active
+
 func sync_fleet(ship_count: int) -> void:
 	active_ship_count = maxi(0, ship_count)
 	if boat != null:
 		boat.visible = active_ship_count > 0
+	if active_ship_count == 0:
+		ship_route_active = false

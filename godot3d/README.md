@@ -44,3 +44,7 @@ The scene now instantiates eight imported, skeletal wildlife species (fox, deer,
 
 ## Unified wildlife, herd motion and carcasses
 The main scene is the sole owner of the eight huntable wildlife species; the farm/harbor controller only creates livestock, ambient birds and harbor visuals, preventing duplicate predator/prey populations and duplicate AI updates. Prey use lightweight cohesion and separation steering to move in loose groups. Successful player hunts and predator kills leave a short-lived low-poly carcass visual at the location, while the existing hunting model remains responsible for granting meat and hide. The carcass is a visual remnant, not a separate inventory pickup interaction.
+
+
+## Unified end-to-end gameplay pass
+The harbor now exposes three visible island destinations and a navigable ship route. Successful expeditions reveal the matching island and send the fleet vessel across the sea; fishing ships add provisions to active trade-route cycles, and warships strengthen raid defense. Wildlife actors expose direct tap/click interaction areas as well as the proximity hunt command. The integrated CI suite exercises hunting rewards, carcass/respawn lifecycle, army orders, fleet construction, island travel, and the economy/quest systems together. This remains a single-player prototype: island discovery and travel are represented in the current shared world scene, not a seamless procedural open-world streaming system.
