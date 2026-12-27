@@ -62,10 +62,14 @@ def collect_assets(root):
     vuena_knight = os.path.join(root, "vuena/Characters/GLB/blocky_03_knight.glb")
     add(vuena_knight, "characters", 8)
 
-    # KayKit Medieval Hexagon is nested under its addon and ships FBX models.
-    building_dir = os.path.join(
-        root, "kaykit/addons/kaykit_medieval_hexagon_pack/Assets/fbx(unity)/buildings/green"
-    )
+    # Discover KayKit FBX exports instead of assuming one exporter folder.
+    # The pack contains both Assets/fbx and Assets/fbx(unity); the latter can
+    # differ between pinned revisions and platform extraction layouts.
+    kaykit_root = os.path.join(root, "kaykit")
+    building_files = sorted(glob.glob(
+        os.path.join(kaykit_root, "**", "buildings", "green", "*.fbx"),
+        recursive=True,
+    ))
     priority_buildings = (
         "building_castle_green.fbx", "building_home_A_green.fbx",
         "building_home_B_green.fbx", "building_lumbermill_green.fbx",
@@ -74,23 +78,26 @@ def collect_assets(root):
         "building_archeryrange_green.fbx",
     )
     for name in priority_buildings:
-        add(os.path.join(building_dir, name), "buildings", 1)
-    buildings = sorted(glob.glob(os.path.join(building_dir, "*.fbx")))
-    for path in buildings:
+        match = next((path for path in building_files if os.path.basename(path) == name), None)
+        if match:
+            add(match, "buildings", 1)
+    for path in building_files:
         if any(item["path"] == path for item in assets):
             continue
         if sum(1 for item in assets if item["group"] == "buildings") >= 24:
             break
         add(path, "buildings", 1)
 
-    nature_dir = os.path.join(
-        root, "kaykit/addons/kaykit_medieval_hexagon_pack/Assets/fbx(unity)/decoration/nature"
-    )
+    nature_files = sorted(glob.glob(
+        os.path.join(kaykit_root, "**", "decoration", "nature", "*.fbx"),
+        recursive=True,
+    ))
     priority_nature = ("tree_single_A.fbx", "tree_single_B.fbx", "rock_single_A.fbx")
     for name in priority_nature:
-        add(os.path.join(nature_dir, name), "nature", 1)
-    nature = sorted(glob.glob(os.path.join(nature_dir, "*.fbx")))
-    for path in nature:
+        match = next((path for path in nature_files if os.path.basename(path) == name), None)
+        if match:
+            add(match, "nature", 1)
+    for path in nature_files:
         if any(item["path"] == path for item in assets):
             continue
         if sum(1 for item in assets if item["group"] == "nature") >= 16:
