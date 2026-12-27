@@ -4,6 +4,7 @@ const CAMERA_MIN_ZOOM := 14.0
 const CAMERA_MAX_ZOOM := 68.0
 const KAYKIT := "res://assets/kaykit/addons/kaykit_medieval_hexagon_pack/Assets/gltf/"
 const VUENA := "res://assets/vuena/"
+const ADVENTURERS := "res://assets/adventurers/addons/kaykit_character_pack_adventures/Characters/gltf/"
 const SettlementSimulation = preload("res://scripts/settlement_simulation.gd")
 const FarmAndHarbor = preload("res://scripts/farm_and_harbor.gd")
 
@@ -63,6 +64,8 @@ func _process(delta: float) -> void:
 	world_time += delta
 	for i in range(unit_nodes.size()):
 		var unit := unit_nodes[i]
+		if not is_instance_valid(unit) or bool(unit.get_meta("dead", false)):
+			continue
 		var target := unit_targets[i]
 		var to_target := target - unit.position
 		to_target.y = 0.0
@@ -658,7 +661,9 @@ func _start_raid_battle() -> String:
 	var enemy_count := mini(4 + battle_wave, 8)
 	for i in range(enemy_count):
 		var pos := Vector3(30.0 + float(i % 3) * 1.8, 0.08, -26.0 + float(i / 3) * 1.8)
-		var enemy := _make_raider(pos, i)
+		var enemy := _make_rigged_unit("enemy", pos)
+		if enemy == null:
+			enemy = _make_raider(pos, i)
 		enemy.name = "مهاجم زره‌پوش"
 		enemy.set_meta("is_soldier", false)
 		enemy.set_meta("is_enemy", true)
@@ -667,8 +672,11 @@ func _start_raid_battle() -> String:
 		unit_nodes.append(enemy)
 		unit_targets.append(pos)
 		unit_speeds.append(0.78 if i % 3 == 2 else 0.88)
-		unit_legs.append(_make_raider_limb_animation_rig(enemy))
-		unit_animation_players.append(null)
+		unit_legs.append([])
+		var enemy_player := _find_animation_player(enemy)
+		unit_animation_players.append(enemy_player)
+		if enemy_player != null:
+			_play_unit_animation(enemy_player, false)
 	combat_message = "موج %d: %d مهاجم وارد قلمرو شدند!" % [battle_wave, enemy_count]
 	return combat_message
 
@@ -710,10 +718,12 @@ func _process_combat(delta: float) -> void:
 			var cooldown := float(enemy.get_meta("attack_clock", 0.0)) - delta
 			if cooldown <= 0.0:
 				target.set_meta("health", float(target.get_meta("health",100.0)) - 12.0)
+				_play_unit_animation(_find_animation_player(enemy), false, "attack")
+				_play_unit_animation(_find_animation_player(target), false, "hit")
 				enemy.set_meta("attack_clock", 1.15)
 				if float(target.get_meta("health",0.0)) <= 0.0:
 					target.set_meta("dead", true)
-					target.visible = false
+						_play_unit_animation(_find_animation_player(target), false, "death")
 			else:
 				enemy.set_meta("attack_clock", cooldown)
 	for friendly_index in friendly_indices:
@@ -741,10 +751,12 @@ func _process_combat(delta: float) -> void:
 			if cooldown <= 0.0:
 				var damage := float(soldier.get_meta("attack_damage",22.0))
 				target_enemy.set_meta("health",float(target_enemy.get_meta("health",65.0)) - damage)
+				_play_unit_animation(_find_animation_player(soldier), false, "attack")
+				_play_unit_animation(_find_animation_player(target_enemy), false, "hit")
 				soldier.set_meta("attack_clock",0.95 if attack_range > 2.0 else 0.85)
 				if float(target_enemy.get_meta("health",0.0)) <= 0.0:
 					target_enemy.set_meta("dead",true)
-					target_enemy.visible = false
+					_play_unit_animation(_find_animation_player(target_enemy), false, "death")
 				if friendly_index < unit_legs.size() and unit_legs[friendly_index].size() >= 4:
 					unit_legs[friendly_index][3].rotation.x = -0.85 if attack_range > 2.0 else -1.15
 			else:
@@ -781,13 +793,32 @@ func _spawn_hired_unit(role: String, soldier: bool) -> void:
 	unit_targets.append(_next_unit_waypoint(index))
 	unit_speeds.append(1.05 if role in ["سواره‌نظام","شوالیه"] else (0.72 if soldier else 0.5))
 	unit_legs.append(_make_limb_animation_rig(unit))
-	unit_animation_players.append(null)
+	var recruited_player := _find_animation_player(unit)
+	unit_animation_players.append(recruited_player)
+	if recruited_player != null:
+		_play_unit_animation(recruited_player, false)
 	unit.name = role
+
+func _make_rigged_unit(kind: String, pos: Vector3) -> Node3D:
+	var model_file := "Knight.glb"
+	if kind == "enemy":
+		model_file = "Barbarian.glb"
+	elif kind == "archer":
+		model_file = "Rogue.glb"
+	elif kind == "commander":
+		model_file = "Knight.glb"
+	var model := _add_asset(ADVENTURERS + model_file, pos, 0.95)
+	if model == null:
+		return null
+	model.set_meta("rigged_character", true)
+	return model
 
 func _make_recruited_unit(role: String, pos: Vector3) -> Node3D:
 	if role in ["سواره‌نظام","شوالیه"]:
 		return _make_cavalry_unit(pos, role == "شوالیه")
-	var unit := _make_humanoid(pos, true)
+	var unit := _make_rigged_unit("archer" if role in ["کماندار","کماندار پولادی","کماندار عرب"] else ("commander" if role == "فرمانده" else "knight"), pos)
+	if unit == null:
+		unit = _make_humanoid(pos, true)
 	if role in ["کماندار","کماندار پولادی","کماندار عرب"]:
 		var bow_color := Color(0.42,0.24,0.12) if role != "کماندار پولادی" else Color(0.55,0.58,0.62)
 		var bow := TorusMesh.new()
@@ -1100,13 +1131,29 @@ func _spawn_demo_units() -> void:
 		if unit_animation_players[i] != null:
 			_play_unit_animation(unit_animation_players[i], true)
 
-func _play_unit_animation(player: AnimationPlayer, moving: bool) -> void:
-	var wanted := "walk" if moving else "idle"
-	for animation_name in player.get_animation_list():
-		if String(animation_name).to_lower().contains(wanted):
-			if player.current_animation != animation_name:
-				player.play(animation_name)
-			return
+func _play_unit_animation(player: AnimationPlayer, moving: bool, action: String = "") -> void:
+	if player == null:
+		return
+	var wanted := action.to_lower()
+	if wanted == "":
+		wanted = "walk" if moving else "idle"
+	var aliases := [wanted]
+	if wanted == "walk":
+		aliases = ["walking", "walk", "running"]
+	elif wanted == "idle":
+		aliases = ["idle"]
+	elif wanted == "attack":
+		aliases = ["1h_melee_attack", "melee_attack", "attack", "hit"]
+	elif wanted == "hit":
+		aliases = ["hit", "block_hit"]
+	elif wanted == "death":
+		aliases = ["death"]
+	for alias in aliases:
+		for animation_name in player.get_animation_list():
+			if String(animation_name).to_lower().contains(alias):
+				if player.current_animation != animation_name:
+					player.play(animation_name)
+				return
 
 func _next_unit_waypoint(index: int) -> Vector3:
 	var role := "شهروند"

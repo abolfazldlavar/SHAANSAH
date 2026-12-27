@@ -4,3 +4,6 @@
 [submodule "godot3d/assets/vuena"]
 	path = godot3d/assets/vuena
 	url = https://github.com/Vuena/free-game-assets-mega-starter-cc0.git
+[submodule "godot3d/assets/adventurers"]
+	path = godot3d/assets/adventurers
+	url = https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0.git
