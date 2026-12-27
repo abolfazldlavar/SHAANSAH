@@ -785,7 +785,7 @@ func _create_building_visual(building_name: String, pos: Vector3) -> Node3D:
 	if asset_paths.has(building_name):
 		placed = _add_asset(asset_paths[building_name],pos,1.8)
 	if placed == null:
-		var colors := {"مزرعه":Color(0.35,0.58,0.25),"برج نگهبانی":Color(0.60,0.58,0.53),"کلبه چوب‌بُر":Color(0.48,0.34,0.21),"دیوار و دروازه":Color(0.52,0.52,0.49)}
+		var colors := {"مزرعه":Color(0.35,0.58,0.25),"برج نگهبانی":Color(0.60,0.58,0.53),"کلبه چوب‌بُر":Color(0.48,0.34,0.21),"دیوار و دروازه":Color(0.52,0.52,0.49),"معدن آهن":Color(0.31,0.33,0.37),"معدن سنگ":Color(0.48,0.49,0.47),"آغل دام":Color(0.55,0.39,0.24)}
 		var root := Node3D.new()
 		root.position = pos
 		add_child(root)
@@ -871,6 +871,7 @@ func _spawn_demo_units() -> void:
 			unit = _add_asset(knight_path,pos,0.95)
 		if unit == null:
 			unit = _make_humanoid(pos,i>=7)
+		unit.name = "سرباز" if i < 7 else "شهروند"
 		unit_nodes.append(unit)
 		unit_targets.append(_next_unit_waypoint(i))
 		unit_speeds.append(0.75 + float(i % 4) * 0.12)
@@ -891,9 +892,34 @@ func _play_unit_animation(player: AnimationPlayer, moving: bool) -> void:
 			return
 
 func _next_unit_waypoint(index: int) -> Vector3:
-	var angle := world_time * 0.11 + float(index) * 2.399963
-	var radius := 8.0 + float((index * 7) % 11)
-	return Vector3(cos(angle) * radius, 0.08, sin(angle) * radius)
+	var role := "شهروند"
+	if index >= 0 and index < unit_nodes.size():
+		role = unit_nodes[index].name
+	var worksite := Vector3.ZERO
+	match role:
+		"کشاورز", "دهقان":
+			worksite = Vector3(15.0,0.08,16.0)
+		"چوب‌بُر":
+			worksite = Vector3(-54.0,0.08,-30.0)
+		"سنگ‌بُر":
+			worksite = Vector3(-46.0,0.08,24.0)
+		"معدن‌کار":
+			worksite = Vector3(-35.0,0.08,-48.0)
+		"آسیابان":
+			worksite = Vector3(17.0,0.08,5.0)
+		"نانوا":
+			worksite = Vector3(-8.0,0.08,-14.0)
+		"تاجر":
+			worksite = Vector3(18.0,0.08,-9.0)
+		"ملوان":
+			worksite = Vector3(35.0,0.08,0.0)
+		"کشیش":
+			worksite = Vector3(-8.0,0.08,17.0)
+		_:
+			worksite = Vector3.ZERO
+	var angle := world_time * 0.13 + float(index) * 2.399963
+	var radius := 1.8 + float((index * 7) % 4) * 0.55
+	return worksite + Vector3(cos(angle) * radius,0.08,sin(angle) * radius)
 
 func _find_animation_player(node: Node) -> AnimationPlayer:
 	for child in node.get_children():
