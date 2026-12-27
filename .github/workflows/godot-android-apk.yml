@@ -99,7 +99,7 @@ jobs:
           blender --background --python godot3d/tools/convert_quaternius_assets.py -- --input-dir godot3d/assets/external/quaternius_survival --output-dir godot3d/assets/external/converted
           test -s godot3d/assets/external/converted/manifest.json
 
-      - name: Import project and validate scripts
+      - name: Configure Android SDK paths for Godot
         run: |
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           mkdir -p "$HOME/.config/godot"
@@ -116,7 +116,6 @@ jobs:
 
       - name: Validate scripts and gameplay integration
         run: |
-          "$HOME/godot/godot" --headless --path godot3d --quit-after 8
           "$HOME/godot/godot" --headless --path godot3d --quit-after 8
           "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_simulation.gd
           "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_assets.gd
