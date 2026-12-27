@@ -282,12 +282,12 @@ object WorldGenerator {
 
         // 11. Peaceful wild animals roaming the open world
         val animals = mutableListOf<WildAnimal>()
-        for (i in 1..14) {
+        for (i in 1..48) {
             val ax = rng.nextInt(10, WORLD_SIZE - 10).toFloat()
             val ay = rng.nextInt(10, WORLD_SIZE - 10).toFloat()
             val t = tiles[ay.toInt() * WORLD_SIZE + ax.toInt()]
             if (t.walkable) {
-                val kind = if (t == TileType.DESERT || t == TileType.SAND_DUNE) 1 else 0
+                val kind = when {\n                    t == TileType.DESERT || t == TileType.SAND_DUNE -> if (rng.nextFloat() < 0.72f) 1 else 4\n                    t == TileType.FOREST_GROUND -> listOf(0, 2, 3, 5)[rng.nextInt(4)]\n                    else -> listOf(0, 2, 4, 5)[rng.nextInt(4)]\n                }
                 animals.add(WildAnimal(i, kind, ax, ay, ax, ay, rng.nextFloat() * 2f))
             }
         }
