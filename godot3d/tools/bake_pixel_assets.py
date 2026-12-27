@@ -62,17 +62,20 @@ def collect_assets(root):
     vuena_knight = os.path.join(root, "vuena/Characters/GLB/blocky_03_knight.glb")
     add(vuena_knight, "characters", 8)
 
-    building_dir = os.path.join(root, "kaykit/buildings/green")
+    # KayKit Medieval Hexagon is nested under its addon and ships FBX models.
+    building_dir = os.path.join(
+        root, "kaykit/addons/kaykit_medieval_hexagon_pack/Assets/fbx(unity)/buildings/green"
+    )
     priority_buildings = (
-        "building_castle_green.gltf", "building_home_A_green.gltf",
-        "building_home_B_green.gltf", "building_lumbermill_green.gltf",
-        "building_market_green.gltf", "building_windmill_green.gltf",
-        "building_barracks_green.gltf", "building_blacksmith_green.gltf",
-        "building_archeryrange_green.gltf",
+        "building_castle_green.fbx", "building_home_A_green.fbx",
+        "building_home_B_green.fbx", "building_lumbermill_green.fbx",
+        "building_market_green.fbx", "building_windmill_green.fbx",
+        "building_barracks_green.fbx", "building_blacksmith_green.fbx",
+        "building_archeryrange_green.fbx",
     )
     for name in priority_buildings:
         add(os.path.join(building_dir, name), "buildings", 1)
-    buildings = sorted(glob.glob(os.path.join(building_dir, "*.gltf")))
+    buildings = sorted(glob.glob(os.path.join(building_dir, "*.fbx")))
     for path in buildings:
         if any(item["path"] == path for item in assets):
             continue
@@ -80,11 +83,13 @@ def collect_assets(root):
             break
         add(path, "buildings", 1)
 
-    nature_dir = os.path.join(root, "kaykit/decoration/nature")
-    priority_nature = ("tree_single_A.gltf", "tree_single_B.gltf", "rock_single_A.gltf")
+    nature_dir = os.path.join(
+        root, "kaykit/addons/kaykit_medieval_hexagon_pack/Assets/fbx(unity)/decoration/nature"
+    )
+    priority_nature = ("tree_single_A.fbx", "tree_single_B.fbx", "rock_single_A.fbx")
     for name in priority_nature:
         add(os.path.join(nature_dir, name), "nature", 1)
-    nature = sorted(glob.glob(os.path.join(nature_dir, "*.gltf")))
+    nature = sorted(glob.glob(os.path.join(nature_dir, "*.fbx")))
     for path in nature:
         if any(item["path"] == path for item in assets):
             continue
@@ -266,9 +271,9 @@ def collect_rig_actions(objects, limit):
     # locomotion and combat clips whenever the rig provides them.
     def priority(action):
         name = action.name.lower()
-        if "idle" in name:
+        if "walk" in name or "run" in name:
             rank = 0
-        elif "walk" in name or "run" in name:
+        elif "idle" in name:
             rank = 1
         elif "attack" in name:
             rank = 2
