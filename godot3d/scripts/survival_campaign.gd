@@ -115,10 +115,17 @@ func _advance_chapter() -> void:
 	current_chapter = mini(current_chapter + 1,STORY_CHAPTERS.size()-1)
 	status_message = "فصل تازه: " + str(STORY_CHAPTERS[current_chapter].title)
 	story_event.emit(status_message)
+	state_changed.emit()
 
 func gather(resource: String, amount: int = 1) -> Dictionary:
 	if not expedition_active: return {"ok":false,"message":"برای جمع‌آوری باید گروه در سفر باشد."}
 	if resource not in ["wood","stone","fiber","herbs","mushrooms","water","food"]: return {"ok":false,"message":"این منبع در دسترس نیست."}
+	if resource == "wood" and last_biome not in ["جنگل کهن","کوهستان"]:
+		return {"ok":false,"message":"برای چوب باید به جنگل یا حاشیه کوهستان بروی."}
+	if resource == "stone" and last_biome not in ["کوهستان","قله‌های برفی","آتشفشانی"]:
+		return {"ok":false,"message":"سنگ در مناطق صخره‌ای و کوهستانی پیدا می‌شود."}
+	if resource == "fiber" and last_biome not in ["چمنزار","جنگل کهن","باتلاق"]:
+		return {"ok":false,"message":"الیاف گیاهی در این زیست‌بوم پیدا نمی‌شود."}
 	if resource == "herbs" and last_biome not in ["باتلاق","جنگل کهن"]: return {"ok":false,"message":"گیاه دارویی در این زیست‌بوم پیدا نمی‌شود."}
 	if resource == "mushrooms" and last_biome != "جنگل کهن": return {"ok":false,"message":"قارچ فقط در جنگل کهن یافت می‌شود."}
 	if resource == "water" and last_biome not in ["ساحل","باتلاق","چمنزار"]: return {"ok":false,"message":"منبع آب در نزدیکی گروه نیست."}

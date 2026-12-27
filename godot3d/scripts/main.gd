@@ -14,7 +14,7 @@ const SurvivalCampaign = preload("res://scripts/survival_campaign.gd")
 
 var camera: Camera3D
 var world_generator: Node3D
-var survival_campaign: Node
+var survival_campaign
 var survival_status_label: Label
 var camera_pivot := Vector3.ZERO
 var camera_distance := 34.0
@@ -86,6 +86,7 @@ func _ready() -> void:
 	add_child(survival_campaign)
 	survival_campaign.load_state()
 	survival_campaign.state_changed.connect(_refresh_survival_hud)
+	_refresh_survival_hud()
 	simulation.state_changed.connect(_sync_livestock_visuals)
 	_sync_livestock_visuals()
 	_update_camera()
@@ -1675,7 +1676,7 @@ func _handle_survival_catalog_action(item_name: String) -> String:
 
 func _refresh_survival_hud() -> void:
 	if survival_status_label != null and survival_campaign != null:
-		survival_status_label.text = survival_campaign.get_status_line() + "\\n" + survival_campaign.get_chapter_line()
+		survival_status_label.text = survival_campaign.get_status_line() + "\n" + survival_campaign.get_chapter_line()
 
 func _update_survival_expedition(delta: float) -> void:
 	if survival_campaign == null or not bool(survival_campaign.expedition_active):
