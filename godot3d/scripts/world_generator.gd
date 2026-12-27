@@ -683,9 +683,13 @@ func _build_resource_deposits() -> void:
 	_add_resource_node("mushrooms",Vector3(-50.0,get_height_at(-50.0,-42.0),-42.0),Color(0.75,0.62,0.44),"mushroom")
 	_add_resource_node("mushrooms",Vector3(-36.0,get_height_at(-36.0,-55.0),-55.0),Color(0.75,0.62,0.44),"mushroom")
 	_add_resource_node("water",Vector3(4.0,get_height_at(4.0,9.0),9.0),Color(0.15,0.56,0.82),"water")
+	_add_resource_node("fish",Vector3(48.0,get_height_at(48.0,36.0)+0.25,36.0),Color(0.28,0.55,0.72),"fish")
+	_add_resource_node("fish",Vector3(88.0,get_height_at(88.0,20.0)+0.25,20.0),Color(0.28,0.55,0.72),"fish")
+	_add_resource_node("iron_ore",Vector3(-74.0,get_height_at(-74.0,-58.0),-58.0),Color(0.47,0.25,0.18),"ore")
+	_add_resource_node("crystal",Vector3(-48.0,get_height_at(-48.0,-8.0),-8.0),Color(0.36,0.72,0.92),"ore")
 
 func _add_resource_node(resource: String, pos: Vector3, color: Color, shape_kind: String) -> void:
-	var external_keyword := "wood log" if resource == "wood" else ("rock" if resource == "stone" else ("mushroom" if resource == "mushrooms" else ("plant" if resource in ["fiber","herbs"] else "water bottle")))
+	var external_keyword := "wood log" if resource == "wood" else ("rock" if resource in ["stone","iron_ore","crystal"] else ("mushroom" if resource == "mushrooms" else ("plant" if resource in ["fiber","herbs"] else "water bottle")))
 	var external_scene := get_external_scene(external_keyword)
 	if external_scene != null:
 		var external_visual := external_scene.instantiate() as Node3D
@@ -720,6 +724,13 @@ func _add_resource_node(resource: String, pos: Vector3, color: Color, shape_kind
 			plant_mesh.height = 1.2
 			visual.mesh = plant_mesh
 			visual.position = pos + Vector3(0.0,0.6,0.0)
+		"fish":
+			var fish_mesh := SphereMesh.new()
+			fish_mesh.radius = 0.42
+			fish_mesh.height = 0.42
+			visual.mesh = fish_mesh
+			visual.scale = Vector3(1.7,0.55,0.65)
+			visual.position = pos + Vector3(0.0,0.35,0.0)
 		"mushroom":
 			var mushroom_mesh := SphereMesh.new()
 			mushroom_mesh.radius = 0.48

@@ -16,6 +16,10 @@ const RECIPES := {
 	"شنل گرم":{"cost":{"hide":4,"fiber":3},"output":"warm_cloak","amount":1},
 	"چادر":{"cost":{"wood":4,"fiber":5,"hide":2},"output":"tent","amount":1},
 	"کیت آتش":{"cost":{"wood":3,"stone":2},"output":"campfire_kit","amount":1},
+	"چوب ماهیگیری":{"cost":{"wood":3,"fiber":2},"output":"fishing_rod","amount":1},
+	"پخت ماهی":{"cost":{"fish":1,"wood":1},"output":"food","amount":2},
+	"شمشیر آهنی":{"cost":{"iron_ore":2,"wood":1,"fiber":1},"output":"iron_sword","amount":1},
+	"زره آهنی":{"cost":{"iron_ore":4,"hide":2},"output":"iron_armor","amount":1},
 	"قمقمه":{"cost":{"leather":2,"fiber":2},"output":"waterskin","amount":1}
 }
 const STORY_CHAPTERS := [
@@ -32,7 +36,7 @@ var thirst := 100.0
 var stamina := 100.0
 var warmth := 100.0
 var expedition_active := false
-var inventory: Dictionary = {"food":8,"water":8,"wood":0,"stone":0,"fiber":0,"herbs":0,"mushrooms":0,"hide":0,"leather":0,"stone_axe":0,"stone_pickaxe":0,"hunting_spear":0,"simple_bow":0,"arrows":0,"torch":0,"bandage":1,"antidote":0,"warm_cloak":0,"tent":0,"campfire_kit":0,"waterskin":0}
+var inventory: Dictionary = {"food":8,"water":8,"wood":0,"stone":0,"fiber":0,"herbs":0,"mushrooms":0,"hide":0,"leather":0,"stone_axe":0,"stone_pickaxe":0,"hunting_spear":0,"simple_bow":0,"arrows":0,"torch":0,"bandage":1,"antidote":0,"warm_cloak":0,"tent":0,"campfire_kit":0,"waterskin":0,"fish":0,"fishing_rod":0,"iron_ore":0,"crystal":0,"iron_sword":0,"iron_armor":0}
 var discovered_regions: Array[String] = ["دره پادشاهی"]
 var visited_pois: Array[String] = []
 var current_chapter := 0
@@ -158,7 +162,11 @@ func receive_hunt_loot(species: String) -> void:
 
 func gather(resource: String, amount: int = 1) -> Dictionary:
 	if not expedition_active: return {"ok":false,"message":"برای جمع‌آوری باید گروه در سفر باشد."}
-	if resource not in ["wood","stone","fiber","herbs","mushrooms","water","food"]: return {"ok":false,"message":"این منبع در دسترس نیست."}
+	if resource not in ["wood","stone","fiber","herbs","mushrooms","water","food","fish","iron_ore","crystal"]: return {"ok":false,"message":"این منبع در دسترس نیست."}
+	if resource == "fish" and int(inventory.get("fishing_rod",0)) <= 0:
+		return {"ok":false,"message":"برای ماهیگیری ابتدا چوب ماهیگیری بساز."}
+	if resource in ["iron_ore","crystal"] and int(inventory.get("stone_pickaxe",0)) <= 0:
+		return {"ok":false,"message":"برای استخراج معدن به کلنگ سنگی نیاز داری."}
 	if not nearby_resources.has(resource):
 		return {"ok":false,"message":"برای جمع‌آوری باید به یک منبع طبیعی نزدیک شوی."}
 	var node_index := int(nearby_resources[resource])

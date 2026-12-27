@@ -695,6 +695,9 @@ func _catalog_items(tab: String) -> Array:
 				{"name":"برداشت گیاه دارویی","detail":"مواد اولیه پادزهر و درمان","cost":"جنگل و مرداب"},
 				{"name":"برداشت قارچ","detail":"خوراک و مواد دارویی","cost":"جنگل کهن"},
 				{"name":"برداشت آب","detail":"پر کردن ذخیره آب گروه","cost":"کنار آب"},
+				{"name":"ماهیگیری","detail":"صید ماهی در رودخانه و ساحل","cost":"چوب ماهیگیری + نزدیک آب"},
+				{"name":"استخراج سنگ آهن","detail":"ماده اولیه ساخت سلاح و زره","cost":"کلنگ سنگی + معدن"},
+				{"name":"جمع‌آوری بلور","detail":"بلور اسرارآمیز غار برای داستان","cost":"کلنگ سنگی + غار"},
 				{"name":"ساخت تبر سنگی","detail":"ابزار برداشت چوب","cost":"۳ چوب، ۳ سنگ، ۲ الیاف"},
 				{"name":"ساخت کلنگ سنگی","detail":"ابزار استخراج سنگ و معدن","cost":"۳ چوب، ۴ سنگ، ۲ الیاف"},
 				{"name":"ساخت نیزه شکار","detail":"سلاح دفاع و شکار","cost":"۳ چوب، ۲ سنگ، ۱ الیاف"},
@@ -706,7 +709,11 @@ func _catalog_items(tab: String) -> Array:
 				{"name":"ساخت شنل گرم","detail":"کاهش اثر سرمای قله‌های برفی","cost":"پوست و الیاف"},
 				{"name":"ساخت چادر","detail":"سرپناه استراحت گروه","cost":"چوب، الیاف و پوست"},
 				{"name":"ساخت کیت آتش","detail":"برپایی آتش اردوگاه","cost":"چوب و سنگ"},
-				{"name":"ساخت قمقمه","detail":"ظرف حمل آب","cost":"چرم و الیاف"}
+				{"name":"ساخت قمقمه","detail":"ظرف حمل آب","cost":"چرم و الیاف"},
+				{"name":"ساخت چوب ماهیگیری","detail":"ابزار صید ماهی","cost":"۳ چوب، ۲ الیاف"},
+				{"name":"پخت ماهی","detail":"تبدیل ماهی خام به دو وعده غذا","cost":"ماهی + چوب"},
+				{"name":"ساخت شمشیر آهنی","detail":"سلاح قدرتمندتر برای جنگ","cost":"۲ سنگ آهن، چوب و الیاف"},
+				{"name":"ساخت زره آهنی","detail":"افزایش مقاومت نیروها","cost":"۴ سنگ آهن و ۲ پوست"}
 			]
 		"مدیریت":
 			return [
@@ -1726,6 +1733,9 @@ func _handle_survival_catalog_action(item_name: String) -> String:
 		"برداشت گیاه دارویی": result = survival_campaign.gather("herbs",2)
 		"برداشت قارچ": result = survival_campaign.gather("mushrooms",2)
 		"برداشت آب": result = survival_campaign.gather("water",2)
+		"ماهیگیری": result = survival_campaign.gather("fish",1)
+		"استخراج سنگ آهن": result = survival_campaign.gather("iron_ore",2)
+		"جمع‌آوری بلور": result = survival_campaign.gather("crystal",1)
 		"ساخت تبر سنگی": result = survival_campaign.craft("تبر سنگی")
 		"ساخت کلنگ سنگی": result = survival_campaign.craft("کلنگ سنگی")
 		"ساخت نیزه شکار": result = survival_campaign.craft("نیزه شکار")
@@ -1738,6 +1748,10 @@ func _handle_survival_catalog_action(item_name: String) -> String:
 		"ساخت چادر": result = survival_campaign.craft("چادر")
 		"ساخت کیت آتش": result = survival_campaign.craft("کیت آتش")
 		"ساخت قمقمه": result = survival_campaign.craft("قمقمه")
+		"ساخت چوب ماهیگیری": result = survival_campaign.craft("چوب ماهیگیری")
+		"پخت ماهی": result = survival_campaign.craft("پخت ماهی")
+		"ساخت شمشیر آهنی": result = survival_campaign.craft("شمشیر آهنی")
+		"ساخت زره آهنی": result = survival_campaign.craft("زره آهنی")
 	return str(result.get("message",""))
 
 func _on_survival_story_event(message: String) -> void:
