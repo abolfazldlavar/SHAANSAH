@@ -52,6 +52,17 @@ func _run() -> void:
 		game._process(0.016)
 		_check(not bool(routine_worker.get_meta("routine_waiting", true)), "NPC resumes its route after the activity pause")
 		_check(game.unit_targets[routine_index].distance_to(routine_worker.position) > 1.0, "NPC receives a new route destination instead of orbiting one point")
+	var world: Variant = game.get("world_generator")
+	_check(world != null, "procedural world generator is connected")
+	if world != null:
+		var resource_nodes: Array = world.get("resource_nodes")
+		var encounter_sites: Array = world.get("encounter_sites")
+		_check(resource_nodes.size() >= 12, "world contains harvestable resource deposits")
+		_check(encounter_sites.size() >= 5, "world contains faction camps and the final guardian")
+		var route: Variant = world.call("find_path",Vector3(-20.0,0.0,0.0),Vector3(30.0,0.0,20.0))
+		_check(typeof(route) == TYPE_PACKED_VECTOR3_ARRAY and route.size() > 2, "terrain A-star navigation returns a multi-node route")
+	_check(game.get("weather_controller") != null, "biome-aware weather controller is connected")
+	_check(game.get("audio_manager") != null, "music and sound manager is connected")
 	var farm: Variant = game.get("farm_system")
 	var ambient_bird_count := 0
 	if farm != null:
