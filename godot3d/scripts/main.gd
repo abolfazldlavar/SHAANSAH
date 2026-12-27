@@ -94,6 +94,7 @@ func _ready() -> void:
 	add_child(survival_campaign)
 	survival_campaign.load_state()
 	survival_campaign.state_changed.connect(_refresh_survival_hud)
+	survival_campaign.story_event.connect(_on_survival_story_event)
 	_refresh_survival_hud()
 	simulation.state_changed.connect(_sync_livestock_visuals)
 	_sync_livestock_visuals()
@@ -1129,6 +1130,7 @@ func _process_combat(delta: float) -> void:
 					combat_message += " | اردوگاه %s پاکسازی شد." % str(cleared_site.get("name",""))
 				active_encounter_index = -1
 				if survival_campaign != null:
+					survival_campaign.record_encounter_cleared(str(cleared_site.get("name","")),bool(cleared_site.get("boss",false)))
 					survival_campaign.story_event.emit(combat_message)
 		else:
 			var defeat_result: Dictionary = simulation.resolve_battle_result(false, 30 + battle_wave * 5)
@@ -1739,6 +1741,12 @@ func _handle_survival_catalog_action(item_name: String) -> String:
 		"ساخت کیت آتش": result = survival_campaign.craft("کیت آتش")
 		"ساخت قمقمه": result = survival_campaign.craft("قمقمه")
 	return str(result.get("message",""))
+
+func _on_survival_story_event(message: String) -> void:
+	if catalog_status != null:
+		catalog_status.text = message
+	if hud_label != null:
+		hud_label.text = "شاهنشاه | " + message
 
 func _refresh_survival_hud() -> void:
 	if survival_status_label != null and survival_campaign != null:

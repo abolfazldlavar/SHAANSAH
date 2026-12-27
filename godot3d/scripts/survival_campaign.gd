@@ -19,12 +19,12 @@ const RECIPES := {
 	"قمقمه":{"cost":{"leather":2,"fiber":2},"output":"waterskin","amount":1}
 }
 const STORY_CHAPTERS := [
-	{"id":"prologue","title":"بازماندهٔ تاج","objective":"ویرانه‌های نخستین شاه را پیدا کن"},
-	{"id":"crystal_cave","title":"زمزمهٔ سنگ","objective":"غار بلور را کشف کن"},
-	{"id":"ember_core","title":"قلب آتش","objective":"به دهانهٔ آتشفشان برس"},
-	{"id":"silent_marsh","title":"نفس مرداب","objective":"سه گیاه دارویی از مرداب جمع کن"},
-	{"id":"frozen_crown","title":"تاج یخ","objective":"قلهٔ برفی را با شنل گرم کشف کن"},
-	{"id":"last_oath","title":"سوگند آخر","objective":"به ویرانه‌ها بازگرد و پیمان کهن را کامل کن"}
+	{"id":"prologue","title":"بازماندهٔ تاج","objective":"ویرانه‌های نخستین شاه را پیدا کن","story":"تاج پادشاهی شکسته است و پایتخت در سکوت فرو رفته. روی سنگ‌نوشته‌ها نام پیمانی ممنوعه دیده می‌شود."},
+	{"id":"crystal_cave","title":"زمزمهٔ سنگ","objective":"غار بلور را کشف کن","story":"بلورهای غار خاطرات آخرین نگهبانان را بازتاب می‌دهند؛ سه مُهر باستانی برای بستن شکاف لازم است."},
+	{"id":"ember_core","title":"قلب آتش","objective":"به دهانهٔ آتشفشان برس و فرقه خاکستر را شکست بده","story":"فرقه خاکستر از آتش کوه نیرو می‌گیرد. هسته آذرین تنها راه خاموش کردن شعله‌های نفرین‌شده است."},
+	{"id":"silent_marsh","title":"نفس مرداب","objective":"سه گیاه دارویی از مرداب جمع کن","story":"سم مرداب در رگ‌های نگهبانان باستانی جاری است. گیاهان سپید تنها پادزهر این تباهی‌اند."},
+	{"id":"frozen_crown","title":"تاج یخ","objective":"قلهٔ برفی را با شنل گرم کشف کن","story":"در بلندترین قله، تکه‌ای از تاج یخ‌زده پنهان است؛ آخرین نشانه پیش از بازگشت به پایتخت."},
+	{"id":"last_oath","title":"سوگند آخر","objective":"به ویرانه‌ها بازگرد و نگهبان پیمان را شکست بده","story":"حقیقت آشکار می‌شود: پادشاه برای مهار موجودی که زیر پایتخت خوابیده، خود را قربانی کرد. اکنون نگهبان آخر باید شکست بخورد."}
 ]
 var health := 100.0
 var hunger := 100.0
@@ -37,6 +37,8 @@ var discovered_regions: Array[String] = ["دره پادشاهی"]
 var visited_pois: Array[String] = []
 var current_chapter := 0
 var campaign_completed := false
+var final_guardian_defeated := false
+var defeated_camps: Array[String] = []
 var survival_clock := 0.0
 var last_region := ""
 var last_biome := ""
@@ -118,7 +120,7 @@ func visit_poi(poi_name: String) -> void:
 func _check_region_objective(region: String) -> void:
 	if current_chapter == 2 and region == "قلب آتش": visit_poi("آتشفشان")
 	if current_chapter == 4 and region == "تاج یخ" and int(inventory.get("warm_cloak",0)) > 0: visit_poi("قله برفی")
-	if current_chapter == 5 and region == "دره پادشاهی": _advance_chapter()
+	if current_chapter == 5 and region == "دره پادشاهی" and final_guardian_defeated: _advance_chapter()
 
 func _advance_chapter() -> void:
 	if current_chapter >= STORY_CHAPTERS.size() - 1:
@@ -126,7 +128,18 @@ func _advance_chapter() -> void:
 		status_message = "پیمان کهن کامل شد؛ سرزمین تاج‌فروافتاده آزاد شد."
 	else:
 		current_chapter += 1
-		status_message = "فصل تازه: " + str(STORY_CHAPTERS[current_chapter].title)
+		status_message = "فصل تازه: " + str(STORY_CHAPTERS[current_chapter].title) + "\\n" + str(STORY_CHAPTERS[current_chapter].story)
+	story_event.emit(status_message)
+	state_changed.emit()
+
+func record_encounter_cleared(camp_name: String, is_boss: bool) -> void:
+	if camp_name not in defeated_camps:
+		defeated_camps.append(camp_name)
+	if camp_name == "حرم فراموش‌شده" and is_boss:
+		final_guardian_defeated = true
+		if current_chapter == 5 and last_region == "دره پادشاهی":
+			_advance_chapter()
+	status_message = "اردوگاه دشمن پاکسازی شد: " + camp_name
 	story_event.emit(status_message)
 	state_changed.emit()
 
@@ -215,7 +228,7 @@ func _inventory_count() -> int:
 	return total
 
 func save_state() -> void:
-	var data := {"health":health,"hunger":hunger,"thirst":thirst,"stamina":stamina,"warmth":warmth,"inventory":inventory,"discovered_regions":discovered_regions,"visited_pois":visited_pois,"current_chapter":current_chapter,"campaign_completed":campaign_completed}
+	var data := {"health":health,"hunger":hunger,"thirst":thirst,"stamina":stamina,"warmth":warmth,"inventory":inventory,"discovered_regions":discovered_regions,"visited_pois":visited_pois,"current_chapter":current_chapter,"campaign_completed":campaign_completed,"final_guardian_defeated":final_guardian_defeated,"defeated_camps":defeated_camps}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file != null: file.store_string(JSON.stringify(data))
 
@@ -239,4 +252,7 @@ func load_state() -> bool:
 	for poi in data.get("visited_pois",[]): visited_pois.append(str(poi))
 	current_chapter = clampi(int(data.get("current_chapter",0)),0,STORY_CHAPTERS.size()-1)
 	campaign_completed = bool(data.get("campaign_completed",false))
+	final_guardian_defeated = bool(data.get("final_guardian_defeated",false))
+	defeated_camps.clear()
+	for camp in data.get("defeated_camps",[]): defeated_camps.append(str(camp))
 	return true

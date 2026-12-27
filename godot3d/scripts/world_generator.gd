@@ -528,6 +528,7 @@ func _build_enemy_camps() -> void:
 	_add_enemy_camp("دژ سنگی", "سپاه آهن سیاه", Vector3(-72.0,get_height_at(-72.0,63.0),63.0), 5, false)
 	_add_enemy_camp("نگهبانان قلب آتش", "فرقه خاکستر", Vector3(58.0,get_height_at(58.0,-48.0),-48.0), 6, true)
 	_add_enemy_camp("پاسگاه مرداب", "شکارچیان تباه", Vector3(76.0,get_height_at(76.0,56.0),56.0), 4, false)
+	_add_enemy_camp("حرم فراموش‌شده", "نگهبانان پیمان", Vector3(25.0,get_height_at(25.0,58.0),58.0), 7, true)
 
 func _add_enemy_camp(camp_name: String, faction: String, pos: Vector3, enemy_count: int, boss: bool) -> void:
 	var camp := Node3D.new()
