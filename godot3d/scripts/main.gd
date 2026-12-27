@@ -658,16 +658,16 @@ func _start_raid_battle() -> String:
 	var enemy_count := mini(4 + battle_wave, 8)
 	for i in range(enemy_count):
 		var pos := Vector3(30.0 + float(i % 3) * 1.8, 0.08, -26.0 + float(i / 3) * 1.8)
-		var enemy := _make_humanoid(pos, true, true)
-		enemy.name = "مهاجم"
+		var enemy := _make_raider(pos, i)
+		enemy.name = "مهاجم زره‌پوش"
 		enemy.set_meta("is_soldier", false)
 		enemy.set_meta("is_enemy", true)
-		enemy.set_meta("health", 65.0 + float(battle_wave) * 8.0)
+		enemy.set_meta("health", 78.0 + float(battle_wave) * 9.0 + float(i % 3) * 12.0)
 		enemy.set_meta("attack_clock", 0.0)
 		unit_nodes.append(enemy)
 		unit_targets.append(pos)
-		unit_speeds.append(0.82)
-		unit_legs.append(_make_limb_animation_rig(enemy))
+		unit_speeds.append(0.78 if i % 3 == 2 else 0.88)
+		unit_legs.append(_make_raider_limb_animation_rig(enemy))
 		unit_animation_players.append(null)
 	combat_message = "موج %d: %d مهاجم وارد قلمرو شدند!" % [battle_wave, enemy_count]
 	return combat_message
@@ -1075,6 +1075,106 @@ func _make_humanoid(pos: Vector3, soldier: bool, enemy: bool = false) -> Node3D:
 	else:
 		_box(root,Vector3(0.72,0.16,0.44),Vector3(0,1.38,0),Color(0.38,0.28,0.18))
 	return root
+
+
+func _add_raider_part(root: Node3D, mesh: Mesh, pos: Vector3, color: Color, scale_value: Vector3 = Vector3.ONE, rotation_value: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = pos
+	part.scale = scale_value
+	part.rotation = rotation_value
+	part.material_override = _mat(color)
+	root.add_child(part)
+	return part
+
+func _make_raider(pos: Vector3, variant: int) -> Node3D:
+	# Smooth 3D raider with layered steel, leather, cloth and heraldry.
+	var root := Node3D.new()
+	root.position = pos
+	add_child(root)
+	var armor_colors := [Color(0.25,0.28,0.32),Color(0.34,0.25,0.20),Color(0.22,0.25,0.29)]
+	var steel: Color = armor_colors[variant % armor_colors.size()]
+	var dark_steel := Color(0.105,0.12,0.15)
+	var red := Color(0.48,0.045,0.055) if variant % 2 == 0 else Color(0.30,0.035,0.045)
+	var leather := Color(0.19,0.105,0.065)
+	var gold := Color(0.72,0.49,0.18)
+	var skin := Color(0.66,0.48,0.36)
+	var torso := CapsuleMesh.new()
+	torso.radius = 0.27
+	torso.height = 0.86
+	_add_raider_part(root,torso,Vector3(0,1.08,0),steel)
+	var chest := SphereMesh.new()
+	_add_raider_part(root,chest,Vector3(0,1.23,0.015),Color(0.39,0.40,0.41),Vector3(0.34,0.32,0.235))
+	var belt := CylinderMesh.new()
+	belt.top_radius = 0.27
+	belt.bottom_radius = 0.27
+	belt.height = 0.105
+	_add_raider_part(root,belt,Vector3(0,0.83,0),leather)
+	var buckle := BoxMesh.new()
+	buckle.size = Vector3(0.12,0.12,0.035)
+	_add_raider_part(root,buckle,Vector3(0,0.84,0.285),gold)
+	var head := SphereMesh.new()
+	_add_raider_part(root,head,Vector3(0,1.78,0),skin,Vector3(0.19,0.225,0.18))
+	var helmet := SphereMesh.new()
+	_add_raider_part(root,helmet,Vector3(0,1.91,-0.005),dark_steel,Vector3(0.235,0.17,0.22))
+	var ridge := BoxMesh.new()
+	ridge.size = Vector3(0.055,0.22,0.055)
+	_add_raider_part(root,ridge,Vector3(0,2.055,0),gold)
+	var visor := BoxMesh.new()
+	visor.size = Vector3(0.27,0.075,0.045)
+	_add_raider_part(root,visor,Vector3(0,1.79,0.17),dark_steel)
+	var cape := BoxMesh.new()
+	cape.size = Vector3(0.48,0.76,0.075)
+	_add_raider_part(root,cape,Vector3(0,1.12,-0.245),red,Vector3(1,1,0.72),Vector3(-0.08,0,0))
+	var shoulder := SphereMesh.new()
+	_add_raider_part(root,shoulder,Vector3(-0.31,1.39,0),steel,Vector3(0.19,0.16,0.21))
+	_add_raider_part(root,shoulder,Vector3(0.31,1.39,0),steel,Vector3(0.19,0.16,0.21))
+	var shield := SphereMesh.new()
+	_add_raider_part(root,shield,Vector3(-0.48,1.02,0.23),red,Vector3(0.30,0.40,0.105),Vector3(0,0,-0.12))
+	var boss := SphereMesh.new()
+	_add_raider_part(root,boss,Vector3(-0.48,1.02,0.335),gold,Vector3(0.085,0.10,0.035))
+	var sword := BoxMesh.new()
+	sword.size = Vector3(0.055,0.76,0.035)
+	_add_raider_part(root,sword,Vector3(0.48,1.03,0.20),Color(0.78,0.81,0.84),Vector3.ONE,Vector3(0,0,-0.12))
+	var guard := BoxMesh.new()
+	guard.size = Vector3(0.25,0.055,0.075)
+	_add_raider_part(root,guard,Vector3(0.48,0.67,0.20),gold)
+	var grip := CylinderMesh.new()
+	grip.top_radius = 0.035
+	grip.bottom_radius = 0.035
+	grip.height = 0.19
+	_add_raider_part(root,grip,Vector3(0.48,0.55,0.20),leather)
+	for side in [-1.0,1.0]:
+		var rivet := SphereMesh.new()
+		_add_raider_part(root,rivet,Vector3(side*0.19,1.26,0.225),gold,Vector3(0.035,0.035,0.025))
+		var skirt := BoxMesh.new()
+		skirt.size = Vector3(0.19,0.31,0.24)
+		_add_raider_part(root,skirt,Vector3(side*0.13,0.63,0.015),leather,Vector3.ONE,Vector3(0,0,side*0.08))
+	return root
+
+func _make_raider_limb_animation_rig(root: Node3D) -> Array:
+	var pivots: Array = []
+	for x in [-0.14,0.14]:
+		var leg := Node3D.new()
+		leg.position = Vector3(x,0.69,0)
+		root.add_child(leg)
+		var leg_mesh := CapsuleMesh.new()
+		leg_mesh.radius = 0.09
+		leg_mesh.height = 0.62
+		_add_raider_part(leg,leg_mesh,Vector3(0,-0.30,0),Color(0.20,0.21,0.23))
+		var boot := SphereMesh.new()
+		_add_raider_part(leg,boot,Vector3(0,-0.59,0.07),Color(0.12,0.085,0.06),Vector3(0.11,0.075,0.17))
+		pivots.append(leg)
+	for x in [-0.34,0.34]:
+		var arm := Node3D.new()
+		arm.position = Vector3(x,1.39,0)
+		root.add_child(arm)
+		var arm_mesh := CapsuleMesh.new()
+		arm_mesh.radius = 0.085
+		arm_mesh.height = 0.53
+		_add_raider_part(arm,arm_mesh,Vector3(0,-0.23,0),Color(0.30,0.31,0.33))
+		pivots.append(arm)
+	return pivots
 
 func _make_limb_animation_rig(root: Node3D) -> Array:
 	var legs: Array = []
