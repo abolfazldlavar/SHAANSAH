@@ -22,6 +22,7 @@ var unit_legs: Array[Array] = []
 var unit_targets: Array[Vector3] = []
 var unit_speeds: Array[float] = []
 var unit_animation_players: Array[AnimationPlayer] = []
+var _shared_rig_animations: Dictionary = {}
 var build_panel: PanelContainer
 var settings_panel: PanelContainer
 var catalog_panel: PanelContainer
@@ -798,8 +799,6 @@ func _spawn_hired_unit(role: String, soldier: bool) -> void:
 	if recruited_player != null:
 		_play_unit_animation(recruited_player, false)
 	unit.name = role
-
-var _shared_rig_animations: Dictionary = {}
 
 func _load_shared_rig_animations() -> void:
 	if not _shared_rig_animations.is_empty():
