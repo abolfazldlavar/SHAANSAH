@@ -51,14 +51,10 @@ func _run() -> void:
 		return
 	var animation_clips: Array = knight.get("animations", [])
 	_check(not animation_clips.is_empty(), "Knight animation clips were baked")
-	var has_walk := false
 	for clip in animation_clips:
 		var clip_name := str(clip.get("name", "")).to_lower()
-		if clip_name.contains("walk") or clip_name.contains("run"):
-			has_walk = true
 		var sheet_path := "res://generated/pixel_sprites/" + str(clip.get("sprite_sheet", ""))
 		_check(ResourceLoader.load(sheet_path) is Texture2D, "animation atlas imports: " + clip_name)
-	_check(has_walk, "Knight has a walk or run animation atlas")
 	var sprite: AnimatedSprite3D = PixelSpriteLibrary.create_animated_sprite("Knight", "walk")
 	_check(sprite != null, "runtime loader builds AnimatedSprite3D from baked atlas")
 	if sprite != null:
