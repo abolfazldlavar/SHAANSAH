@@ -14,6 +14,7 @@ var dragging := false
 var last_pointer := Vector2.ZERO
 var hud_label: Label
 var simulation
+var farm_system: Node
 var unit_nodes: Array[Node3D] = []
 var animals_nodes: Array[Node3D] = []
 var unit_legs: Array[Array] = []
@@ -48,8 +49,8 @@ func _ready() -> void:
 	_build_hud()
 	_spawn_demo_units()
 	_spawn_wildlife()
-	var farm_and_harbor := FarmAndHarbor.new()
-	add_child(farm_and_harbor)
+	farm_system = FarmAndHarbor.new()
+	add_child(farm_system)
 	_update_camera()
 
 func _process(delta: float) -> void:
@@ -575,23 +576,12 @@ func _spawn_hired_unit(role: String, soldier: bool) -> void:
 	unit.name = role
 
 func _spawn_catalog_animal(kind: String) -> void:
-	var root := Node3D.new()
-	root.name = kind
-	root.position = camera_pivot + Vector3(-5.0 - float(animals_nodes.size() % 4) * 1.4, 0.0, 4.0 + float(animals_nodes.size() / 4) * 1.4)
-	add_child(root)
-	var body_color := Color(0.88,0.84,0.72)
-	if kind == "گاو": body_color = Color(0.68,0.65,0.58)
-	elif kind == "خوک": body_color = Color(0.82,0.49,0.48)
-	elif kind == "اسب": body_color = Color(0.42,0.25,0.14)
-	elif kind == "مرغ": body_color = Color(0.92,0.88,0.72)
-	var body_size := Vector3(1.35,0.85,0.65)
-	if kind == "مرغ": body_size = Vector3(0.5,0.48,0.42)
-	_box(root,body_size,Vector3(0,0.65,0),body_color)
-	_box(root,Vector3(0.48,0.55,0.5),Vector3(0.55,1.05,0),body_color)
-	for x in [-0.38,0.38]:
-		for z in [-0.2,0.2]:
-			_box(root,Vector3(0.13,0.48,0.13),Vector3(x,0.24,z),Color(0.25,0.21,0.17))
-	animals_nodes.append(root)
+	var pos := camera_pivot + Vector3(-5.0 - float(animals_nodes.size() % 4) * 1.8, 0.0, 4.0 + float(animals_nodes.size() / 4) * 1.8)
+	if farm_system != null and farm_system.has_method("spawn_animal"):
+		var animal: Node3D = farm_system.spawn_animal(kind,pos)
+		if animal != null:
+			animals_nodes.append(animal)
+
 
 func _build_settings_panel() -> void:
 	settings_panel = PanelContainer.new()
