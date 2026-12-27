@@ -168,7 +168,10 @@ func _build_hud() -> void:
 	_add_action_button(content, "احداث مزرعه", _on_farm_pressed)
 	_add_action_button(content, "خرید گوسفند", _on_sheep_pressed)
 	_add_action_button(content, "ساخت کشتی", _on_ship_pressed)
+	_add_action_button(content, "سوار کردن مسافر", _on_board_pressed)
+	_add_action_button(content, "پیاده کردن مسافر", _on_disembark_pressed)
 	_add_action_button(content, "ذخیره بازی", _on_save_pressed)
+	_add_action_button(content, "بارگذاری ذخیره", _on_load_pressed)
 	_refresh_hud()
 	var hint := Label.new()
 	hint.text = "دارایی‌های سه‌بعدی CC0 بارگذاری شده از GitHub"
@@ -208,11 +211,27 @@ func _on_ship_pressed() -> void:
 	if not simulation.build_ship():
 		hud_label.text += "\nبرای ساخت کشتی چوب یا سنگ کافی نیست."
 
+
+func _on_board_pressed() -> void:
+	if not simulation.board_passenger():
+		hud_label.text += "\nکشتی موجود نیست یا ظرفیت آن تکمیل شده."
+
+func _on_disembark_pressed() -> void:
+	if not simulation.disembark_passenger():
+		hud_label.text += "\nمسافری برای پیاده شدن وجود ندارد."
+
 func _on_save_pressed() -> void:
 	if simulation.save_game():
 		hud_label.text += "\nبازی ذخیره شد."
 	else:
 		hud_label.text += "\nذخیره‌سازی ناموفق بود."
+
+
+func _on_load_pressed() -> void:
+	if simulation.load_game():
+		hud_label.text += "\nذخیره قبلی بارگذاری شد."
+	else:
+		hud_label.text += "\nفایل ذخیره‌ای پیدا نشد."
 
 func _spawn_demo_units() -> void:
 	# Rigged knight model from the CC0 Vuena starter pack.
