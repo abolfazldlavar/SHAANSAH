@@ -54,9 +54,15 @@ var battle_active := false
 var battle_wave := 0
 var combat_message := "نیروها آماده‌اند."
 var main_layer: CanvasLayer
+var selected_units: Array[Node3D] = []
+var multi_select_mode := false
+var move_order_mode := false
+var selection_status_label: Label
+var group_select_button: Button
 
 func _ready() -> void:
 	_build_environment()
+	get_viewport().physics_object_picking = true
 	_build_world()
 	_build_camera()
 	simulation = SettlementSimulation.new()
@@ -84,7 +90,7 @@ func _process(delta: float) -> void:
 		var to_target := target - unit.position
 		to_target.y = 0.0
 		if to_target.length() < 0.8:
-			if bool(unit.get_meta("is_soldier", false)) and str(unit.get_meta("army_order", "")) in ["آرایش خطی", "آرایش دفاعی", "تجمع نیروها"]:
+			if bool(unit.get_meta("manual_order", false)) or (bool(unit.get_meta("is_soldier", false)) and str(unit.get_meta("army_order", "")) in ["آرایش خطی", "آرایش دفاعی", "تجمع نیروها"]):
 				unit_targets[i] = unit.position
 			else:
 				unit_targets[i] = _next_unit_waypoint(i)
@@ -239,11 +245,12 @@ func _build_river() -> void:
 		var mid := (a+b)*0.5
 		var length := a.distance_to(b)
 		var angle := atan2(b.z-a.z,b.x-a.x)
-		var water := _box(self, Vector3(length+2.5,0.22,8.5), mid, Color(0.10,0.42,0.66))
+		var water := _box(self, Vector3(length+2.5,0.12,6.2), mid + Vector3(0.0,-0.035,0.0), Color(0.10,0.42,0.66))
 		water.rotation.y = -angle
-		var bank1 := _box(self, Vector3(length+3.0,0.28,1.4), mid+Vector3(0,-0.10,5.0), Color(0.67,0.58,0.36))
+		var bank_offset := Vector3(sin(angle) * 4.0, -0.10, -cos(angle) * 4.0)
+		var bank1 := _box(self, Vector3(length+3.0,0.20,1.0), mid + bank_offset, Color(0.67,0.58,0.36))
 		bank1.rotation.y = -angle
-		var bank2 := _box(self, Vector3(length+3.0,0.28,1.4), mid+Vector3(0,-0.10,-5.0), Color(0.67,0.58,0.36))
+		var bank2 := _box(self, Vector3(length+3.0,0.20,1.0), mid - bank_offset, Color(0.67,0.58,0.36))
 		bank2.rotation.y = -angle
 
 func _build_forest() -> void:
@@ -417,6 +424,7 @@ func _build_hud() -> void:
 	_add_toolbar_button(toolbar, "بارگذاری", _on_load_pressed)
 	_add_toolbar_button(toolbar, "مرکز نقشه", _center_camera)
 
+	_build_selection_controls()
 	_build_catalog_panel()
 	_build_settings_panel()
 	_build_mobile_controls()
@@ -1056,15 +1064,18 @@ func _spawn_hired_unit(role: String, soldier: bool) -> void:
 	unit.set_meta("attack_range", 7.0 if role in ["کماندار","کماندار پولادی","کماندار عرب"] else (2.5 if role in ["سواره‌نظام","شوالیه"] else 1.8))
 	unit.set_meta("attack_damage", 18.0 if role in ["کماندار","کماندار پولادی","کماندار عرب"] else (30.0 if role in ["سواره‌نظام","شوالیه"] else (26.0 if role == "فرمانده" else 22.0)))
 	unit.set_meta("unit_role", role)
+	unit.name = role
+	unit.set_meta("work_cycle", 0)
+	unit.set_meta("manual_order", soldier)
 	unit_nodes.append(unit)
-	unit_targets.append(_next_unit_waypoint(index))
+	_add_unit_pick_area(unit)
+	unit_targets.append(pos if soldier else _next_unit_waypoint(index))
 	unit_speeds.append(1.05 if role in ["سواره‌نظام","شوالیه"] else (0.72 if soldier else 0.5))
 	unit_legs.append(_make_limb_animation_rig(unit))
 	var recruited_player := _find_animation_player(unit)
 	unit_animation_players.append(recruited_player)
 	if recruited_player != null:
 		_play_unit_animation(recruited_player, false)
-	unit.name = role
 
 func _load_shared_rig_animations() -> void:
 	if not _shared_rig_animations.is_empty():
@@ -1295,6 +1306,154 @@ func _begin_building_placement() -> void:
 	add_child(placement_preview)
 	catalog_status.text = "حالت ساخت فعال است؛ محل مناسب را روی زمین لمس کنید. برای لغو، دکمهٔ بستن را بزنید."
 
+func _build_selection_controls() -> void:
+	var panel := PanelContainer.new()
+	panel.position = Vector2(12, 166)
+	panel.custom_minimum_size = Vector2(300, 58)
+	panel.add_theme_stylebox_override("panel", _fantasy_dock_style())
+	main_layer.add_child(panel)
+	var row := HBoxContainer.new()
+	panel.add_child(row)
+	group_select_button = Button.new()
+	group_select_button.text = "انتخاب گروهی: خاموش"
+	group_select_button.custom_minimum_size = Vector2(112, 40)
+	_style_button(group_select_button)
+	group_select_button.pressed.connect(_toggle_group_selection)
+	row.add_child(group_select_button)
+	var move_button := Button.new()
+	move_button.text = "فرمان حرکت"
+	move_button.custom_minimum_size = Vector2(82, 40)
+	_style_button(move_button)
+	move_button.pressed.connect(_begin_move_order)
+	row.add_child(move_button)
+	var clear_button := Button.new()
+	clear_button.text = "لغو انتخاب"
+	clear_button.custom_minimum_size = Vector2(82, 40)
+	_style_button(clear_button)
+	clear_button.pressed.connect(_clear_unit_selection)
+	row.add_child(clear_button)
+	selection_status_label = Label.new()
+	selection_status_label.position = Vector2(14, 228)
+	selection_status_label.add_theme_color_override("font_color", Color(0.98, 0.88, 0.66))
+	selection_status_label.add_theme_font_size_override("font_size", 13)
+	main_layer.add_child(selection_status_label)
+	_refresh_selection_status()
+
+func _add_unit_pick_area(unit: Node3D) -> void:
+	var area := Area3D.new()
+	area.name = "UnitSelectionArea"
+	area.position = Vector3(0.0, 0.95, 0.0)
+	area.input_ray_pickable = true
+	area.collision_layer = 2
+	area.collision_mask = 0
+	var shape_node := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = 1.15
+	shape_node.shape = shape
+	area.add_child(shape_node)
+	area.set_meta("selectable_unit", unit)
+	unit.add_child(area)
+	unit.set_meta("selection_ring", null)
+
+func _toggle_group_selection() -> void:
+	multi_select_mode = not multi_select_mode
+	group_select_button.text = "انتخاب گروهی: روشن" if multi_select_mode else "انتخاب گروهی: خاموش"
+	_refresh_selection_status()
+
+func _begin_move_order() -> void:
+	if selected_units.is_empty():
+		selection_status_label.text = "ابتدا یک یا چند سرباز را انتخاب کنید."
+		return
+	move_order_mode = true
+	selection_status_label.text = "محل مقصد را روی زمین لمس کنید."
+
+func _clear_unit_selection() -> void:
+	for unit in selected_units:
+		if is_instance_valid(unit):
+			var ring := unit.get_meta("selection_ring") as MeshInstance3D
+			if ring != null:
+				ring.visible = false
+	selected_units.clear()
+	move_order_mode = false
+	_refresh_selection_status()
+
+func _select_unit(unit: Node3D) -> void:
+	if not is_instance_valid(unit) or bool(unit.get_meta("dead", false)) or not bool(unit.get_meta("is_soldier", false)):
+		return
+	if not multi_select_mode:
+		_clear_unit_selection()
+	if selected_units.has(unit):
+		if multi_select_mode:
+			selected_units.erase(unit)
+			var old_ring := unit.get_meta("selection_ring") as MeshInstance3D
+			if old_ring != null:
+				old_ring.visible = false
+	else:
+		selected_units.append(unit)
+		var ring := unit.get_meta("selection_ring") as MeshInstance3D
+		if ring == null:
+			ring = MeshInstance3D.new()
+			var torus := TorusMesh.new()
+			torus.inner_radius = 0.62
+			torus.outer_radius = 0.82
+			ring.mesh = torus
+			ring.position = Vector3(0.0, 0.035, 0.0)
+			ring.material_override = _mat(Color(0.96, 0.73, 0.18))
+			unit.add_child(ring)
+			unit.set_meta("selection_ring", ring)
+		else:
+			ring.visible = true
+	_refresh_selection_status()
+
+func _refresh_selection_status() -> void:
+	if selection_status_label == null:
+		return
+	selection_status_label.text = "نیروهای انتخاب‌شده: %d%s" % [selected_units.size(), " | مقصد را لمس کنید" if move_order_mode else ""]
+
+func _pick_unit_at(screen_position: Vector2) -> Node3D:
+	var ray_origin := camera.project_ray_origin(screen_position)
+	var ray_direction := camera.project_ray_normal(screen_position)
+	var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_direction * 250.0)
+	query.collision_mask = 2
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return null
+	var collider := hit.get("collider") as Area3D
+	if collider == null or not collider.has_meta("selectable_unit"):
+		return null
+	return collider.get_meta("selectable_unit") as Node3D
+
+func _issue_selected_move(screen_position: Vector2) -> bool:
+	var destination: Variant = _screen_to_ground(screen_position)
+	if destination == null:
+		selection_status_label.text = "نقطهٔ مقصد روی زمین نیست."
+		return false
+	var target: Vector3 = destination
+	for i in range(selected_units.size()):
+		var unit := selected_units[i]
+		if not is_instance_valid(unit) or bool(unit.get_meta("dead", false)):
+			continue
+		var offset := Vector3((float(i) - float(selected_units.size() - 1) * 0.5) * 1.8, 0.08, 0.0)
+		var index := unit_nodes.find(unit)
+		if index >= 0 and index < unit_targets.size():
+			unit_targets[index] = target + offset
+			unit.set_meta("manual_order", true)
+			unit.set_meta("army_order", "فرمان دستی")
+	move_order_mode = false
+	selection_status_label.text = "فرمان حرکت برای %d نیرو صادر شد." % selected_units.size()
+	return true
+
+func _handle_world_tap(screen_position: Vector2) -> bool:
+	if move_order_mode:
+		return _issue_selected_move(screen_position)
+	var picked := _pick_unit_at(screen_position)
+	if picked != null:
+		_select_unit(picked)
+		return true
+	return false
+
 func _screen_to_ground(screen_position: Vector2) -> Variant:
 	var origin := camera.project_ray_origin(screen_position)
 	var direction := camera.project_ray_normal(screen_position)
@@ -1445,12 +1604,16 @@ func _spawn_demo_units() -> void:
 		if unit == null:
 			unit = _make_humanoid(pos,i>=7)
 		unit.name = "سرباز" if i < 7 else "شهروند"
+		unit.set_meta("unit_role", "نگهبان" if i < 7 else "شهروند")
 		unit.set_meta("is_soldier", i < 7)
 		unit.set_meta("is_enemy", false)
 		unit.set_meta("health", 100.0)
 		unit.set_meta("attack_clock", 0.0)
+		unit.set_meta("manual_order", i < 7)
+		unit.set_meta("work_cycle", 0)
 		unit_nodes.append(unit)
-		unit_targets.append(_next_unit_waypoint(i))
+		_add_unit_pick_area(unit)
+		unit_targets.append(pos if i < 7 else _next_unit_waypoint(i))
 		unit_speeds.append(0.75 + float(i % 4) * 0.12)
 		var legs: Array = []
 		if i >= 4:
@@ -1485,9 +1648,12 @@ func _play_unit_animation(player: AnimationPlayer, moving: bool, action: String 
 				return
 
 func _next_unit_waypoint(index: int) -> Vector3:
-	var role := "شهروند"
-	if index >= 0 and index < unit_nodes.size():
-		role = unit_nodes[index].name
+	if index < 0 or index >= unit_nodes.size():
+		return Vector3.ZERO
+	var unit := unit_nodes[index]
+	var role := str(unit.get_meta("unit_role", unit.name))
+	if bool(unit.get_meta("is_soldier", false)) or role == "نگهبان":
+		return unit.position
 	var worksite := Vector3.ZERO
 	match role:
 		"کشاورز", "دهقان":
@@ -1509,10 +1675,12 @@ func _next_unit_waypoint(index: int) -> Vector3:
 		"کشیش":
 			worksite = Vector3(-8.0,0.08,17.0)
 		_:
-			worksite = Vector3.ZERO
-	var angle := world_time * 0.13 + float(index) * 2.399963
-	var radius := 1.8 + float((index * 7) % 4) * 0.55
-	return worksite + Vector3(cos(angle) * radius,0.08,sin(angle) * radius)
+			worksite = Vector3(-12.0,0.08,-13.0) if index % 2 == 0 else Vector3(18.0,0.08,-9.0)
+	var cycle := int(unit.get_meta("work_cycle", 0))
+	unit.set_meta("work_cycle", cycle + 1)
+	var lane := 1.6 + float(index % 3) * 0.7
+	var offset := Vector3(lane,0.08,lane * 0.55) if cycle % 2 == 0 else Vector3(-lane,0.08,-lane * 0.55)
+	return worksite + offset
 
 func _find_animation_player(node: Node) -> AnimationPlayer:
 	for child in node.get_children():
@@ -1920,6 +2088,7 @@ func _apply_army_order(order: String) -> String:
 	for i in range(soldiers.size()):
 		var unit := soldiers[i]
 		unit.set_meta("army_order", order)
+		unit.set_meta("manual_order", false)
 		var offset := Vector3.ZERO
 		match order:
 			"آرایش خطی":
@@ -1942,6 +2111,8 @@ func _apply_army_order(order: String) -> String:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not placement_mode and _handle_world_tap(event.position):
+			return
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed and placement_mode:
 			_try_place_building_at(event.position)
 			return
@@ -1961,6 +2132,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pan_camera(event.position)
 	elif event is InputEventScreenTouch:
 		if event.pressed and not event.canceled:
+			if not placement_mode and _handle_world_tap(event.position):
+				return
 			touch_points[event.index] = event.position
 			if placement_mode and touch_points.size() == 1:
 				_try_place_building_at(event.position)
