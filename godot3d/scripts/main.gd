@@ -1589,11 +1589,13 @@ func _process_wildlife_ai(delta: float) -> void:
 				var flee := Vector3(animal.position.x - threat.position.x, 0.0, animal.position.z - threat.position.z).normalized()
 				animal.set_meta("ai_target", animal.position + flee * 13.0)
 				animal.set_meta("ai_state", "flee")
-			elif str(animal.get_meta("ai_state", "idle")) in ["idle", "flee", "hunt"] or Vector2(animal.position.x, animal.position.z).distance_to(Vector2((animal.get_meta("ai_target") as Vector3).x, (animal.get_meta("ai_target") as Vector3).z)) < 1.2:
-				var angle := randf() * TAU
-				var radius := randf_range(4.0, 10.0)
-				animal.set_meta("ai_target", animal.position + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius))
-				animal.set_meta("ai_state", "roam")
+			else:
+				var current_target: Vector3 = animal.get_meta("ai_target")
+				if str(animal.get_meta("ai_state", "idle")) in ["idle", "flee", "hunt"] or Vector2(animal.position.x, animal.position.z).distance_to(Vector2(current_target.x, current_target.z)) < 1.2:
+					var angle := randf() * TAU
+					var radius := randf_range(4.0, 10.0)
+					animal.set_meta("ai_target", animal.position + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius))
+					animal.set_meta("ai_state", "roam")
 		var target: Vector3 = animal.get_meta("ai_target")
 		var direction := target - animal.position
 		direction.y = 0.0
