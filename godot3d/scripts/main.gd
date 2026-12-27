@@ -30,6 +30,9 @@ var active_catalog := "ساختمان‌ها"
 var selected_catalog_item: Dictionary = {}
 var selected_building := "خانه"
 var build_count := 0
+var placement_mode := false
+var placement_preview: MeshInstance3D
+var placed_building_positions: Array[Vector3] = []
 var world_time := 0.0
 var day_night_light: DirectionalLight3D
 var main_layer: CanvasLayer
@@ -445,9 +448,9 @@ func _build_catalog_panel() -> void:
 	catalog_body.add_theme_constant_override("separation", 5)
 	scroll.add_child(catalog_body)
 	var build_selected := Button.new()
-	build_selected.text = "ساخت ساختمان انتخاب‌شده"
+	build_selected.text = "انتخاب محل ساخت روی نقشه"
 	_style_button(build_selected)
-	build_selected.pressed.connect(_place_selected_building)
+	build_selected.pressed.connect(_begin_building_placement)
 	outer.add_child(build_selected)
 	catalog_status = Label.new()
 	catalog_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -456,7 +459,7 @@ func _build_catalog_panel() -> void:
 	var close := Button.new()
 	close.text = "بستن دفتر"
 	_style_button(close)
-	close.pressed.connect(func(): catalog_panel.visible = false)
+	close.pressed.connect(func(): catalog_panel.visible = false; placement_mode = false; if placement_preview != null: placement_preview.queue_free(); placement_preview = null)
 	outer.add_child(close)
 	catalog_panel.visible = false
 
@@ -627,32 +630,84 @@ func _toggle_settings_panel() -> void:
 func _select_building(item: String) -> void:
 	selected_building = item
 
-func _place_selected_building() -> void:
+func _begin_building_placement() -> void:
+	if not simulation.BUILDING_COSTS.has(selected_building):
+		catalog_status.text = "این سازه هنوز در فهرست ساخت قابل اجرا تعریف نشده است."
+		return
+	placement_mode = true
+	if placement_preview != null:
+		placement_preview.queue_free()
+	var marker := BoxMesh.new()
+	marker.size = Vector3(4.2,0.12,4.2)
+	placement_preview = MeshInstance3D.new()
+	placement_preview.mesh = marker
+	var preview_material := StandardMaterial3D.new()
+	preview_material.albedo_color = Color(0.25,0.9,0.35,0.38)
+	preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	preview_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	placement_preview.material_override = preview_material
+	placement_preview.position = Vector3(camera_pivot.x,0.08,camera_pivot.z)
+	add_child(placement_preview)
+	catalog_status.text = "حالت ساخت فعال است؛ محل مناسب را روی زمین لمس کنید. برای لغو، دکمهٔ بستن را بزنید."
+
+func _screen_to_ground(screen_position: Vector2) -> Variant:
+	var origin := camera.project_ray_origin(screen_position)
+	var direction := camera.project_ray_normal(screen_position)
+	var ground := Plane(Vector3.UP,0.0)
+	return ground.intersects_ray(origin,direction)
+
+func _is_build_site_valid(pos: Vector3) -> bool:
+	if absf(pos.x) > 82.0 or absf(pos.z) > 82.0:
+		return false
+	if pos.distance_to(Vector3.ZERO) < 7.0:
+		return false
+	for existing in placed_building_positions:
+		if Vector2(pos.x,pos.z).distance_to(Vector2(existing.x,existing.z)) < 5.0:
+			return false
+	return true
+
+func _try_place_building_at(screen_position: Vector2) -> void:
+	var hit: Variant = _screen_to_ground(screen_position)
+	if hit == null:
+		catalog_status.text = "محل انتخاب‌شده روی زمین نیست."
+		return
+	var pos: Vector3 = hit
+	pos.x = snappedf(pos.x,2.0)
+	pos.z = snappedf(pos.z,2.0)
+	if not _is_build_site_valid(pos):
+		catalog_status.text = "این محل برای ساخت مناسب نیست؛ از قلعه و ساختمان‌های دیگر فاصله بگیرید."
+		return
 	if not simulation.build_structure(selected_building):
-		catalog_status.text = "ساخت انجام نشد: منابع کافی نیست یا این ساختمان هنوز در سیستم ساخت تعریف نشده."
+		catalog_status.text = "منابع یا پیش‌نیازهای لازم برای ساخت کافی نیست."
 		return
 	build_count += 1
-	var pos := camera_pivot + Vector3(5.0 + float(build_count%3)*5.0, 0, 5.0 + float(build_count/3)*5.0)
 	var asset_paths := {
 		"خانه":KAYKIT+"buildings/green/building_home_A_green.gltf",
 		"بازار":KAYKIT+"buildings/green/building_market_green.gltf",
 		"آسیاب":KAYKIT+"buildings/green/building_windmill_green.gltf",
 		"پادگان":KAYKIT+"buildings/green/building_barracks_green.gltf",
-		"کارگاه آهنگری":KAYKIT+"buildings/green/building_blacksmith_green.gltf"
+		"کارگاه آهنگری":KAYKIT+"buildings/green/building_blacksmith_green.gltf",
+		"کلبه چوب‌بُر":KAYKIT+"buildings/green/building_lumbermill_green.gltf"
 	}
 	var placed: Node3D
 	if asset_paths.has(selected_building):
 		placed = _add_asset(asset_paths[selected_building],pos,1.8)
 	if placed == null:
-		var colors := {"مزرعه":Color(0.35,0.58,0.25),"برج نگهبانی":Color(0.60,0.58,0.53),"کلبه چوب‌بُر":Color(0.48,0.34,0.21)}
+		var colors := {"مزرعه":Color(0.35,0.58,0.25),"برج نگهبانی":Color(0.60,0.58,0.53),"کلبه چوب‌بُر":Color(0.48,0.34,0.21),"دیوار و دروازه":Color(0.52,0.52,0.49)}
 		var root := Node3D.new()
 		root.position = pos
 		add_child(root)
 		_box(root,Vector3(4.0,2.8,4.0),Vector3(0,1.4,0),colors.get(selected_building,Color(0.62,0.49,0.34)))
 		_box(root,Vector3(4.6,0.45,4.6),Vector3(0,2.95,0),Color(0.35,0.19,0.12))
-	catalog_status.text = selected_building + " ساخته شد و منابع کسر شد."
+	placed_building_positions.append(pos)
+	if placement_preview != null:
+		placement_preview.queue_free()
+		placement_preview = null
+	placement_mode = false
+	catalog_status.text = selected_building + " در محل انتخاب‌شده ساخته شد و هزینه کسر شد."
 	catalog_panel.visible = false
 	_refresh_hud()
+
 
 func _set_zoom(value: float) -> void:
 	camera_distance = clampf(value, CAMERA_MIN_ZOOM, CAMERA_MAX_ZOOM)
@@ -779,6 +834,9 @@ func _spawn_wildlife() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed and placement_mode:
+			_try_place_building_at(event.position)
+			return
 		if event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
 			dragging=false
 		elif event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
@@ -788,13 +846,35 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_zoom(camera_distance-3.0)
 		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
 			_set_zoom(camera_distance+3.0)
-	elif event is InputEventMouseMotion and dragging:
-		_pan_camera(event.position)
+	elif event is InputEventMouseMotion:
+		if placement_mode:
+			_update_placement_preview(event.position)
+		elif dragging:
+			_pan_camera(event.position)
 	elif event is InputEventScreenTouch:
+		if event.pressed and placement_mode:
+			_try_place_building_at(event.position)
+			return
 		dragging=event.pressed
 		last_pointer=event.position
 	elif event is InputEventScreenDrag:
-		_pan_camera(event.position)
+		if placement_mode:
+			_update_placement_preview(event.position)
+		else:
+			_pan_camera(event.position)
+
+func _update_placement_preview(screen_position: Vector2) -> void:
+	if placement_preview == null:
+		return
+	var hit: Variant = _screen_to_ground(screen_position)
+	if hit != null:
+		var pos: Vector3 = hit
+		pos.x = snappedf(pos.x,2.0)
+		pos.z = snappedf(pos.z,2.0)
+		placement_preview.position = Vector3(pos.x,0.08,pos.z)
+		var material := placement_preview.material_override as StandardMaterial3D
+		material.albedo_color = Color(0.25,0.9,0.35,0.38) if _is_build_site_valid(pos) else Color(0.95,0.2,0.16,0.42)
+
 
 func _pan_camera(pointer: Vector2) -> void:
 	var delta := pointer-last_pointer
