@@ -19,6 +19,7 @@ var world_generator: Node3D
 var survival_campaign
 var survival_status_label: Label
 var weather_controller
+var audio_manager
 var camera_pivot := Vector3.ZERO
 var camera_distance := 34.0
 var dragging := false
@@ -1747,6 +1748,9 @@ func _start_world_encounter(site_index: int) -> void:
 		unit_legs.append([])
 		unit_animation_players.append(_find_animation_player(enemy))
 	combat_message = "کمین دشمن: %s — %d جنگجو" % [str(site.get("name","اردوگاه")),enemy_count]
+	if audio_manager != null:
+		audio_manager.play_music("battle")
+		audio_manager.play_sfx("combat")
 	if catalog_status != null:
 		catalog_status.text = combat_message
 	if survival_campaign != null:
