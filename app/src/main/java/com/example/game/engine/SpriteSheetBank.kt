@@ -772,6 +772,7 @@ class SpriteSheetBank {
                 px(c, p, 4, 1, 1, 9, trimGold)
                 px(c, p, 1, 1, 3, 4, mainColor)
             }
+        }
         // Fine silhouette accents for human NPCs: face, eyes, belt, sleeve and boot highlights.
         if (type == UnitType.WORKER || type == UnitType.SWORDSMAN || type == UnitType.SPEARMAN ||
             type == UnitType.ARCHER || type == UnitType.ARMORED) {
@@ -780,7 +781,6 @@ class SpriteSheetBank {
             px(c,p,6,11,5,1,trimGold)
             px(c,p,5,13,2,2,0xFF35251B.toInt()); px(c,p,9,13,2,2,0xFF35251B.toInt())
             px(c,p,5,7,1,3,0xFFE2C9A6.toInt()); px(c,p,10,7,1,3,0xFFE2C9A6.toInt())
-        }
         }
         return bmp
     }
