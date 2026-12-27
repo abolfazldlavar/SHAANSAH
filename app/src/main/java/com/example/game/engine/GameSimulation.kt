@@ -1039,6 +1039,13 @@ class GameSimulation(
         if (unitType == UnitType.TRANSPORT_SHIP) {
             return tile == TileType.WATER || tile == TileType.DEEP_WATER
         }
+        if (tile == TileType.WATER || tile == TileType.DEEP_WATER) {
+            // A nearby friendly transport vessel provides a ferry corridor for landing parties.
+            return world.units.any {
+                it.type == UnitType.TRANSPORT_SHIP && it.faction == faction &&
+                    hypot(it.x - x, it.y - y) <= 11.5f
+            }
+        }
         if (!tile.walkable) return false
         // Check blocking walls & enemy gates
         for (b in world.buildings) {
