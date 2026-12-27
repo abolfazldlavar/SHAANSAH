@@ -3,7 +3,7 @@ extends Node
 signal state_changed
 
 const SAVE_PATH := "user://shahanshah_settlement.json"
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 const BUILDING_COSTS := {
 	"قلعه و دژ":{"wood":80,"stone":120},
 	"خانه":{"wood":20,"stone":5},
@@ -15,6 +15,7 @@ const BUILDING_COSTS := {
 	"انبار":{"wood":25},
 	"انبار غذا":{"wood":20},
 	"چاه":{"wood":10,"stone":15},
+	"معدن سنگ":{"wood":25,"stone":15},
 	"کلیسا":{"wood":30,"stone":30},
 	"مسافرخانه":{"wood":25},
 	"پادگان":{"wood":35,"stone":20},
@@ -42,6 +43,7 @@ const BUILDING_REQUIREMENTS := {
 }
 const WORKER_REQUIREMENTS := {
 	"چوب‌بُر":"کلبه چوب‌بُر",
+	"سنگ‌بُر":"معدن سنگ",
 	"کشاورز":"مزرعه",
 	"آسیابان":"آسیاب",
 	"نانوا":"نانوایی",
@@ -97,6 +99,8 @@ var trade_route_clock: float = 0.0
 var trade_route_active: bool = false
 var worker_priority: Dictionary = {"کشاورز":1,"چوب‌بُر":1,"سنگ‌بُر":1,"آسیابان":1,"نانوا":1}
 var game_day: int = 1
+var days_without_food: int = 0
+var growth_clock_days: int = 0
 
 func _process(delta: float) -> void:
 	production_clock += delta
@@ -140,6 +144,7 @@ func _produce_resources() -> void:
 	resources["gold"] = int(resources.get("gold",0)) + gold_gain
 	resources["food"] = int(resources.get("food",0)) + food_gain
 	resources["wood"] = int(resources.get("wood",0)) + wood_gain
+	_clamp_resources_to_storage()
 	state_changed.emit()
 
 func _prioritized_workers(role: String, count: int) -> int:
@@ -150,18 +155,45 @@ func _prioritized_workers(role: String, count: int) -> int:
 
 func _advance_day() -> void:
 	game_day += 1
-	var food_need := maxi(1, int(population / 4))
-	resources["food"] = maxi(0, int(resources.get("food",0)) - food_need)
-	if int(resources.get("food",0)) == 0:
-		popularity = maxi(0, popularity - 5)
+	var food_need := maxi(1, int(ceil(float(population) * 0.35)))
+	var available_food := int(resources.get("food",0))
+	if available_food >= food_need:
+		resources["food"] = available_food - food_need
+		days_without_food = 0
+		popularity = mini(100, popularity + 2)
 	else:
-		popularity = mini(100, popularity + 1)
+		resources["food"] = 0
+		days_without_food += 1
+		popularity = maxi(0, popularity - 8)
+		if days_without_food >= 3 and population > 1:
+			population -= 1
+			days_without_food = 0
+	if popularity >= 75 and population < housing_capacity and int(resources.get("food",0)) >= food_need * 2:
+		growth_clock_days += 1
+		if growth_clock_days >= 3:
+			population += 1
+			workers["شهروند"] = int(workers.get("شهروند",0)) + 1
+			growth_clock_days = 0
+	else:
+		growth_clock_days = 0
 	if tax_rate > 0:
 		resources["gold"] = int(resources.get("gold",0)) + tax_rate * maxi(1, int(population / 10))
 		popularity = maxi(0, popularity - maxi(0, tax_rate - 1))
 	elif popularity < 100:
 		popularity = mini(100, popularity + 1)
+	_clamp_resources_to_storage()
 	state_changed.emit()
+
+func storage_capacity(resource: String) -> int:
+	var warehouse_count := int(buildings.get("انبار",0))
+	var granary_count := int(buildings.get("انبار غذا",0))
+	if resource in ["food","wheat","flour","bread"]:
+		return 180 + granary_count * 220 + warehouse_count * 80
+	return 250 + warehouse_count * 220
+
+func _clamp_resources_to_storage() -> void:
+	for key in resources.keys():
+		resources[key] = clampi(int(resources[key]),0,storage_capacity(str(key)))
 
 func _can_pay(cost: Dictionary) -> bool:
 	for key in cost:
@@ -282,6 +314,7 @@ func process_trade_route() -> bool:
 		return false
 	resources["food"] = int(resources.get("food",0)) - 2
 	resources["gold"] = int(resources.get("gold",0)) + 8
+	_clamp_resources_to_storage()
 	state_changed.emit()
 	return true
 
@@ -335,7 +368,7 @@ func save_game() -> bool:
 		"workers":workers,"worker_priority":worker_priority,"army":army,"animals":animals,"farms":farms,
 		"sheep":sheep,"cows":cows,"pigs":pigs,"horses":horses,
 		"chickens":chickens,"ships":ships,"passengers":passengers,
-		"population":population,"housing_capacity":housing_capacity,"tax_rate":tax_rate,"popularity":popularity,"game_day":game_day,"trade_route_active":trade_route_active
+		"population":population,"housing_capacity":housing_capacity,"tax_rate":tax_rate,"popularity":popularity,"game_day":game_day,"days_without_food":days_without_food,"growth_clock_days":growth_clock_days,"trade_route_active":trade_route_active
 	}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file == null: return false
@@ -373,5 +406,8 @@ func load_game() -> bool:
 	tax_rate = clampi(int(parsed.get("tax_rate",tax_rate)),0,5)
 	popularity = clampi(int(parsed.get("popularity",popularity)),0,100)
 	game_day = maxi(1,int(parsed.get("game_day",game_day)))
+	days_without_food = clampi(int(parsed.get("days_without_food",0)),0,2)
+	growth_clock_days = clampi(int(parsed.get("growth_clock_days",0)),0,2)
+	_clamp_resources_to_storage()
 	state_changed.emit()
 	return true
