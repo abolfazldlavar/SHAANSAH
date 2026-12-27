@@ -38,8 +38,8 @@ class SpriteSheetBank(private val context: Context) {
         }
         // Generate resource nodes
         ResourceType.entries.forEach { r ->
-            for (v in 0..3) {
-                resourceSprites[r.ordinal * 4 + v] = createResourceBitmap(r, v)
+            for (v in 0..6) {
+                resourceSprites[r.ordinal * 8 + v] = createResourceBitmap(r, v)
             }
         }
         // High-quality CC0 environment sprites, kept at native pixel density.
