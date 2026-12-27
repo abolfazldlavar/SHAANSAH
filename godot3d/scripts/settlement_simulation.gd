@@ -92,14 +92,14 @@ func _produce_resources() -> void:
 
 func _advance_day() -> void:
 	game_day += 1
-	var food_need := maxi(1, population / 4)
+	var food_need := maxi(1, int(population / 4))
 	resources["food"] = maxi(0, int(resources.get("food",0)) - food_need)
 	if int(resources.get("food",0)) == 0:
 		popularity = maxi(0, popularity - 5)
 	else:
 		popularity = mini(100, popularity + 1)
 	if tax_rate > 0:
-		resources["gold"] = int(resources.get("gold",0)) + tax_rate * maxi(1, population / 10)
+		resources["gold"] = int(resources.get("gold",0)) + tax_rate * maxi(1, int(population / 10))
 	state_changed.emit()
 
 func _can_pay(cost: Dictionary) -> bool:
