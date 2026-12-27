@@ -374,6 +374,29 @@ func resolve_raid(enemy_strength: int) -> Dictionary:
 	state_changed.emit()
 	return {"success":won,"message":last_raid_report,"gold_loss":gold_loss,"food_loss":food_loss,"defense":defense,"threat":threat}
 
+func resolve_battle_result(won: bool, enemy_strength: int) -> Dictionary:
+	if raid_cooldown_days > 0:
+		return {"success":false,"message":"گزارش دیده‌بانی: هنوز زمان یورش بعدی نرسیده."}
+	var threat := maxi(1, enemy_strength)
+	var gold_loss := 0
+	var food_loss := 0
+	if won:
+		resources["gold"] = int(resources.get("gold",0)) + threat
+		popularity = mini(100, popularity + 3)
+		last_raid_report = "دفاع موفق! نیروهای قلمرو مهاجمان را عقب راندند."
+	else:
+		gold_loss = mini(int(resources.get("gold",0)), threat * 2)
+		food_loss = mini(int(resources.get("food",0)), threat * 3)
+		resources["gold"] = int(resources.get("gold",0)) - gold_loss
+		resources["food"] = int(resources.get("food",0)) - food_loss
+		raid_losses += 1
+		popularity = maxi(0, popularity - 10)
+		last_raid_report = "یورش دشمن خسارت زد؛ خزانه و آذوقه کاهش یافت."
+	raid_cooldown_days = 5
+	_clamp_resources_to_storage()
+	state_changed.emit()
+	return {"success":won,"message":last_raid_report,"gold_loss":gold_loss,"food_loss":food_loss,"threat":threat}
+
 func season_name() -> String:
 	return ["بهار","تابستان","پاییز","زمستان"][season_index]
 

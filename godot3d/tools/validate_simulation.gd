@@ -99,6 +99,31 @@ func _run() -> void:
 	_check(needs.storage_capacity("food") == 400, "granary increases food storage")
 	needs.queue_free()
 
+	var battle_win = SettlementSimulation.new()
+	root.add_child(battle_win)
+	var win_gold_before := int(battle_win.resources.gold)
+	var win_popularity_before := battle_win.popularity
+	var visual_win: Dictionary = battle_win.resolve_battle_result(true, 12)
+	_check(bool(visual_win.get("success", false)), "visual battle victory is authoritative")
+	_check(int(battle_win.resources.gold) == win_gold_before + 12, "victory reward follows visual battle result")
+	_check(battle_win.popularity == mini(100, win_popularity_before + 3), "victory popularity reward")
+	_check(battle_win.raid_cooldown_days == 5, "visual battle victory starts cooldown")
+	_check(not bool(battle_win.resolve_battle_result(false, 10).get("success", true)), "second raid rejected during cooldown")
+	battle_win.queue_free()
+
+	var battle_loss = SettlementSimulation.new()
+	root.add_child(battle_loss)
+	var loss_gold_before := int(battle_loss.resources.gold)
+	var loss_food_before := int(battle_loss.resources.food)
+	var loss_popularity_before := battle_loss.popularity
+	var visual_loss: Dictionary = battle_loss.resolve_battle_result(false, 8)
+	_check(not bool(visual_loss.get("success", true)), "visual battle defeat remains a defeat")
+	_check(int(battle_loss.resources.gold) == loss_gold_before - 16, "defeat gold loss follows visual battle")
+	_check(int(battle_loss.resources.food) == loss_food_before - 24, "defeat food loss follows visual battle")
+	_check(battle_loss.popularity == maxi(0, loss_popularity_before - 10), "defeat popularity penalty")
+	_check(battle_loss.raid_losses == 1, "defeat increments raid losses")
+	battle_loss.queue_free()
+
 	var herd = SettlementSimulation.new()
 	root.add_child(herd)
 	herd.buildings["آغل دام"] = 1

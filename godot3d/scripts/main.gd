@@ -651,6 +651,8 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 func _start_raid_battle() -> String:
 	if battle_active:
 		return "نبرد جاری است؛ نیروها درگیر هستند."
+	if simulation.raid_cooldown_days > 0:
+		return "نیروهای دیده‌بانی گزارش می‌دهند که هنوز %d روز تا امکان یورش بعدی باقی مانده است." % simulation.raid_cooldown_days
 	battle_active = true
 	battle_wave += 1
 	var enemy_count := mini(4 + battle_wave, 8)
@@ -751,10 +753,10 @@ func _process_combat(delta: float) -> void:
 	if enemies_alive == 0 or living_defenders == 0:
 		battle_active = false
 		if enemies_alive == 0:
-			var result: Dictionary = simulation.resolve_raid(6 + battle_wave * 2)
+			var result: Dictionary = simulation.resolve_battle_result(true, 6 + battle_wave * 2)
 			combat_message = "موج دشمن دفع شد؛ %s" % str(result.get("message",""))
 		else:
-			var defeat_result: Dictionary = simulation.resolve_raid(30 + battle_wave * 5)
+			var defeat_result: Dictionary = simulation.resolve_battle_result(false, 30 + battle_wave * 5)
 			combat_message = "نیروهای مدافع شکست خوردند؛ %s" % str(defeat_result.get("message",""))
 		if catalog_status != null:
 			catalog_status.text = combat_message
