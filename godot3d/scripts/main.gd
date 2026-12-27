@@ -1289,19 +1289,64 @@ func _load_shared_rig_animations() -> void:
 		source_root.free()
 
 func _attach_shared_rig_animations(model: Node3D) -> void:
+	# Some KayKit character GLBs omit their own AnimationPlayer or expose a
+	# different node path for the same Rig_Medium skeleton. Create a player
+	# when needed and retarget shared clips to the actual skeleton path.
 	var player := _find_animation_player(model)
 	if player == null:
-		return
+		player = AnimationPlayer.new()
+		player.name = "AnimationPlayer"
+		model.add_child(player)
+		player.root_node = NodePath("..")
 	_load_shared_rig_animations()
 	if _shared_rig_animations.is_empty():
 		return
+	var animation_root := player.get_node_or_null(player.root_node)
+	if animation_root == null:
+		animation_root = model
+	var skeleton := _find_skeleton(model)
 	var library := AnimationLibrary.new()
 	for animation_name in _shared_rig_animations:
-		library.add_animation(String(animation_name), _shared_rig_animations[animation_name].duplicate(true))
+		var animation: Animation = _shared_rig_animations[animation_name].duplicate(true)
+		_retarget_shared_animation(animation, animation_root, skeleton)
+		library.add_animation(String(animation_name), animation)
 	if player.has_animation_library("battle"):
 		player.remove_animation_library("battle")
 	player.add_animation_library("battle", library)
 	model.set_meta("shared_combat_animations", true)
+
+func _find_skeleton(node: Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for child in node.get_children():
+		var found := _find_skeleton(child)
+		if found != null:
+			return found
+	return null
+
+func _retarget_shared_animation(animation: Animation, animation_root: Node, skeleton: Skeleton3D) -> void:
+	if skeleton == null:
+		return
+	var target_skeleton_path := animation_root.get_path_to(skeleton)
+	# Bone tracks use paths such as Rig_Medium/Skeleton3D:upperarm.r.
+	# Resolve them against the destination model rather than assuming every
+	# character GLB has the exact same imported hierarchy.
+	for track_index in range(animation.get_track_count() - 1, -1, -1):
+		var track_path := animation.track_get_path(track_index)
+		var path_text := str(track_path)
+		var separator := path_text.find(":")
+		if separator < 0:
+			continue
+		var node_path_text := path_text.substr(0, separator)
+		var bone_name := path_text.substr(separator + 1)
+		var resolved_node := animation_root.get_node_or_null(NodePath(node_path_text))
+		if resolved_node is Skeleton3D and (resolved_node as Skeleton3D).find_bone(bone_name) >= 0:
+			continue
+		if skeleton.find_bone(bone_name) >= 0:
+			animation.track_set_path(track_index, NodePath(str(target_skeleton_path) + ":" + bone_name))
+		else:
+			# An absent optional bone should not invalidate the entire clip.
+			animation.remove_track(track_index)
 
 func _make_rigged_unit(kind: String, pos: Vector3) -> Node3D:
 	var model_file := "Knight.glb"
