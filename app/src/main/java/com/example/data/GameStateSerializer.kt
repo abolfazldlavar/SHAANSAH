@@ -235,11 +235,12 @@ object GameStateSerializer {
             }
 
             // Restore wildlife and domesticated herds; older saves remain compatible.
-            world.animals.clear()
-            val aArr = root.optJSONArray("animals") ?: JSONArray()
-            for (i in 0 until aArr.length()) {
-                val o = aArr.getJSONObject(i)
-                world.animals.add(WildAnimal(
+            val aArr = root.optJSONArray("animals")
+            if (aArr != null) {
+                world.animals.clear()
+                for (i in 0 until aArr.length()) {
+                    val o = aArr.getJSONObject(i)
+                    world.animals.add(WildAnimal(
                     id = o.getInt("id"), kind = o.optInt("kind", 0),
                     x = o.getDouble("x").toFloat(), y = o.getDouble("y").toFloat(),
                     targetX = o.optDouble("tx", o.getDouble("x")).toFloat(),
@@ -250,7 +251,8 @@ object GameStateSerializer {
                     isTamed = o.optBoolean("tamed", false),
                     ownerFaction = runCatching { Faction.valueOf(o.optString("owner", "NEUTRAL")) }.getOrDefault(Faction.NEUTRAL),
                     productionTimer = o.optDouble("prod", 0.0).toFloat()
-                ))
+                    ))
+                }
             }
 
             // Restore villages
