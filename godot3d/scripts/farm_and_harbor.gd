@@ -269,7 +269,7 @@ func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_
 			var rig_root := Node3D.new()
 			rig_root.name = "Livestock_" + kind
 			rig_root.position = pos
-			rig_root.scale = Vector3.ONE * size_value
+			rig_root.scale = Vector3.ONE * size_value * 0.52
 			rig_root.set_meta("base_y", pos.y)
 			rig_root.set_meta("base_rot", 0.0)
 			rig_root.set_meta("wander_center", pos)

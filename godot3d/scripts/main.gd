@@ -145,6 +145,10 @@ func _build_environment() -> void:
 	environment.ambient_light_color = Color(0.58, 0.66, 0.72)
 	environment.ambient_light_energy = 0.52
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(0.68, 0.75, 0.78)
+	environment.fog_density = 0.0065
+	environment.fog_sky_affect = 0.7
 	world_env.environment = environment
 	add_child(world_env)
 	day_night_light = DirectionalLight3D.new()
@@ -218,6 +222,7 @@ func _build_world() -> void:
 			_box(self, Vector3(3.5,2.5,3.5), positions[i] + Vector3(0,1.25,0), Color(0.7,0.54,0.35))
 	_build_river()
 	_build_forest()
+	_build_perimeter_landscape()
 	_build_paths_and_props()
 
 func _build_river() -> void:
@@ -249,6 +254,57 @@ func _build_forest() -> void:
 	for i in range(32):
 		var angle := TAU*float(i)/32.0
 		_add_asset(KAYKIT+"decoration/nature/rock_single_A.gltf",Vector3(cos(angle)*78.0,-0.1,sin(angle)*78.0),1.7)
+
+
+func _build_perimeter_landscape() -> void:
+	# Dense natural skyline hides the square terrain edge and frames the playable valley.
+	for i in range(132):
+		var angle := TAU * float(i) / 132.0
+		var radius := 73.0 + float(i % 5) * 2.1
+		var pos := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+		var tree_name := "tree_single_A.gltf" if i % 4 == 0 else "tree_single_B.gltf"
+		var tree_scale := 2.0 + float(i % 4) * 0.22
+		if _add_asset(KAYKIT + "decoration/nature/" + tree_name, pos, tree_scale) == null:
+			_spawn_tree_fallback(pos, tree_scale * 0.72)
+	# Layered low-poly ridges behind the forest create a distant mountain wall.
+	for i in range(24):
+		var angle := TAU * (float(i) + 0.35) / 24.0
+		var radius := 88.0 + float(i % 3) * 2.0
+		var peak := Node3D.new()
+		peak.position = Vector3(cos(angle) * radius, 7.0 + float(i % 4) * 1.4, sin(angle) * radius)
+		peak.rotation.y = angle
+		add_child(peak)
+		var mountain := CylinderMesh.new()
+		mountain.top_radius = 0.8 + float(i % 3) * 0.5
+		mountain.bottom_radius = 8.0 + float(i % 4) * 1.6
+		mountain.height = 18.0 + float(i % 5) * 3.0
+		mountain.radial_segments = 7
+		var rock := MeshInstance3D.new()
+		rock.mesh = mountain
+		rock.position.y = mountain.height * 0.5 - 1.0
+		rock.material_override = _mat(Color(0.34 + float(i % 3) * 0.025, 0.36 + float(i % 4) * 0.018, 0.34 + float(i % 2) * 0.025))
+		peak.add_child(rock)
+		# Smaller foothills soften the mountain bases.
+		for j in range(2):
+			var boulder := MeshInstance3D.new()
+			var boulder_mesh := SphereMesh.new()
+			boulder.mesh = boulder_mesh
+			boulder.position = Vector3((float(j) - 0.5) * 5.0, 1.0, 2.0)
+			boulder.scale = Vector3(3.2, 2.2, 2.8)
+			boulder.material_override = _mat(Color(0.39, 0.40, 0.36))
+			peak.add_child(boulder)
+	# Scattered rocks and scrub make the transition from the playable meadow natural.
+	for i in range(58):
+		var angle := float(i) * 2.399963
+		var radius := 58.0 + float(i % 9) * 2.0
+		var pos := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+		var rock := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		rock.mesh = mesh
+		rock.position = pos + Vector3(0, 0.35, 0)
+		rock.scale = Vector3(0.7 + float(i % 4) * 0.25, 0.45 + float(i % 3) * 0.18, 0.8 + float(i % 5) * 0.18)
+		rock.material_override = _mat(Color(0.40, 0.41, 0.36))
+		add_child(rock)
 
 func _spawn_tree_fallback(pos: Vector3, size_value: float) -> void:
 	var root := Node3D.new()
@@ -536,8 +592,12 @@ func _catalog_items(tab: String) -> Array:
 
 func _build_catalog_panel() -> void:
 	catalog_panel = PanelContainer.new()
-	catalog_panel.position = Vector2(12, 116)
-	catalog_panel.custom_minimum_size = Vector2(370, 480)
+	var viewport_size := get_viewport().get_visible_rect().size
+	catalog_panel.position = Vector2(12, 72)
+	catalog_panel.size = Vector2(maxf(260.0, viewport_size.x - 24.0), maxf(190.0, viewport_size.y - 158.0))
+	catalog_panel.custom_minimum_size = Vector2(260, 190)
+	catalog_panel.anchor_right = 0.0
+	catalog_panel.anchor_bottom = 0.0
 	catalog_panel.add_theme_stylebox_override("panel", _ui_panel_style())
 	main_layer.add_child(catalog_panel)
 	var outer := VBoxContainer.new()
@@ -582,6 +642,75 @@ func _open_catalog(tab: String) -> void:
 	catalog_panel.visible = true
 	_refresh_catalog()
 
+func _catalog_building_asset(item_name: String) -> String:
+	var paths := {
+		"قلعه و دژ": "building_castle_green.gltf",
+		"خانه": "building_home_A_green.gltf",
+		"کلبه چوب‌بُر": "building_lumbermill_green.gltf",
+		"بازار": "building_market_green.gltf",
+		"آسیاب": "building_windmill_green.gltf",
+		"پادگان": "building_barracks_green.gltf",
+		"کارگاه آهنگری": "building_blacksmith_green.gltf",
+		"میدان تیراندازی": "building_archeryrange_green.gltf"
+	}
+	if paths.has(item_name):
+		return KAYKIT + "buildings/green/" + str(paths[item_name])
+	return ""
+
+func _make_catalog_preview(item_name: String) -> SubViewportContainer:
+	var holder := SubViewportContainer.new()
+	holder.custom_minimum_size = Vector2(92, 68)
+	holder.stretch = true
+	var preview := SubViewport.new()
+	preview.size = Vector2i(128, 96)
+	preview.own_world_3d = true
+	preview.transparent_bg = false
+	preview.render_target_update_mode = SubViewport.UPDATE_ONCE
+	holder.add_child(preview)
+	var world := Node3D.new()
+	preview.add_child(world)
+	var model_path := _catalog_building_asset(item_name)
+	var packed := load(model_path) as PackedScene if not model_path.is_empty() else null
+	if packed != null:
+		var model := packed.instantiate() as Node3D
+		if model != null:
+			model.scale = Vector3.ONE * 1.45
+			world.add_child(model)
+	else:
+		var body := MeshInstance3D.new()
+		var body_mesh := BoxMesh.new()
+		body_mesh.size = Vector3(3.4, 2.0, 3.0)
+		body.mesh = body_mesh
+		body.position.y = 1.0
+		body.material_override = _mat(Color(0.58, 0.43, 0.27))
+		world.add_child(body)
+		var roof := MeshInstance3D.new()
+		var roof_mesh := PrismMesh.new()
+		roof_mesh.size = Vector3(4.0, 1.5, 3.6)
+		roof.mesh = roof_mesh
+		roof.position.y = 2.65
+		roof.material_override = _mat(Color(0.30, 0.18, 0.12))
+		world.add_child(roof)
+	var floor := MeshInstance3D.new()
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(7.0, 7.0)
+	floor.mesh = floor_mesh
+	floor.position.y = -0.08
+	floor.material_override = _mat(Color(0.25, 0.34, 0.20))
+	world.add_child(floor)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-48, -32, 0)
+	light.light_energy = 1.2
+	world.add_child(light)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 7.2
+	cam.position = Vector3(7.0, 5.8, 7.0)
+	cam.look_at(Vector3(0, 1.0, 0), Vector3.UP)
+	world.add_child(cam)
+	cam.current = true
+	return holder
+
 func _refresh_catalog() -> void:
 	if catalog_body == null:
 		return
@@ -595,6 +724,8 @@ func _refresh_catalog() -> void:
 		catalog_body.add_child(row)
 		var line := HBoxContainer.new()
 		row.add_child(line)
+		if active_catalog == "ساختمان‌ها":
+			line.add_child(_make_catalog_preview(str(item.name)))
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(info)
@@ -1474,7 +1605,7 @@ func _spawn_wildlife() -> void:
 		{"file":"tiger.glb","name":"ببر","species":"","position":Vector3(57,0.1,43),"scale":1.35,"predator":true}
 	]
 	for data in wildlife:
-		var animal := _add_asset("res://assets/wildlife/" + str(data.file), data.position, float(data.scale))
+		var animal := _add_asset("res://assets/wildlife/" + str(data.file), data.position, float(data.scale) * 0.46)
 		if animal == null:
 			push_warning("Wildlife asset could not be loaded: " + str(data.file))
 			continue
@@ -1492,8 +1623,8 @@ func _spawn_wildlife() -> void:
 		_add_wildlife_pick_area(animal)
 		_play_wildlife_animation(animal, "idle")
 
-	_add_asset(VUENA+"Animals/GLB/animal_cat.glb",Vector3(-35,0.1,-15),1.0)
-	_add_asset(VUENA+"Animals/GLB/animal_owl.glb",Vector3(30,2.2,-32),1.0)
+	_add_asset(VUENA+"Animals/GLB/animal_cat.glb",Vector3(-35,0.1,-15),0.52)
+	_add_asset(VUENA+"Animals/GLB/animal_owl.glb",Vector3(30,2.2,-32),0.52)
 
 func _hunt_nearest_wildlife() -> String:
 	var nearest: Node3D = null
