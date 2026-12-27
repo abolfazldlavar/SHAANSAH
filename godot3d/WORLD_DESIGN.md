@@ -10,6 +10,7 @@ The playable land is the Crownfall Reach: a single island-continent around the V
 - Heart of Fire: volcanic cone, crater, lava flow and ash fields; extreme heat and ember-core story clue.
 - Silent Marsh: wet lowland, reed beds and poisonous pools; herbs, antidote and disease hazard.
 - Far Uplands: rolling hills, open grassland and rocky escarpments; grazing and rival patrol routes.
+- Red Desert: dry red-earth flats, wind-shaped dunes and cactus stands; exposed travel and scarce resources.
 - Southern Shores: beaches, coves, reefs and offshore islands; fishing, shipbuilding, naval travel and trade.
 
 ## Added foundations
@@ -21,7 +22,8 @@ The playable land is the Crownfall Reach: a single island-continent around the V
 - Dynamic weather states: rain, fog, snow and volcanic ash.
 - Optional external Quaternius meshes for tents, bonfires, logs, rocks, trees and survival props; procedural fallbacks remain available.
 - Expedition needs: health, hunger, thirst, stamina and warmth; climate and swamp hazards.
-- Resource gathering, recipes, field medicine, camping, water storage and warm clothing.
+- Resource gathering, fishing, mining, recipes, field medicine, deployable camps, water storage and warm clothing.
+- Craftable bows, arrows, spears, iron weapons and armor now affect combat damage, range and protection.
 - Six linked story chapters from the first royal ruins to the final oath.
 
 ## Remaining production content before final validation
