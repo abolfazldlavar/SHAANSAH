@@ -40,6 +40,8 @@ var campaign_completed := false
 var survival_clock := 0.0
 var last_region := ""
 var last_biome := ""
+var nearby_resources: Dictionary = {}
+var resource_nodes: Array = []
 var status_message := "برای آغاز بقا، گروهی را به سفر اعزام کن."
 
 func begin_expedition() -> Dictionary:
@@ -57,11 +59,17 @@ func end_expedition() -> Dictionary:
 	state_changed.emit()
 	return {"ok":true,"message":status_message}
 
-func update_expedition(delta: float, position: Vector3, biome: String, region: String, moving: bool) -> void:
+func update_expedition(delta: float, position: Vector3, biome: String, region: String, moving: bool, available_nodes: Array = []) -> void:
 	if not expedition_active:
 		return
 	survival_clock += delta
 	last_biome = biome
+	resource_nodes = available_nodes
+	nearby_resources.clear()
+	for i in range(resource_nodes.size()):
+		var node: Dictionary = resource_nodes[i]
+		if int(node.get("amount",0)) > 0 and position.distance_to(node.get("position",Vector3.ZERO)) <= 10.0:
+			nearby_resources[str(node.get("resource",""))] = i
 	if region != last_region:
 		last_region = region
 		if region not in discovered_regions:
@@ -134,18 +142,23 @@ func receive_hunt_loot(species: String) -> void:
 func gather(resource: String, amount: int = 1) -> Dictionary:
 	if not expedition_active: return {"ok":false,"message":"برای جمع‌آوری باید گروه در سفر باشد."}
 	if resource not in ["wood","stone","fiber","herbs","mushrooms","water","food"]: return {"ok":false,"message":"این منبع در دسترس نیست."}
-	if resource == "wood" and last_biome not in ["جنگل کهن","کوهستان"]:
-		return {"ok":false,"message":"برای چوب باید به جنگل یا حاشیه کوهستان بروی."}
-	if resource == "stone" and last_biome not in ["کوهستان","قله‌های برفی","آتشفشانی"]:
-		return {"ok":false,"message":"سنگ در مناطق صخره‌ای و کوهستانی پیدا می‌شود."}
-	if resource == "fiber" and last_biome not in ["چمنزار","جنگل کهن","باتلاق"]:
-		return {"ok":false,"message":"الیاف گیاهی در این زیست‌بوم پیدا نمی‌شود."}
-	if resource == "herbs" and last_biome not in ["باتلاق","جنگل کهن"]: return {"ok":false,"message":"گیاه دارویی در این زیست‌بوم پیدا نمی‌شود."}
-	if resource == "mushrooms" and last_biome != "جنگل کهن": return {"ok":false,"message":"قارچ فقط در جنگل کهن یافت می‌شود."}
-	if resource == "water" and last_biome not in ["ساحل","باتلاق","چمنزار"]: return {"ok":false,"message":"منبع آب در نزدیکی گروه نیست."}
-	if _inventory_count() + amount > MAX_CARRY: return {"ok":false,"message":"ظرفیت بار گروه پر است."}
-	inventory[resource] = int(inventory.get(resource,0)) + amount
-	status_message = "جمع‌آوری انجام شد: %s × %d" % [resource,amount]
+	if not nearby_resources.has(resource):
+		return {"ok":false,"message":"برای جمع‌آوری باید به یک منبع طبیعی نزدیک شوی."}
+	var node_index := int(nearby_resources[resource])
+	if node_index < 0 or node_index >= resource_nodes.size():
+		return {"ok":false,"message":"منبع دیگر در دسترس نیست."}
+	var node: Dictionary = resource_nodes[node_index]
+	var collected := mini(amount,int(node.get("amount",0)))
+	if collected <= 0:
+		return {"ok":false,"message":"این منبع تمام شده است."}
+	if _inventory_count() + collected > MAX_CARRY: return {"ok":false,"message":"ظرفیت بار گروه پر است."}
+	inventory[resource] = int(inventory.get(resource,0)) + collected
+	node["amount"] = int(node.get("amount",0)) - collected
+	resource_nodes[node_index] = node
+	var visual: Variant = node.get("visual")
+	if int(node.amount) <= 0 and is_instance_valid(visual):
+		visual.visible = false
+	status_message = "جمع‌آوری انجام شد: %s × %d" % [resource,collected]
 	if resource == "herbs" and current_chapter == 3 and int(inventory.herbs) >= 3: _advance_chapter()
 	state_changed.emit()
 	return {"ok":true,"message":status_message}

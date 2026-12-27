@@ -17,6 +17,7 @@ var _river_points: Array[Vector2] = [
 	Vector2(54.0, 40.0), Vector2(82.0, 55.0)
 ]
 var points_of_interest: Array[Dictionary] = []
+var resource_nodes: Array[Dictionary] = []
 var biome_counts: Dictionary = {}
 
 func _ready() -> void:
@@ -34,6 +35,7 @@ func _ready() -> void:
 	_build_biome_flora()
 	_build_rock_fields()
 	_build_points_of_interest()
+	_build_resource_deposits()
 
 func get_height_at(x: float, z: float) -> float:
 	if _heights.is_empty():
@@ -477,6 +479,62 @@ func _build_rock_fields() -> void:
 		rocks.material_override = _material(Color(0.40, 0.41, 0.39))
 		add_child(rocks)
 	biome_counts["rocks"] = count
+
+func _build_resource_deposits() -> void:
+	_add_resource_node("wood",Vector3(-56.0,get_height_at(-56.0,-28.0),-28.0),Color(0.39,0.22,0.11),"log")
+	_add_resource_node("wood",Vector3(-42.0,get_height_at(-42.0,12.0),12.0),Color(0.39,0.22,0.11),"log")
+	_add_resource_node("stone",Vector3(-76.0,get_height_at(-76.0,-53.0),-53.0),Color(0.46,0.48,0.48),"ore")
+	_add_resource_node("stone",Vector3(-82.0,get_height_at(-82.0,42.0),42.0),Color(0.46,0.48,0.48),"ore")
+	_add_resource_node("fiber",Vector3(10.0,get_height_at(10.0,48.0),48.0),Color(0.47,0.62,0.25),"plant")
+	_add_resource_node("fiber",Vector3(-8.0,get_height_at(-8.0,54.0),54.0),Color(0.47,0.62,0.25),"plant")
+	_add_resource_node("herbs",Vector3(72.0,get_height_at(72.0,48.0),48.0),Color(0.38,0.68,0.34),"herb")
+	_add_resource_node("herbs",Vector3(62.0,get_height_at(62.0,62.0),62.0),Color(0.38,0.68,0.34),"herb")
+	_add_resource_node("mushrooms",Vector3(-50.0,get_height_at(-50.0,-42.0),-42.0),Color(0.75,0.62,0.44),"mushroom")
+	_add_resource_node("mushrooms",Vector3(-36.0,get_height_at(-36.0,-55.0),-55.0),Color(0.75,0.62,0.44),"mushroom")
+	_add_resource_node("water",Vector3(4.0,get_height_at(4.0,9.0),9.0),Color(0.15,0.56,0.82),"water")
+
+func _add_resource_node(resource: String, pos: Vector3, color: Color, shape_kind: String) -> void:
+	var visual := MeshInstance3D.new()
+	match shape_kind:
+		"log":
+			var mesh := CylinderMesh.new()
+			mesh.top_radius = 0.28
+			mesh.bottom_radius = 0.32
+			mesh.height = 3.2
+			visual.mesh = mesh
+			visual.rotation.z = PI * 0.5
+			visual.position = pos + Vector3(0.0,0.35,0.0)
+		"ore":
+			var mesh := SphereMesh.new()
+			mesh.radius = 1.15
+			mesh.height = 1.8
+			visual.mesh = mesh
+			visual.scale = Vector3(1.3,0.9,1.1)
+			visual.position = pos + Vector3(0.0,0.75,0.0)
+		"plant","herb":
+			var mesh := ConeMesh.new()
+			mesh.bottom_radius = 0.42
+			mesh.height = 1.2
+			visual.mesh = mesh
+			visual.position = pos + Vector3(0.0,0.6,0.0)
+		"mushroom":
+			var mesh := SphereMesh.new()
+			mesh.radius = 0.48
+			mesh.height = 0.48
+			visual.mesh = mesh
+			visual.scale = Vector3(1.0,0.55,1.0)
+			visual.position = pos + Vector3(0.0,0.28,0.0)
+		_:
+			var mesh := SphereMesh.new()
+			mesh.radius = 0.38
+			mesh.height = 0.76
+			visual.mesh = mesh
+			visual.position = pos + Vector3(0.0,0.38,0.0)
+	visual.name = "Gather_" + resource
+	visual.material_override = _material(color)
+	visual.set_meta("resource_kind",resource)
+	add_child(visual)
+	resource_nodes.append({"resource":resource,"position":pos,"amount":8,"visual":visual})
 
 func _build_points_of_interest() -> void:
 	_add_cave(Vector3(-48.0, get_height_at(-48.0, -8.0), -8.0), "غار بلور")

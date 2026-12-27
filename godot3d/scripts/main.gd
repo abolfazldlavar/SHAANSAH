@@ -1712,7 +1712,7 @@ func _update_survival_expedition(delta: float) -> void:
 		if unit_nodes[i] in selected_units and unit_targets[i].distance_to(unit_nodes[i].position) > 1.0:
 			moving = true
 			break
-	survival_campaign.update_expedition(delta, party_position, biome, region, moving)
+	survival_campaign.update_expedition(delta, party_position, biome, region, moving, world_generator.get("resource_nodes"))
 	for poi in world_generator.get("points_of_interest"):
 		if party_position.distance_to(poi.position) < 8.0:
 			survival_campaign.visit_poi(str(poi.type))
