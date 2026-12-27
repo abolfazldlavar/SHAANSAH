@@ -16,6 +16,9 @@ var hud_label: Label
 var simulation
 var unit_nodes: Array[Node3D] = []
 var unit_legs: Array[Array] = []
+var unit_targets: Array[Vector3] = []
+var unit_speeds: Array[float] = []
+var unit_animation_players: Array[AnimationPlayer] = []
 var build_panel: PanelContainer
 var settings_panel: PanelContainer
 var selected_building := "خانه"
@@ -42,13 +45,30 @@ func _process(delta: float) -> void:
 	world_time += delta
 	for i in range(unit_nodes.size()):
 		var unit := unit_nodes[i]
-		var phase := world_time * 3.0 + float(i) * 1.4
-		if unit_legs[i].size() == 4:
+		var target := unit_targets[i]
+		var to_target := target - unit.position
+		to_target.y = 0.0
+		if to_target.length() < 0.8:
+			unit_targets[i] = _next_unit_waypoint(i)
+			to_target = unit_targets[i] - unit.position
+			to_target.y = 0.0
+		var moving := to_target.length() > 0.12
+		if moving:
+			var direction := to_target.normalized()
+			unit.position += direction * unit_speeds[i] * delta
+			unit.rotation.y = lerp_angle(unit.rotation.y, atan2(direction.x, direction.z), minf(delta * 5.0, 1.0))
+		var phase := world_time * (7.0 if moving else 2.0) + float(i) * 1.4
+		if unit_legs[i].size() >= 4 and moving:
 			unit_legs[i][0].rotation.x = sin(phase) * 0.48
 			unit_legs[i][1].rotation.x = -sin(phase) * 0.48
 			unit_legs[i][2].rotation.x = -sin(phase) * 0.32
 			unit_legs[i][3].rotation.x = sin(phase) * 0.32
-		unit.position.y = 0.06 + absf(sin(phase * 2.0)) * 0.035
+		unit.position.y = 0.08 + (absf(sin(phase * 2.0)) * 0.045 if moving else 0.0)
+		if i < unit_animation_players.size() and unit_animation_players[i] != null:
+			var desired := "walk" if moving else "idle"
+			var player := unit_animation_players[i]
+			if player.has_animation(desired) and player.current_animation != desired:
+				player.play(desired)
 	if day_night_light != null:
 		day_night_light.rotation_degrees.x = -38.0 - sin(world_time * 0.025) * 18.0
 
@@ -343,12 +363,31 @@ func _spawn_demo_units() -> void:
 		if unit == null:
 			unit = _make_humanoid(pos,i>=7)
 		unit_nodes.append(unit)
+		unit_targets.append(_next_unit_waypoint(i))
+		unit_speeds.append(0.75 + float(i % 4) * 0.12)
 		var legs: Array = []
 		if i >= 4:
 			legs = _make_limb_animation_rig(unit)
-		else:
-			legs = _make_limb_animation_rig(unit)
 		unit_legs.append(legs)
+		unit_animation_players.append(_find_animation_player(unit))
+		if unit_animation_players[i] != null:
+			var player := unit_animation_players[i]
+			if player.has_animation("walk"):
+				player.play("walk")
+
+func _next_unit_waypoint(index: int) -> Vector3:
+	var angle := world_time * 0.11 + float(index) * 2.399963
+	var radius := 8.0 + float((index * 7) % 11)
+	return Vector3(cos(angle) * radius, 0.08, sin(angle) * radius)
+
+func _find_animation_player(node: Node) -> AnimationPlayer:
+	for child in node.get_children():
+		if child is AnimationPlayer:
+			return child as AnimationPlayer
+		var found := _find_animation_player(child)
+		if found != null:
+			return found
+	return null
 
 func _make_humanoid(pos: Vector3, soldier: bool) -> Node3D:
 	var root := Node3D.new()
