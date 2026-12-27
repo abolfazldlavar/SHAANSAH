@@ -8,6 +8,7 @@ const CAMERA_MAX_ZOOM := 34.0
 const KAYKIT := "res://assets/kaykit/addons/kaykit_medieval_hexagon_pack/Assets/gltf/"
 const VUENA := "res://assets/vuena/"
 const SettlementSimulation = preload("res://scripts/settlement_simulation.gd")
+const FarmAndHarbor = preload("res://scripts/farm_and_harbor.gd")
 
 var camera: Camera3D
 var camera_pivot := Vector3.ZERO
@@ -28,6 +29,8 @@ func _ready() -> void:
 	_build_hud()
 	_spawn_demo_units()
 	_spawn_wildlife()
+	var farm_and_harbor := FarmAndHarbor.new()
+	add_child(farm_and_harbor)
 	_update_camera()
 
 func _build_environment() -> void:
