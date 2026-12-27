@@ -135,6 +135,18 @@ object WorldGenerator {
             }
         }
 
+        // A connected blue-water strait links the island coves and gives transport ships a real route.
+        for (y in 3 until WORLD_SIZE - 3) {
+            for (x in 110..116) {
+                if (x in 0 until WORLD_SIZE) tiles[y * WORLD_SIZE + x] = if (x in 112..114) TileType.DEEP_WATER else TileType.WATER
+            }
+        }
+        for (y in 134..140) for (x in 73..116) {
+            if (x in 0 until WORLD_SIZE && y in 0 until WORLD_SIZE) {
+                tiles[y * WORLD_SIZE + x] = if (y in 136..138) TileType.DEEP_WATER else TileType.WATER
+            }
+        }
+
         // 4. Desert Oasis lake in SE
         val ox = 119
         val oy = 128
