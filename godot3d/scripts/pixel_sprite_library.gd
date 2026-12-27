@@ -1,6 +1,6 @@
 extends RefCounted
-## Loads the generated 8-direction animation atlases when the CI bake is present.
-## The source 3D rigs remain the fallback when no generated atlas exists.
+## Loads generated 8-direction animation atlases when the CI bake is present.
+## Original 3D rigs remain visible as a safe fallback when atlases are absent.
 
 const MANIFEST_PATH := "res://generated/pixel_sprites/manifest.json"
 
@@ -28,46 +28,45 @@ static func create_animated_sprite(asset_stem: String, preferred_action: String 
 	var animations: Array = matched.get("animations", [])
 	if animations.is_empty():
 		return null
-	var selected: Dictionary = {}
-	for clip in animations:
-		if typeof(clip) != TYPE_DICTIONARY:
-			continue
-		var clip_name := str(clip.get("name", "")).to_lower()
-		if clip_name.contains(preferred_action.to_lower()):
-			selected = clip
-			break
-	if selected.is_empty():
-		selected = animations[0]
-	var relative_path := str(selected.get("sprite_sheet", ""))
-	if relative_path.is_empty():
-		return null
-	var texture := ResourceLoader.load("res://generated/pixel_sprites/" + relative_path) as Texture2D
-	if texture == null:
-		return null
-
-	var frame_count := maxi(1, int(selected.get("frames", 1)))
-	var direction_count := clampi(int(selected.get("directions", 8)), 1, 8)
 	var cell_size := int(matched.get("cell_size", 192))
 	var frames := SpriteFrames.new()
 	frames.clear()
-	for direction in range(direction_count):
-		var animation_name := "%s_%d" % [_action_key(str(selected.get("name", preferred_action))), direction]
-		frames.add_animation(animation_name)
-		frames.set_animation_speed(animation_name, float(selected.get("fps", 8)))
-		frames.set_animation_loop(animation_name, bool(selected.get("loop", true)))
-		for frame_index in range(frame_count):
-			var atlas := AtlasTexture.new()
-			atlas.atlas = texture
-			atlas.region = Rect2(frame_index * cell_size, direction * cell_size, cell_size, cell_size)
-			frames.add_frame(animation_name, atlas)
+	for clip in animations:
+		if typeof(clip) != TYPE_DICTIONARY:
+			continue
+		var clip_name := str(clip.get("name", ""))
+		var action_key := _action_key(clip_name)
+		var relative_path := str(clip.get("sprite_sheet", ""))
+		if relative_path.is_empty():
+			continue
+		var texture := ResourceLoader.load("res://generated/pixel_sprites/" + relative_path) as Texture2D
+		if texture == null:
+			continue
+		var frame_count := maxi(1, int(clip.get("frames", 1)))
+		var direction_count := clampi(int(clip.get("directions", 8)), 1, 8)
+		for direction in range(direction_count):
+			var animation_name := "%s_%d" % [action_key, direction]
+			if frames.has_animation(animation_name):
+				continue
+			frames.add_animation(animation_name)
+			frames.set_animation_speed(animation_name, float(clip.get("fps", 8)))
+			frames.set_animation_loop(animation_name, bool(clip.get("loop", true)))
+			for frame_index in range(frame_count):
+				var atlas := AtlasTexture.new()
+				atlas.atlas = texture
+				atlas.region = Rect2(frame_index * cell_size, direction * cell_size, cell_size, cell_size)
+				frames.add_frame(animation_name, atlas)
 
+	var names := frames.get_animation_names()
+	if names.is_empty():
+		return null
 	var sprite := AnimatedSprite3D.new()
 	sprite.sprite_frames = frames
 	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sprite.pixel_size = 0.01
 	sprite.shaded = true
-	var first_animation := frames.get_animation_names()[0]
-	sprite.play(first_animation)
+	var preferred_key := _action_key(preferred_action) + "_0"
+	sprite.play(preferred_key if frames.has_animation(preferred_key) else names[0])
 	return sprite
 
 static func _action_key(value: String) -> String:

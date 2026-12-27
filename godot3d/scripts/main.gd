@@ -119,6 +119,7 @@ func _process(delta: float) -> void:
 		unit.position.y = 0.08 + (absf(sin(phase * 2.0)) * 0.045 if moving else 0.0)
 		if i < unit_animation_players.size() and unit_animation_players[i] != null:
 			_play_unit_animation(unit_animation_players[i], moving)
+		_play_pixel_unit_animation(unit, moving)
 		if unit.has_meta("mount_animation_player"):
 			_play_mount_animation(unit.get_meta("mount_animation_player"), moving)
 	_process_wildlife_respawns()
@@ -1646,6 +1647,8 @@ func _set_model_meshes_visible(node: Node, is_visible: bool) -> void:
 		_set_model_meshes_visible(child, is_visible)
 
 func _play_unit_animation(player: AnimationPlayer, moving: bool, action: String = "") -> void:
+	if player == null:
+		return
 	var wanted := action.to_lower()
 	if wanted == "":
 		wanted = "walk" if moving else "idle"
@@ -1660,35 +1663,31 @@ func _play_unit_animation(player: AnimationPlayer, moving: bool, action: String 
 		aliases = ["hit", "block_hit"]
 	elif wanted == "death":
 		aliases = ["death"]
-	if player != null:
-		for alias in aliases:
-			for animation_name in player.get_animation_list():
-				if String(animation_name).to_lower().contains(alias):
-					if player.current_animation != animation_name:
-						player.play(animation_name)
-					break
-	var pixel_sprite: AnimatedSprite3D = null
-	if is_instance_valid(get_tree().current_scene):
-		# Pixel sprites are optional until the generated sprite batch is imported.
-		for unit in unit_nodes:
-			if is_instance_valid(unit) and unit.has_meta("pixel_sprite"):
-				var candidate = unit.get_meta("pixel_sprite")
-				if candidate is AnimatedSprite3D and (player == null or _find_animation_player(unit) == player):
-					pixel_sprite = candidate
-					break
-	if pixel_sprite != null and pixel_sprite.sprite_frames != null:
-		var action_key := "walk" if moving else "idle"
-		if wanted in ["attack", "hit", "death"]:
-			action_key = wanted
-		var direction_index := 0
-		if camera != null and pixel_sprite.get_parent() is Node3D:
-			var actor := pixel_sprite.get_parent() as Node3D
-			var relative_angle := wrapf(actor.rotation.y - camera.rotation.y, -PI, PI)
-			direction_index = posmod(int(round(relative_angle / TAU * 8.0)), 8)
-		var animation_key := "%s_%d" % [action_key, direction_index]
-		if pixel_sprite.sprite_frames.has_animation(animation_key):
-			if pixel_sprite.animation != animation_key:
-				pixel_sprite.play(animation_key)
+	for alias in aliases:
+		for animation_name in player.get_animation_list():
+			if String(animation_name).to_lower().contains(alias):
+				if player.current_animation != animation_name:
+					player.play(animation_name)
+				return
+
+func _play_pixel_unit_animation(unit: Node3D, moving: bool, action: String = "") -> void:
+	if not unit.has_meta("pixel_sprite"):
+		return
+	var pixel_sprite = unit.get_meta("pixel_sprite")
+	if not is_instance_valid(pixel_sprite) or not (pixel_sprite is AnimatedSprite3D):
+		return
+	if pixel_sprite.sprite_frames == null:
+		return
+	var action_key := action.to_lower()
+	if action_key.is_empty():
+		action_key = "walk" if moving else "idle"
+	var direction_index := 0
+	if camera != null:
+		var relative_angle := wrapf(unit.rotation.y - camera.rotation.y, -PI, PI)
+		direction_index = posmod(int(round(relative_angle / TAU * 8.0)), 8)
+	var animation_key := "%s_%d" % [action_key, direction_index]
+	if pixel_sprite.sprite_frames.has_animation(animation_key) and pixel_sprite.animation != animation_key:
+		pixel_sprite.play(animation_key)
 
 func _unit_activity_duration(unit: Node3D) -> float:
 	var role := str(unit.get_meta("unit_role", unit.name))
