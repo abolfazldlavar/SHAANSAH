@@ -320,6 +320,7 @@ func process_trade_route() -> bool:
 
 func gather_wood(amount: int = 10) -> void:
 	resources["wood"] = int(resources.get("wood",0)) + maxi(1,amount)
+	_clamp_resources_to_storage()
 	state_changed.emit()
 
 func build_farm() -> bool:
