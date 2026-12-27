@@ -375,6 +375,8 @@ func _catalog_items(tab: String) -> Array:
 				{"name":"خانه", "detail":"افزایش ظرفیت جمعیت", "cost":"چوب 20 | سنگ 5"},
 				{"name":"کلبه چوب‌بُر", "detail":"تولید چوب", "cost":"چوب 15"},
 				{"name":"معدن سنگ", "detail":"استخراج سنگ؛ پیش‌نیاز استخدام سنگ‌بُر", "cost":"چوب 25 | سنگ 15"},
+				{"name":"معدن آهن", "detail":"استخراج آهن؛ پیش‌نیاز آهنگری", "cost":"چوب 35 | سنگ 30"},
+				{"name":"آغل دام", "detail":"افزایش پایداری دامداری", "cost":"چوب 30 | سنگ 10"},
 				{"name":"مزرعه", "detail":"تولید غذا", "cost":"چوب 20 | سنگ 10"},
 				{"name":"آسیاب", "detail":"آماده‌سازی غلات", "cost":"چوب 30 | سنگ 10"},
 				{"name":"نانوایی", "detail":"تبدیل آرد به نان", "cost":"چوب 20"},
@@ -477,6 +479,7 @@ func _catalog_items(tab: String) -> Array:
 				{"name":"فعال‌سازی تجارت دریایی", "detail":"هر ۳۰ ثانیه مبادله خودکار با کشتی", "cost":"۲ غذا ← ۸ طلا"},
 				{"name":"توقف تجارت دریایی", "detail":"توقف مسیر تجاری فعال", "cost":"اقدام فوری"},
 				{"name":"فرمان‌های نظامی", "detail":"گشت، دفاع و آرایش نیروها", "cost":"در حال توسعه"},
+				{"name":"دفع یورش دشمن", "detail":"آزمون دفاع قلمرو بر اساس ارتش و استحکامات", "cost":"آمادگی نظامی"},
 				{"name":"ذخیره و بارگذاری", "detail":"ذخیره وضعیت فعلی بازی", "cost":"اقدام فوری"},
 				{"name":"تنظیمات", "detail":"تنظیم زوم دوربین", "cost":"اقدام فوری"}
 			]
@@ -597,7 +600,7 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 		"تنظیمات":
 			_toggle_settings_panel()
 			message += "پنل تنظیمات باز شد."
-		"شهروند", "دهقان", "چوب‌بُر", "سنگ‌بُر", "کشاورز", "آسیابان", "نانوا", "آهنگر", "تاجر", "کشیش", "ملوان":
+		"شهروند", "دهقان", "چوب‌بُر", "سنگ‌بُر", "معدن‌کار", "کشاورز", "آسیابان", "نانوا", "آهنگر", "تاجر", "کشیش", "ملوان":
 			if simulation.hire_worker(item_name):
 				_spawn_hired_unit(item_name, false)
 				message += "استخدام شد و جمعیت افزایش یافت."
@@ -629,6 +632,9 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 		"توقف تجارت دریایی":
 			simulation.set_trade_route_active(false)
 			message += "مسیر تجاری متوقف شد."
+		"دفع یورش دشمن":
+			var raid_result: Dictionary = simulation.resolve_raid(24)
+			message += str(raid_result.get("message",""))
 		"نمای کلی قلمرو":
 			message += "جمعیت: %d | مزرعه: %d | گوسفند: %d | گاو: %d | کشتی: %d" % [unit_nodes.size(), simulation.farms, simulation.sheep, simulation.cows, simulation.ships]
 		_:

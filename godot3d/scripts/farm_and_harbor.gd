@@ -6,6 +6,8 @@ var animated_roots: Array[Node3D] = []
 var animated_limbs: Array[Node3D] = []
 var boat: Node3D
 var clock := 0.0
+var wander_targets: Array[Vector3] = []
+var wander_speeds: Array[float] = []
 
 func _ready() -> void:
 	_spawn_farm()
@@ -17,7 +19,19 @@ func _process(delta: float) -> void:
 		var actor := animated_roots[i]
 		var base_y := float(actor.get_meta("base_y", actor.position.y))
 		actor.position.y = base_y + sin(clock * 2.0 + float(i) * 1.7) * 0.045
-		actor.rotation.y = float(actor.get_meta("base_rot", 0.0)) + sin(clock * 0.7 + float(i)) * 0.035
+		var target := wander_targets[i]
+		var offset := target - actor.position
+		offset.y = 0.0
+		if offset.length() < 0.45:
+			var angle := clock * 0.31 + float(i) * 2.399963
+			var radius := 2.0 + float((int(clock) + i * 3) % 5)
+			wander_targets[i] = Vector3(actor.position.x + cos(angle) * radius, actor.position.y, actor.position.z + sin(angle) * radius)
+		elif offset.length() > 0.001:
+			var direction := offset.normalized()
+			actor.position += direction * wander_speeds[i] * delta
+			actor.rotation.y = atan2(direction.x, direction.z)
+		else:
+			actor.rotation.y = float(actor.get_meta("base_rot", 0.0)) + sin(clock * 0.7 + float(i)) * 0.035
 	for i in range(animated_limbs.size()):
 		animated_limbs[i].rotation.x = sin(clock * 2.8 + float(i) * 1.15) * 0.28
 	if boat != null:
@@ -93,6 +107,8 @@ func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_
 	root.set_meta("base_rot", 0.0)
 	add_child(root)
 	animated_roots.append(root)
+	wander_targets.append(pos + Vector3(cos(float(animated_roots.size()) * 2.4) * 2.5, 0, sin(float(animated_roots.size()) * 2.4) * 2.5))
+	wander_speeds.append(0.18 + float(animated_roots.size() % 3) * 0.05)
 
 	var body_scale := Vector3(0.72, 0.48, 0.43) * size_value
 	if kind == "گوسفند":
