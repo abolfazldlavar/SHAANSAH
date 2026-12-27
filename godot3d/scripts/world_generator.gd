@@ -128,6 +128,12 @@ func spawn_external_prop(keyword: String, position: Vector3, scale_value: float 
 	add_child(instance)
 	return instance
 
+func get_walk_height_at(x: float, z: float) -> float:
+	var height := get_height_at(x,z)
+	if Vector2(x-4.0,z-9.0).length() <= 5.8:
+		height += 1.3
+	return height
+
 func get_height_at(x: float, z: float) -> float:
 	if _heights.is_empty():
 		return _height_formula(x, z)
@@ -297,7 +303,7 @@ func _build_navigation_graph() -> void:
 			if height <= SEA_LEVEL + 0.55 and not bridge_zone:
 				continue
 			if bridge_zone:
-				height += 1.0
+				height += 1.3
 			var slope_x := absf(get_height_at(x+2.0,z)-get_height_at(x-2.0,z))
 			var slope_z := absf(get_height_at(x,z+2.0)-get_height_at(x,z-2.0))
 			if maxf(slope_x,slope_z) > 5.2:
@@ -364,7 +370,7 @@ func find_path(start: Vector3, destination: Vector3) -> PackedVector3Array:
 	var ids := navigation_grid.get_id_path(start_id,end_id)
 	for point_id in ids:
 		result.append(navigation_grid.get_point_position(point_id))
-	var grounded_destination := Vector3(destination.x,get_height_at(destination.x,destination.z),destination.z)
+	var grounded_destination := Vector3(destination.x,get_walk_height_at(destination.x,destination.z),destination.z)
 	if result.is_empty() or result[result.size()-1].distance_to(grounded_destination) > 1.4:
 		result.append(grounded_destination)
 	return result
