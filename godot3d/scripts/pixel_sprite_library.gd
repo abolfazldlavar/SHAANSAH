@@ -64,6 +64,7 @@ static func create_animated_sprite(asset_stem: String, preferred_action: String 
 	sprite.sprite_frames = frames
 	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sprite.pixel_size = 0.01
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	sprite.shaded = true
 	var preferred_key := _action_key(preferred_action) + "_0"
 	sprite.play(preferred_key if frames.has_animation(preferred_key) else names[0])
@@ -100,6 +101,7 @@ static func create_static_sprite(asset_stem: String) -> Sprite3D:
 	sprite.texture = atlas
 	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sprite.pixel_size = float(matched.get("world_scale", 3.8)) / float(cell_size)
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	sprite.position.y = float(matched.get("world_height", 2.0)) * 0.5
 	sprite.shaded = true
 	return sprite

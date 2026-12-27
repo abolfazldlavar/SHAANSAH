@@ -187,8 +187,8 @@ def quantize_and_scale(source_path, target_path, cell_size, colors):
     image = Image.open(source_path).convert("RGBA")
     alpha = image.getchannel("A")
     resampling = Image.Resampling if hasattr(Image, "Resampling") else Image
-    rgb = image.convert("RGB").resize((cell_size, cell_size), resampling.LANCZOS)
-    alpha = alpha.resize((cell_size, cell_size), resampling.LANCZOS)
+    rgb = image.convert("RGB").resize((cell_size, cell_size), resampling.BOX)
+    alpha = alpha.resize((cell_size, cell_size), resampling.BOX)
     palette = rgb.quantize(colors=colors, method=Image.Quantize.MEDIANCUT,
                            dither=Image.Dither.NONE).convert("RGB")
     palette.putalpha(alpha)
