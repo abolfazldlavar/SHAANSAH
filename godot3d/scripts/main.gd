@@ -21,6 +21,12 @@ var unit_speeds: Array[float] = []
 var unit_animation_players: Array[AnimationPlayer] = []
 var build_panel: PanelContainer
 var settings_panel: PanelContainer
+var catalog_panel: PanelContainer
+var catalog_body: VBoxContainer
+var catalog_title: Label
+var catalog_status: Label
+var active_catalog := "ساختمان‌ها"
+var selected_catalog_item: Dictionary = {}
 var selected_building := "خانه"
 var build_count := 0
 var world_time := 0.0
@@ -197,63 +203,394 @@ func _update_camera() -> void:
 	camera.position = camera_pivot + Vector3(camera_distance*0.72,camera_distance*0.82,camera_distance*0.72)
 	camera.look_at(camera_pivot,Vector3.UP)
 
+func _ui_panel_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.105, 0.075, 0.045, 0.96)
+	style.border_color = Color(0.72, 0.52, 0.25, 1.0)
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(7)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 9
+	style.content_margin_bottom = 9
+	return style
+
+func _ui_button_style(hovered: bool = false, pressed: bool = false) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.43, 0.29, 0.13, 1.0) if pressed else (Color(0.55, 0.39, 0.19, 1.0) if hovered else Color(0.29, 0.20, 0.11, 1.0))
+	style.border_color = Color(0.83, 0.68, 0.39, 1.0)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 5
+	style.content_margin_bottom = 5
+	return style
+
+func _style_button(button: Button) -> void:
+	button.add_theme_stylebox_override("normal", _ui_button_style())
+	button.add_theme_stylebox_override("hover", _ui_button_style(true))
+	button.add_theme_stylebox_override("pressed", _ui_button_style(false, true))
+	button.add_theme_color_override("font_color", Color(0.96, 0.89, 0.70))
+	button.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.82))
+	button.add_theme_font_size_override("font_size", 14)
+
 func _build_hud() -> void:
 	main_layer = CanvasLayer.new()
 	add_child(main_layer)
 	var top := PanelContainer.new()
-	top.position = Vector2(12,12)
-	top.custom_minimum_size = Vector2(310,92)
+	top.position = Vector2(12, 10)
+	top.custom_minimum_size = Vector2(430, 92)
+	top.add_theme_stylebox_override("panel", _ui_panel_style())
 	main_layer.add_child(top)
 	var v := VBoxContainer.new()
 	top.add_child(v)
 	var title := Label.new()
-	title.text = "شاهنشاه  |  مدیریت قلمرو"
-	title.add_theme_font_size_override("font_size",19)
+	title.text = "شاهنشاه  |  فرمانروایی و تدبیر"
+	title.add_theme_color_override("font_color", Color(0.96, 0.79, 0.40))
+	title.add_theme_font_size_override("font_size", 19)
 	v.add_child(title)
 	hud_label = Label.new()
-	hud_label.add_theme_font_size_override("font_size",14)
+	hud_label.add_theme_color_override("font_color", Color(0.94, 0.88, 0.72))
+	hud_label.add_theme_font_size_override("font_size", 14)
 	v.add_child(hud_label)
+
+	var toolbar_panel := PanelContainer.new()
+	toolbar_panel.position = Vector2(10, get_viewport().get_visible_rect().size.y - 78)
+	toolbar_panel.size = Vector2(get_viewport().get_visible_rect().size.x - 20, 66)
+	toolbar_panel.add_theme_stylebox_override("panel", _ui_panel_style())
+	main_layer.add_child(toolbar_panel)
+	var toolbar_scroll := ScrollContainer.new()
+	toolbar_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	toolbar_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	toolbar_panel.add_child(toolbar_scroll)
 	var toolbar := HBoxContainer.new()
-	toolbar.position = Vector2(10,112)
-	main_layer.add_child(toolbar)
-	_add_toolbar_button(toolbar,"ساخت‌وساز",_toggle_build_panel)
-	_add_toolbar_button(toolbar,"تنظیمات",_toggle_settings_panel)
-	_add_toolbar_button(toolbar,"ذخیره",_on_save_pressed)
-	_add_toolbar_button(toolbar,"بارگذاری",_on_load_pressed)
-	_add_toolbar_button(toolbar,"مرکز نقشه",_center_camera)
-	_build_build_panel()
+	toolbar.add_theme_constant_override("separation", 7)
+	toolbar_scroll.add_child(toolbar)
+	for tab in ["ساختمان‌ها", "اقتصاد", "مردم", "ارتش", "دامداری", "حیوانات", "دریا و کشتی", "مدیریت"]:
+		_add_toolbar_button(toolbar, tab, _open_catalog.bind(tab))
+	_add_toolbar_button(toolbar, "تنظیمات", _toggle_settings_panel)
+	_add_toolbar_button(toolbar, "ذخیره", _on_save_pressed)
+	_add_toolbar_button(toolbar, "بارگذاری", _on_load_pressed)
+	_add_toolbar_button(toolbar, "مرکز نقشه", _center_camera)
+
+	_build_catalog_panel()
 	_build_settings_panel()
 	_build_mobile_controls()
 	_refresh_hud()
 	var help := Label.new()
 	help.text = "کشیدن صفحه: حرکت نقشه  |  چرخ/دو انگشت: زوم"
-	help.position = Vector2(12, get_viewport().get_visible_rect().size.y-34)
+	help.position = Vector2(12, get_viewport().get_visible_rect().size.y - 108)
+	help.add_theme_color_override("font_color", Color(0.97, 0.91, 0.76))
 	main_layer.add_child(help)
 
 func _add_toolbar_button(parent: HBoxContainer, text_value: String, callback: Callable) -> void:
 	var b := Button.new()
 	b.text = text_value
-	b.custom_minimum_size = Vector2(90,44)
+	b.custom_minimum_size = Vector2(104, 43)
+	_style_button(b)
 	b.pressed.connect(callback)
 	parent.add_child(b)
 
 func _build_mobile_controls() -> void:
 	var pad := VBoxContainer.new()
-	pad.position = Vector2(get_viewport().get_visible_rect().size.x-142, get_viewport().get_visible_rect().size.y-190)
+	pad.position = Vector2(get_viewport().get_visible_rect().size.x - 142, get_viewport().get_visible_rect().size.y - 205)
 	main_layer.add_child(pad)
 	var up := Button.new()
 	up.text = "▲"
-	up.custom_minimum_size = Vector2(54,48)
-	up.pressed.connect(_move_camera.bind(Vector2(0,-1)))
+	up.custom_minimum_size = Vector2(54, 42)
+	_style_button(up)
+	up.pressed.connect(_move_camera.bind(Vector2(0, -1)))
 	pad.add_child(up)
 	var row := HBoxContainer.new()
 	pad.add_child(row)
-	for item in [["◀",Vector2(-1,0)],["▼",Vector2(0,1)],["▶",Vector2(1,0)]]:
+	for item in [["◀", Vector2(-1, 0)], ["▼", Vector2(0, 1)], ["▶", Vector2(1, 0)]]:
 		var button := Button.new()
 		button.text = item[0]
-		button.custom_minimum_size = Vector2(54,48)
+		button.custom_minimum_size = Vector2(48, 42)
+		_style_button(button)
 		button.pressed.connect(_move_camera.bind(item[1]))
 		row.add_child(button)
+
+func _catalog_items(tab: String) -> Array:
+	match tab:
+		"ساختمان‌ها":
+			return [
+				{"name":"قلعه و دژ", "detail":"مرکز فرمانروایی و دفاع", "cost":"چوب 80 | سنگ 120"},
+				{"name":"خانه", "detail":"افزایش ظرفیت جمعیت", "cost":"چوب 20 | سنگ 5"},
+				{"name":"کلبه چوب‌بُر", "detail":"تولید چوب", "cost":"چوب 15"},
+				{"name":"مزرعه", "detail":"تولید غذا", "cost":"چوب 20 | سنگ 10"},
+				{"name":"آسیاب", "detail":"آماده‌سازی غلات", "cost":"چوب 30 | سنگ 10"},
+				{"name":"نانوایی", "detail":"تبدیل آرد به نان", "cost":"چوب 20"},
+				{"name":"بازار", "detail":"خرید و فروش منابع", "cost":"چوب 30 | سنگ 10"},
+				{"name":"انبار", "detail":"ذخیره منابع قلمرو", "cost":"چوب 25"},
+				{"name":"انبار غذا", "detail":"مدیریت ذخیره خوراک", "cost":"چوب 20"},
+				{"name":"چاه", "detail":"تأمین آب", "cost":"چوب 10 | سنگ 15"},
+				{"name":"کلیسا", "detail":"خدمات و رضایت مردم", "cost":"چوب 30 | سنگ 30"},
+				{"name":"مسافرخانه", "detail":"خدمات شهروندان", "cost":"چوب 25"},
+				{"name":"پادگان", "detail":"آموزش و جذب نیرو", "cost":"چوب 35 | سنگ 20"},
+				{"name":"میدان تیراندازی", "detail":"آموزش کمانداران", "cost":"چوب 25"},
+				{"name":"کارگاه آهنگری", "detail":"تولید سلاح و زره", "cost":"چوب 20 | سنگ 20"},
+				{"name":"کارگاه کمان‌سازی", "detail":"ساخت کمان", "cost":"چوب 20"},
+				{"name":"کارگاه نیزه‌سازی", "detail":"ساخت نیزه", "cost":"چوب 20"},
+				{"name":"کارگاه زره‌سازی", "detail":"ساخت زره", "cost":"چوب 25 | سنگ 10"},
+				{"name":"برج نگهبانی", "detail":"دیده‌بانی و دفاع", "cost":"سنگ 35 | چوب 10"},
+				{"name":"دیوار و دروازه", "detail":"استحکامات شهر", "cost":"سنگ 20"},
+				{"name":"خندق", "detail":"مانع دفاعی پیرامون قلعه", "cost":"نیروی کار"},
+				{"name":"اسطبل", "detail":"نگهداری و آماده‌سازی اسب", "cost":"چوب 35"},
+				{"name":"بندر و اسکله", "detail":"ساخت و پشتیبانی کشتی", "cost":"چوب 45 | سنگ 15"}
+			]
+		"اقتصاد":
+			return [
+				{"name":"جمع‌آوری چوب", "detail":"افزودن چوب به خزانه", "cost":"اقدام فوری"},
+				{"name":"فروش چوب", "detail":"تبدیل 20 چوب به 5 طلا", "cost":"چوب 20"},
+				{"name":"فروش غذا", "detail":"تبدیل 20 غذا به 5 طلا", "cost":"غذا 20"},
+				{"name":"ساخت مزرعه", "detail":"افزودن یک مزرعه به تولید", "cost":"چوب 20 | سنگ 10"},
+				{"name":"خرید گوسفند", "detail":"افزودن دام و تولید غذا", "cost":"طلا 8 | غذا 5"},
+				{"name":"ساخت کشتی", "detail":"افزودن کشتی به ناوگان", "cost":"چوب 45 | سنگ 15"}
+			]
+		"مردم":
+			return [
+				{"name":"شهروند", "detail":"نیروی انسانی و جمعیت قلمرو", "cost":"غذا و مسکن"},
+				{"name":"دهقان", "detail":"کارگر مزارع و منابع", "cost":"غذا"},
+				{"name":"چوب‌بُر", "detail":"کار در جنگل و تولید چوب", "cost":"ابزار"},
+				{"name":"سنگ‌بُر", "detail":"استخراج سنگ", "cost":"ابزار"},
+				{"name":"کشاورز", "detail":"کشت و برداشت محصول", "cost":"غذا"},
+				{"name":"نانوا", "detail":"تولید نان", "cost":"آرد"},
+				{"name":"آهنگر", "detail":"ساخت ابزار و سلاح", "cost":"مواد اولیه"},
+				{"name":"تاجر", "detail":"مبادله و حمل کالا", "cost":"طلا"},
+				{"name":"کشیش", "detail":"خدمات مذهبی و اجتماعی", "cost":"طلا"}
+			]
+		"ارتش":
+			return [
+				{"name":"نیزه‌دار", "detail":"پیاده‌نظام ارزان", "cost":"طلا و نیزه"},
+				{"name":"کماندار", "detail":"حمله از راه دور", "cost":"طلا و کمان"},
+				{"name":"کماندار پولادی", "detail":"تیرانداز زره‌پوش", "cost":"طلا و کمان پولادی"},
+				{"name":"شمشیرزن", "detail":"پیاده‌نظام سنگین", "cost":"طلا و شمشیر"},
+				{"name":"گرزدار", "detail":"مبارز تهاجمی", "cost":"طلا و گرز"},
+				{"name":"نیزه‌دار عرب", "detail":"نیروی سبک و سریع", "cost":"طلا"},
+				{"name":"کماندار عرب", "detail":"تیرانداز متحرک", "cost":"طلا و کمان"},
+				{"name":"سواره‌نظام", "detail":"یورش سریع", "cost":"طلا و اسب"},
+				{"name":"شوالیه", "detail":"سواره‌نظام سنگین", "cost":"طلا و اسب و زره"},
+				{"name":"مهندس محاصره", "detail":"ساخت و راهبری ادوات", "cost":"طلا"},
+				{"name":"آتش‌انداز", "detail":"نیروی ویژه محاصره", "cost":"طلا"},
+				{"name":"فرمانده", "detail":"هدایت دسته‌های نظامی", "cost":"طلا"}
+			]
+		"دامداری":
+			return [
+				{"name":"گوسفند", "detail":"تولید پشم و گوشت", "cost":"طلا 8 | غذا 5"},
+				{"name":"گاو", "detail":"تولید شیر و گوشت", "cost":"طلا"},
+				{"name":"خوک", "detail":"تولید گوشت", "cost":"طلا"},
+				{"name":"اسب", "detail":"سواره‌نظام و حمل‌ونقل", "cost":"طلا"},
+				{"name":"مرغ", "detail":"تولید تخم‌مرغ", "cost":"غذا"},
+				{"name":"گله‌داری", "detail":"مدیریت چراگاه و دام", "cost":"زمین"}
+			]
+		"حیوانات":
+			return [
+				{"name":"گاو", "detail":"حیوان اهلی مزرعه", "cost":"دامداری"},
+				{"name":"گوسفند", "detail":"حیوان اهلی مزرعه", "cost":"دامداری"},
+				{"name":"خوک", "detail":"حیوان اهلی مزرعه", "cost":"دامداری"},
+				{"name":"اسب", "detail":"حیوان سواری و بارکش", "cost":"اسطبل"},
+				{"name":"مرغ", "detail":"پرنده اهلی", "cost":"مرغداری"},
+				{"name":"روباه", "detail":"حیات‌وحش جنگل", "cost":"زیستگاه طبیعی"},
+				{"name":"گربه", "detail":"حیوان شهری", "cost":"زیستگاه طبیعی"},
+				{"name":"جغد", "detail":"پرنده حیات‌وحش", "cost":"زیستگاه طبیعی"},
+				{"name":"گوزن", "detail":"حیات‌وحش قابل شکار", "cost":"جنگل"},
+				{"name":"خرگوش", "detail":"حیات‌وحش کوچک", "cost":"جنگل"}
+			]
+		"دریا و کشتی":
+			return [
+				{"name":"کشتی تجاری", "detail":"حمل کالا و تجارت دریایی", "cost":"چوب 45 | سنگ 15"},
+				{"name":"کشتی ماهیگیری", "detail":"تأمین غذا از دریا", "cost":"چوب"},
+				{"name":"کشتی جنگی", "detail":"دفاع از آبراه‌ها", "cost":"چوب و طلا"},
+				{"name":"ملوان", "detail":"خدمه کشتی", "cost":"غذا"},
+				{"name":"سوار کردن مسافر", "detail":"افزودن مسافر به کشتی", "cost":"ظرفیت آزاد"},
+				{"name":"پیاده کردن مسافر", "detail":"کاهش تعداد مسافران", "cost":"اقدام فوری"}
+			]
+		"مدیریت":
+			return [
+				{"name":"نمای کلی قلمرو", "detail":"جمعیت، منابع و تولید", "cost":"اطلاعات"},
+				{"name":"مالیات و محبوبیت", "detail":"تنظیم مالیات و رضایت مردم", "cost":"در حال توسعه"},
+				{"name":"فرمان‌های کارگری", "detail":"تخصیص شغل و اولویت کار", "cost":"در حال توسعه"},
+				{"name":"فرمان‌های نظامی", "detail":"گشت، دفاع و آرایش نیروها", "cost":"در حال توسعه"},
+				{"name":"ذخیره و بارگذاری", "detail":"ذخیره وضعیت فعلی بازی", "cost":"اقدام فوری"},
+				{"name":"تنظیمات", "detail":"تنظیم زوم دوربین", "cost":"اقدام فوری"}
+			]
+	return []
+
+func _build_catalog_panel() -> void:
+	catalog_panel = PanelContainer.new()
+	catalog_panel.position = Vector2(12, 116)
+	catalog_panel.custom_minimum_size = Vector2(370, 480)
+	catalog_panel.add_theme_stylebox_override("panel", _ui_panel_style())
+	main_layer.add_child(catalog_panel)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 7)
+	catalog_panel.add_child(outer)
+	catalog_title = Label.new()
+	catalog_title.add_theme_color_override("font_color", Color(0.96, 0.79, 0.40))
+	catalog_title.add_theme_font_size_override("font_size", 20)
+	outer.add_child(catalog_title)
+	var hint := Label.new()
+	hint.text = "دفتر فرمانروا  •  انتخاب دسته و سپس انتخاب فرمان"
+	hint.add_theme_color_override("font_color", Color(0.82, 0.75, 0.60))
+	hint.add_theme_font_size_override("font_size", 12)
+	outer.add_child(hint)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(scroll)
+	catalog_body = VBoxContainer.new()
+	catalog_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	catalog_body.add_theme_constant_override("separation", 5)
+	scroll.add_child(catalog_body)
+	catalog_status = Label.new()
+	catalog_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	catalog_status.add_theme_color_override("font_color", Color(0.96, 0.83, 0.56))
+	outer.add_child(catalog_status)
+	var close := Button.new()
+	close.text = "بستن دفتر"
+	_style_button(close)
+	close.pressed.connect(func(): catalog_panel.visible = false)
+	outer.add_child(close)
+	catalog_panel.visible = false
+
+func _open_catalog(tab: String) -> void:
+	active_catalog = tab
+	build_panel = catalog_panel
+	settings_panel.visible = false
+	catalog_panel.visible = true
+	_refresh_catalog()
+
+func _refresh_catalog() -> void:
+	if catalog_body == null:
+		return
+	for child in catalog_body.get_children():
+		child.queue_free()
+	catalog_title.text = "دفتر فرمانروا  |  " + active_catalog
+	for item in _catalog_items(active_catalog):
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", _ui_button_style())
+		catalog_body.add_child(row)
+		var line := HBoxContainer.new()
+		row.add_child(line)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(info)
+		var name_label := Label.new()
+		name_label.text = str(item.name)
+		name_label.add_theme_color_override("font_color", Color(0.98, 0.88, 0.66))
+		name_label.add_theme_font_size_override("font_size", 15)
+		info.add_child(name_label)
+		var detail := Label.new()
+		detail.text = str(item.detail) + "  |  " + str(item.cost)
+		detail.add_theme_color_override("font_color", Color(0.78, 0.74, 0.65))
+		detail.add_theme_font_size_override("font_size", 11)
+		info.add_child(detail)
+		var choose := Button.new()
+		choose.text = "انتخاب"
+		choose.custom_minimum_size = Vector2(72, 38)
+		_style_button(choose)
+		choose.pressed.connect(_on_catalog_item_pressed.bind(item))
+		line.add_child(choose)
+	catalog_status.text = "فرمان انتخاب‌شده: " + str(selected_catalog_item.get("name", "هیچ‌کدام"))
+
+func _on_catalog_item_pressed(item: Dictionary) -> void:
+	selected_catalog_item = item
+	var item_name := str(item.get("name", ""))
+	var message := item_name + ": "
+	match item_name:
+		"جمع‌آوری چوب":
+			simulation.gather_wood(10)
+			message += "۱۰ چوب به انبار افزوده شد."
+		"فروش چوب":
+			message += "معامله انجام شد." if simulation.trade_wood_for_gold() else "چوب کافی نیست."
+		"فروش غذا":
+			message += "معامله انجام شد." if simulation.trade_food_for_gold() else "غذای کافی نیست."
+		"ساخت مزرعه", "مزرعه":
+			message += "مزرعه ثبت شد." if simulation.build_farm() else "منابع کافی نیست."
+		"خرید گوسفند", "گوسفند":
+			message += "گوسفند به دامداری اضافه شد." if simulation.buy_sheep() else "طلا یا غذا کافی نیست."
+		"ساخت کشتی", "کشتی تجاری":
+			message += "کشتی به ناوگان اضافه شد." if simulation.build_ship() else "منابع کافی نیست."
+		"سوار کردن مسافر":
+			message += "مسافر سوار شد." if simulation.board_passenger() else "کشتی یا ظرفیت آزاد وجود ندارد."
+		"پیاده کردن مسافر":
+			message += "مسافر پیاده شد." if simulation.disembark_passenger() else "مسافری در کشتی نیست."
+		"ذخیره و بارگذاری":
+			_on_save_pressed()
+			message += "درخواست ذخیره اجرا شد."
+		"تنظیمات":
+			_toggle_settings_panel()
+			message += "پنل تنظیمات باز شد."
+		"شهروند", "دهقان", "چوب‌بُر", "سنگ‌بُر", "کشاورز", "نانوا", "آهنگر", "تاجر", "کشیش", "نیزه‌دار", "کماندار", "کماندار پولادی", "شمشیرزن", "گرزدار", "نیزه‌دار عرب", "کماندار عرب", "سواره‌نظام", "شوالیه", "مهندس محاصره", "آتش‌انداز", "فرمانده", "ملوان":
+			var soldier := active_catalog == "ارتش"
+			var unit := _make_humanoid(camera_pivot + Vector3(3.0 + float(unit_nodes.size()%4)*1.5, 0.08, 3.0 + float(unit_nodes.size()/4)*1.5), soldier)
+			unit_nodes.append(unit)
+			unit_targets.append(_next_unit_waypoint(unit_nodes.size()-1))
+			unit_speeds.append(0.65 if soldier else 0.48)
+			unit_legs.append(_make_limb_animation_rig(unit))
+			unit_animation_players.append(null)
+			message += "نمونهٔ نمایشی به نقشه افزوده شد؛ شغل و رفتار تخصصی هنوز پیاده‌سازی نشده."
+		"نمای کلی قلمرو":
+			message += "جمعیت: %d | مزرعه: %d | گوسفند: %d | گاو: %d | کشتی: %d" % [unit_nodes.size(), simulation.farms, simulation.sheep, simulation.cows, simulation.ships]
+		_:
+			message += "در فهرست شاهنشاه ثبت شد؛ عملکرد کامل این مورد هنوز باید توسعه یابد."
+	catalog_status.text = message
+	_refresh_hud()
+
+func _build_settings_panel() -> void:
+	settings_panel = PanelContainer.new()
+	settings_panel.position = Vector2(12, 116)
+	settings_panel.custom_minimum_size = Vector2(280, 220)
+	settings_panel.add_theme_stylebox_override("panel", _ui_panel_style())
+	main_layer.add_child(settings_panel)
+	var v := VBoxContainer.new()
+	settings_panel.add_child(v)
+	var heading := Label.new()
+	heading.text = "تنظیمات فرمانروا"
+	heading.add_theme_color_override("font_color", Color(0.96, 0.79, 0.40))
+	heading.add_theme_font_size_override("font_size", 18)
+	v.add_child(heading)
+	var zoom_label := Label.new()
+	zoom_label.text = "میزان زوم دوربین"
+	v.add_child(zoom_label)
+	var zoom := HSlider.new()
+	zoom.min_value = CAMERA_MIN_ZOOM
+	zoom.max_value = CAMERA_MAX_ZOOM
+	zoom.value = camera_distance
+	zoom.value_changed.connect(_set_zoom)
+	v.add_child(zoom)
+	var close := Button.new()
+	close.text = "بستن"
+	_style_button(close)
+	close.pressed.connect(func(): settings_panel.visible = false)
+	v.add_child(close)
+	settings_panel.visible = false
+
+func _toggle_build_panel() -> void:
+	_open_catalog("ساختمان‌ها")
+
+func _toggle_settings_panel() -> void:
+	settings_panel.visible = not settings_panel.visible
+	catalog_panel.visible = false
+
+func _select_building(item: String) -> void:
+	selected_building = item
+
+func _place_selected_building() -> void:
+	build_count += 1
+	var pos := camera_pivot + Vector3(5.0 + float(build_count%3)*3.5, 0, 5.0 + float(build_count/3)*3.5)
+	var colors := {"خانه":Color(0.73,0.53,0.34),"مزرعه":Color(0.35,0.58,0.25),"بازار":Color(0.76,0.65,0.42),"آسیاب":Color(0.68,0.57,0.40),"پادگان":Color(0.42,0.45,0.49),"کارگاه آهنگری":Color(0.38,0.39,0.42),"برج نگهبانی":Color(0.60,0.58,0.53)}
+	var root := Node3D.new()
+	root.position = pos
+	add_child(root)
+	_box(root, Vector3(4.0,2.8,4.0), Vector3(0,1.4,0), colors.get(selected_building,Color.SANDY_BROWN))
+	_box(root, Vector3(4.6,0.45,4.6), Vector3(0,2.95,0), Color(0.35,0.19,0.12))
+	catalog_panel.visible = false
+
+func _set_zoom(value: float) -> void:
+	camera_distance = clampf(value, CAMERA_MIN_ZOOM, CAMERA_MAX_ZOOM)
+	_update_camera()
 
 func _move_camera(direction: Vector2) -> void:
 	camera_pivot += Vector3(direction.x,0,direction.y) * camera_distance * 0.22
