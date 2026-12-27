@@ -30,7 +30,7 @@ static func create_animated_sprite(asset_stem: String, preferred_action: String 
 		return null
 	var cell_size := int(matched.get("cell_size", 192))
 	var frames := SpriteFrames.new()
-	frames.clear()
+	frames.clear_all()
 	for clip in animations:
 		if typeof(clip) != TYPE_DICTIONARY:
 			continue
