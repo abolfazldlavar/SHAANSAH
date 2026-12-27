@@ -80,7 +80,10 @@ func _run() -> void:
 		root.add_child(game)
 		await process_frame
 		var wildlife: Array = game.get("animals_nodes")
-		_check(wildlife.size() >= 8, "eight rigged wildlife species spawn in the scene")
+		_check(wildlife.size() == 8, "exactly eight centrally managed wildlife species spawn")
+		var farm_system = game.get("farm_system")
+		_check(farm_system != null and farm_system.animated_roots.size() == 3, "farm system spawns ambient birds without duplicate wildlife")
+		_check(game.get("wildlife_carcasses") is Array, "wildlife carcass lifecycle is initialized")
 		for animal in wildlife:
 			_check(animal is Node3D and _find_node_of_type(animal, Skeleton3D) != null, "wildlife actor has a 3D skeleton")
 			_check(_find_node_of_type(animal, AnimationPlayer) != null, "wildlife actor has animation playback")

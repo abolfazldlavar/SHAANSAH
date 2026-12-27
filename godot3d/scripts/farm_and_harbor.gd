@@ -17,7 +17,8 @@ var active_ship_count := 0
 func _ready() -> void:
 	_spawn_farm()
 	_spawn_ambient_birds()
-	_spawn_ambient_wildlife()
+	# Main scene owns huntable wildlife and its predator/prey AI.
+	# This node only owns livestock, ambient birds and harbor visuals.
 	_build_dock_and_boat()
 
 func _process(delta: float) -> void:

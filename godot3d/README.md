@@ -40,3 +40,7 @@ The management panel now issues line, defensive-ring, regroup and patrol orders 
 
 ## Rigged wildlife ecosystem
 The scene now instantiates eight imported, skeletal wildlife species (fox, deer, hare, wild boar, marmot, dingo, lion and tiger) from the pinned wildlife asset pack. Animals roam within local territories, prey flee when predators approach, predators pursue nearby prey, and the scene uses the imported idle/walk/run/attack/death clips. Player hunting plays a death clip before hiding the animal and scheduling its respawn. The asset-validation workflow now checks the spawned wildlife actors for skeletons and animation players. Predator-prey behavior is a lightweight local simulation, not a full ecological or navigation-mesh system.
+
+
+## Unified wildlife, herd motion and carcasses
+The main scene is the sole owner of the eight huntable wildlife species; the farm/harbor controller only creates livestock, ambient birds and harbor visuals, preventing duplicate predator/prey populations and duplicate AI updates. Prey use lightweight cohesion and separation steering to move in loose groups. Successful player hunts and predator kills leave a short-lived low-poly carcass visual at the location, while the existing hunting model remains responsible for granting meat and hide. The carcass is a visual remnant, not a separate inventory pickup interaction.

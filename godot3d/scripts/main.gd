@@ -20,6 +20,8 @@ var farm_system: Node
 var kingdom_systems: Node
 var unit_nodes: Array[Node3D] = []
 var animals_nodes: Array[Node3D] = []
+var wildlife_carcasses: Array[Node3D] = []
+var wildlife_carcass_expiry: Array[float] = []
 var army_order := "گشت"
 var unit_legs: Array[Array] = []
 var unit_targets: Array[Vector3] = []
@@ -100,6 +102,7 @@ func _process(delta: float) -> void:
 		if unit.has_meta("mount_animation_player"):
 			_play_mount_animation(unit.get_meta("mount_animation_player"), moving)
 	_process_wildlife_respawns()
+	_process_wildlife_carcasses()
 	_process_wildlife_ai(delta)
 	_process_combat(delta)
 	if day_night_light != null:
@@ -1503,7 +1506,8 @@ func _hunt_nearest_wildlife() -> String:
 	nearest.set_meta("respawn_at", world_time + 36.0)
 	nearest.set_meta("ai_state", "dead")
 	_play_wildlife_animation(nearest, "death")
-	return str(result.get("message", "شکار موفق بود.")) + " جانور پس از انیمیشن مرگ از صحنه خارج و پس از ۳۶ ثانیه در زیستگاه احیا می‌شود."
+	_spawn_wildlife_carcass(nearest.position)
+	return str(result.get("message", "شکار موفق بود.")) + " لاشه برای مدت محدودی در محل باقی می‌ماند؛ جانور پس از ۳۶ ثانیه در زیستگاه احیا می‌شود."
 
 func _process_wildlife_respawns() -> void:
 	for animal in animals_nodes:
@@ -1519,6 +1523,64 @@ func _process_wildlife_respawns() -> void:
 			animal.set_meta("ai_state", "idle")
 			animal.set_meta("ai_target", animal.position)
 			_play_wildlife_animation(animal, "idle")
+
+
+func _spawn_wildlife_carcass(world_position: Vector3) -> void:
+	var carcass := Node3D.new()
+	carcass.name = "WildlifeCarcass"
+	carcass.position = world_position + Vector3(0.0, 0.12, 0.0)
+	var body := MeshInstance3D.new()
+	var body_mesh := SphereMesh.new()
+	body_mesh.radius = 0.62
+	body_mesh.height = 0.48
+	body.mesh = body_mesh
+	body.scale = Vector3(1.0, 0.52, 1.45)
+	body.material_override = _mat(Color(0.34, 0.22, 0.13))
+	carcass.add_child(body)
+	var marker := MeshInstance3D.new()
+	var marker_mesh := SphereMesh.new()
+	marker_mesh.radius = 0.20
+	marker_mesh.height = 0.28
+	marker.mesh = marker_mesh
+	marker.position = Vector3(0.0, 0.02, 0.48)
+	marker.material_override = _mat(Color(0.25, 0.16, 0.10))
+	carcass.add_child(marker)
+	add_child(carcass)
+	wildlife_carcasses.append(carcass)
+	wildlife_carcass_expiry.append(world_time + 25.0)
+
+func _process_wildlife_carcasses() -> void:
+	for i in range(wildlife_carcasses.size() - 1, -1, -1):
+		var carcass := wildlife_carcasses[i]
+		if not is_instance_valid(carcass) or world_time >= wildlife_carcass_expiry[i]:
+			if is_instance_valid(carcass):
+				carcass.queue_free()
+			wildlife_carcasses.remove_at(i)
+			wildlife_carcass_expiry.remove_at(i)
+
+func _apply_wildlife_herd_motion(animal: Node3D, target: Vector3) -> Vector3:
+	if bool(animal.get_meta("is_predator", false)):
+		return target
+	var center := Vector3.ZERO
+	var count := 0
+	var separation := Vector3.ZERO
+	for other in animals_nodes:
+		if other == animal or not is_instance_valid(other) or not other.visible or bool(other.get_meta("hunted", false)) or bool(other.get_meta("is_predator", false)):
+			continue
+		var offset: Vector3 = animal.position - other.position
+		offset.y = 0.0
+		var distance := offset.length()
+		if distance < 10.0:
+			center += other.position
+			count += 1
+			if distance > 0.01 and distance < 2.4:
+				separation += offset.normalized() * (2.4 - distance)
+	if count == 0:
+		return target
+	center /= float(count)
+	var cohesion := (center - animal.position) * 0.22
+	cohesion.y = 0.0
+	return target + cohesion + separation * 0.75
 
 func _play_wildlife_animation(animal: Node3D, action: String) -> void:
 	var player := animal.get_meta("animation_player") as AnimationPlayer
@@ -1570,6 +1632,7 @@ func _process_wildlife_ai(delta: float) -> void:
 					nearest_prey.set_meta("respawn_at", world_time + 48.0)
 					nearest_prey.set_meta("ai_state", "dead")
 					_play_wildlife_animation(nearest_prey, "death")
+					_spawn_wildlife_carcass(nearest_prey.position)
 					animal.set_meta("ai_attack_clock", 4.0)
 					_play_wildlife_animation(animal, "attack")
 				else:
@@ -1597,6 +1660,7 @@ func _process_wildlife_ai(delta: float) -> void:
 					animal.set_meta("ai_target", animal.position + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius))
 					animal.set_meta("ai_state", "roam")
 		var target: Vector3 = animal.get_meta("ai_target")
+		target = _apply_wildlife_herd_motion(animal, target)
 		var direction := target - animal.position
 		direction.y = 0.0
 		var moving := direction.length() > 0.55
@@ -1630,9 +1694,13 @@ func _apply_army_order(order: String) -> String:
 				offset = Vector3((float(i % 3) - 1.0) * 1.8, 0.0, float(i / 3) * 1.8)
 			_:
 				unit.set_meta("army_order", "گشت")
-				unit_targets[unit_nodes.find(unit)] = _next_unit_waypoint(unit_nodes.find(unit))
+				var patrol_index := unit_nodes.find(unit)
+				if patrol_index >= 0 and patrol_index < unit_targets.size():
+					unit_targets[patrol_index] = _next_unit_waypoint(patrol_index)
 				continue
-		unit_targets[unit_nodes.find(unit)] = center + offset
+		var unit_index := unit_nodes.find(unit)
+		if unit_index >= 0 and unit_index < unit_targets.size():
+			unit_targets[unit_index] = center + offset
 	return "فرمان «%s» برای %d نیروی نظامی صادر شد." % [order, soldiers.size()]
 
 func _unhandled_input(event: InputEvent) -> void:
