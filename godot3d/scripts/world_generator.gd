@@ -31,6 +31,7 @@ func _ready() -> void:
 	_build_river()
 	_build_mountain_landmarks()
 	_build_forest_belts()
+	_build_biome_flora()
 	_build_rock_fields()
 	_build_points_of_interest()
 
@@ -386,6 +387,71 @@ func _build_forest_belts() -> void:
 		crowns.material_override = _material(Color(0.13, 0.31, 0.12))
 		add_child(crowns)
 		biome_counts["forest_trees"] = count
+
+func _build_biome_flora() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = WORLD_SEED + 313
+	var flower_colors := [Color(0.96,0.78,0.25),Color(0.73,0.52,0.84),Color(0.88,0.86,0.72)]
+	for flower_type in range(3):
+		var flower_mesh := SphereMesh.new()
+		flower_mesh.radius = 0.11
+		flower_mesh.height = 0.22
+		var flower_multi := MultiMesh.new()
+		flower_multi.transform_format = MultiMesh.TRANSFORM_3D
+		flower_multi.use_colors = true
+		flower_multi.mesh = flower_mesh
+		var count := 0
+		for i in range(260):
+			var x := rng.randf_range(-86.0,86.0)
+			var z := rng.randf_range(-86.0,86.0)
+			var biome := get_biome_at(x,z)
+			if biome not in ["چمنزار","دشت مرتفع"] or Vector2(x,z).length() < 30.0:
+				continue
+			if _distance_to_river(Vector2(x,z)) < 7.0:
+				continue
+			if rng.randi_range(0,2) != flower_type:
+				continue
+			var h := get_height_at(x,z)
+			var size_value := rng.randf_range(0.55,1.35)
+			flower_multi.instance_count = count + 1
+			flower_multi.set_instance_transform(count,Transform3D(Basis.IDENTITY.scaled(Vector3(size_value,size_value,size_value)),Vector3(x,h+0.12,z)))
+			flower_multi.set_instance_color(count,flower_colors[flower_type])
+			count += 1
+		if count > 0:
+			var flowers := MultiMeshInstance3D.new()
+			flowers.multimesh = flower_multi
+			flowers.material_override = _material(Color.WHITE)
+			flowers.name = "Wildflowers_%d" % flower_type
+			add_child(flowers)
+	biome_counts["wildflowers"] = 3
+
+	var reed_mesh := CylinderMesh.new()
+	reed_mesh.top_radius = 0.025
+	reed_mesh.bottom_radius = 0.065
+	reed_mesh.height = 1.35
+	var reed_multi := MultiMesh.new()
+	reed_multi.transform_format = MultiMesh.TRANSFORM_3D
+	reed_multi.mesh = reed_mesh
+	var reed_count := 0
+	for i in range(220):
+		var x := rng.randf_range(45.0,96.0)
+		var z := rng.randf_range(18.0,90.0)
+		if Vector2(x,z).length() > 99.0:
+			continue
+		var h := get_height_at(x,z)
+		if h < SEA_LEVEL or h > 5.0:
+			continue
+		var scale_value := rng.randf_range(0.65,1.45)
+		reed_multi.instance_count = reed_count + 1
+		reed_multi.set_instance_transform(reed_count,Transform3D(Basis.IDENTITY.scaled(Vector3(scale_value,scale_value,scale_value)),Vector3(x,h+0.65,z)))
+		reed_count += 1
+	if reed_count > 0:
+		var reeds := MultiMeshInstance3D.new()
+		reeds.multimesh = reed_multi
+		reeds.material_override = _material(Color(0.37,0.43,0.20))
+		reeds.name = "MarshReeds"
+		add_child(reeds)
+	biome_counts["marsh_reeds"] = reed_count
 
 func _build_rock_fields() -> void:
 	var rng := RandomNumberGenerator.new()
