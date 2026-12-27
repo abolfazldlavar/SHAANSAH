@@ -126,7 +126,7 @@ func _process(delta: float) -> void:
 			unit_legs[i][1].rotation.x = -sin(phase) * 0.48
 			unit_legs[i][2].rotation.x = -sin(phase) * 0.32
 			unit_legs[i][3].rotation.x = sin(phase) * 0.32
-		unit.position.y = 0.08 + (absf(sin(phase * 2.0)) * 0.045 if moving else 0.0)
+		unit.position.y = float(world_generator.call("get_height_at", unit.position.x, unit.position.z)) + 0.08 + (absf(sin(phase * 2.0)) * 0.045 if moving else 0.0)
 		var performing_task := bool(unit.get_meta("routine_waiting", false)) and not bool(unit.get_meta("is_soldier", false))
 		if i < unit_animation_players.size() and unit_animation_players[i] != null:
 			_play_unit_animation(unit_animation_players[i], moving, "work" if performing_task else "")
@@ -362,6 +362,7 @@ func _build_paths_and_props() -> void:
 	for i in range(24):
 		var angle := TAU*float(i)/24.0
 		var pos := Vector3(cos(angle)*40.0,0,sin(angle)*40.0)
+		pos.y = float(world_generator.call("get_height_at", pos.x, pos.z))
 		_box(self,Vector3(0.7,0.45,0.7),pos+Vector3(0,0.22,0),Color(0.55,0.52,0.43))
 
 func _build_camera() -> void:
@@ -1117,6 +1118,7 @@ func _process_combat(delta: float) -> void:
 func _spawn_hired_unit(role: String, soldier: bool) -> void:
 	var index := unit_nodes.size()
 	var pos := camera_pivot + Vector3(4.0 + float(index % 5) * 1.5, 0.08, 4.0 + float(index / 5) * 1.5)
+	pos.y = float(world_generator.call("get_height_at", pos.x, pos.z)) + 0.08
 	var unit := _make_recruited_unit(role, pos)
 	unit.set_meta("is_soldier", soldier)
 	unit.set_meta("is_enemy", false)
@@ -1527,7 +1529,7 @@ func _screen_to_ground(screen_position: Vector2) -> Variant:
 	return hit.position
 
 func _is_build_site_valid(pos: Vector3) -> bool:
-	if absf(pos.x) > 82.0 or absf(pos.z) > 82.0:
+	if absf(pos.x) > 100.0 or absf(pos.z) > 100.0 or pos.y < -0.2:
 		return false
 	if pos.distance_to(Vector3.ZERO) < 7.0:
 		return false
@@ -1712,6 +1714,8 @@ func _refresh_hud() -> void:
 
 func _on_save_pressed() -> void:
 	var saved: bool = simulation.save_game()
+	if survival_campaign != null:
+		survival_campaign.save_state()
 	if kingdom_systems != null:
 		saved = kingdom_systems.save_state() and saved
 	if saved: hud_label.text += "\nذخیره کامل شد."
@@ -1720,6 +1724,9 @@ func _on_load_pressed() -> void:
 	if simulation.load_game():
 		if kingdom_systems != null:
 			kingdom_systems.load_state()
+		if survival_campaign != null:
+			survival_campaign.load_state()
+			_refresh_survival_hud()
 		_restore_placed_buildings()
 		hud_label.text += "\nبارگذاری شد."
 
@@ -1931,6 +1938,7 @@ func _add_raider_part(root: Node3D, mesh: Mesh, pos: Vector3, color: Color, scal
 func _make_raider(pos: Vector3, variant: int) -> Node3D:
 	# Smooth 3D raider with layered steel, leather, cloth and heraldry.
 	var root := Node3D.new()
+	pos.y = float(world_generator.call("get_height_at", pos.x, pos.z))
 	root.position = pos
 	add_child(root)
 	var armor_colors := [Color(0.25,0.28,0.32),Color(0.34,0.25,0.20),Color(0.22,0.25,0.29)]
@@ -2100,6 +2108,8 @@ func _hunt_wildlife_animal(animal: Node3D) -> String:
 	if not bool(result.get("ok", false)):
 		return str(result.get("message", "شکار انجام نشد."))
 	animal.set_meta("hunted", true)
+	if survival_campaign != null and bool(survival_campaign.expedition_active):
+		survival_campaign.receive_hunt_loot(species)
 	animal.set_meta("hide_at", world_time + 1.1)
 	animal.set_meta("respawn_at", world_time + 36.0)
 	animal.set_meta("ai_state", "dead")
@@ -2415,7 +2425,8 @@ func _update_placement_preview(screen_position: Vector2) -> void:
 		var pos: Vector3 = hit
 		pos.x = snappedf(pos.x,2.0)
 		pos.z = snappedf(pos.z,2.0)
-		placement_preview.position = Vector3(pos.x,0.08,pos.z)
+		pos.y = float(world_generator.call("get_height_at", pos.x, pos.z))
+		placement_preview.position = Vector3(pos.x,pos.y + 0.08,pos.z)
 		var material := placement_preview.material_override as StandardMaterial3D
 		material.albedo_color = Color(0.25,0.9,0.35,0.38) if _is_build_site_valid(pos) else Color(0.95,0.2,0.16,0.42)
 

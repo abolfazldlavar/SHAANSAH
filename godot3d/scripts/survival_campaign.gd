@@ -117,6 +117,15 @@ func _advance_chapter() -> void:
 	story_event.emit(status_message)
 	state_changed.emit()
 
+func receive_hunt_loot(species: String) -> void:
+	var loot := {"گوزن":{"hide":3,"food":2},"خرگوش":{"hide":1,"food":1},"گراز وحشی":{"hide":4,"food":3},"روباه":{"hide":2,"food":1}}
+	if not loot.has(species):
+		return
+	for key in loot[species]:
+		inventory[key] = int(inventory.get(key,0)) + int(loot[species][key])
+	status_message = "غنیمت شکار به کوله گروه افزوده شد."
+	state_changed.emit()
+
 func gather(resource: String, amount: int = 1) -> Dictionary:
 	if not expedition_active: return {"ok":false,"message":"برای جمع‌آوری باید گروه در سفر باشد."}
 	if resource not in ["wood","stone","fiber","herbs","mushrooms","water","food"]: return {"ok":false,"message":"این منبع در دسترس نیست."}
