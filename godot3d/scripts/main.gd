@@ -71,6 +71,7 @@ var multi_select_mode := false
 var move_order_mode := false
 var selection_status_label: Label
 var group_select_button: Button
+var select_all_button: Button
 
 func _ready() -> void:
 	_build_environment()
@@ -504,7 +505,9 @@ func _build_hud() -> void:
 	_build_selection_controls()
 	_build_catalog_panel()
 	survival_status_label = Label.new()
-	survival_status_label.position = Vector2(12, 164)
+	survival_status_label.position = Vector2(12, 258)
+	survival_status_label.custom_minimum_size = Vector2(520, 34)
+	survival_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	survival_status_label.add_theme_color_override("font_color", Color(0.92,0.84,0.64))
 	survival_status_label.add_theme_font_size_override("font_size", 12)
 	main_layer.add_child(survival_status_label)
@@ -513,7 +516,7 @@ func _build_hud() -> void:
 	_build_mobile_controls()
 	_refresh_hud()
 	var help := Label.new()
-	help.text = "کشیدن صفحه: حرکت نقشه  |  چرخ/دو انگشت: زوم"
+	help.text = "لمس سرباز: انتخاب | دکمهٔ همه سربازها: انتخاب کامل | فرمان حرکت: تعیین مقصد | کشیدن صفحه: حرکت نقشه"
 	help.position = Vector2(12, get_viewport().get_visible_rect().size.y - 122)
 	help.add_theme_color_override("font_color", Color(0.97, 0.91, 0.76))
 	main_layer.add_child(help)
@@ -1482,17 +1485,24 @@ func _begin_building_placement() -> void:
 func _build_selection_controls() -> void:
 	var panel := PanelContainer.new()
 	panel.position = Vector2(12, 166)
-	panel.custom_minimum_size = Vector2(300, 58)
+	panel.custom_minimum_size = Vector2(392, 58)
 	panel.add_theme_stylebox_override("panel", _fantasy_dock_style())
 	main_layer.add_child(panel)
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
 	panel.add_child(row)
 	group_select_button = Button.new()
-	group_select_button.text = "انتخاب گروهی: خاموش"
+	group_select_button.text = "چندانتخابی: خاموش"
 	group_select_button.custom_minimum_size = Vector2(112, 40)
 	_style_button(group_select_button)
 	group_select_button.pressed.connect(_toggle_group_selection)
 	row.add_child(group_select_button)
+	select_all_button = Button.new()
+	select_all_button.text = "همه سربازها"
+	select_all_button.custom_minimum_size = Vector2(88, 40)
+	_style_button(select_all_button)
+	select_all_button.pressed.connect(_select_all_soldiers)
+	row.add_child(select_all_button)
 	var move_button := Button.new()
 	move_button.text = "فرمان حرکت"
 	move_button.custom_minimum_size = Vector2(82, 40)
@@ -1507,6 +1517,7 @@ func _build_selection_controls() -> void:
 	row.add_child(clear_button)
 	selection_status_label = Label.new()
 	selection_status_label.position = Vector2(14, 228)
+	selection_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	selection_status_label.add_theme_color_override("font_color", Color(0.98, 0.88, 0.66))
 	selection_status_label.add_theme_font_size_override("font_size", 13)
 	main_layer.add_child(selection_status_label)
@@ -1521,7 +1532,7 @@ func _add_unit_pick_area(unit: Node3D) -> void:
 	area.collision_mask = 0
 	var shape_node := CollisionShape3D.new()
 	var shape := SphereShape3D.new()
-	shape.radius = 1.15
+	shape.radius = 1.55
 	shape_node.shape = shape
 	area.add_child(shape_node)
 	area.set_meta("selectable_unit", unit)
@@ -1530,8 +1541,23 @@ func _add_unit_pick_area(unit: Node3D) -> void:
 
 func _toggle_group_selection() -> void:
 	multi_select_mode = not multi_select_mode
-	group_select_button.text = "انتخاب گروهی: روشن" if multi_select_mode else "انتخاب گروهی: خاموش"
+	group_select_button.text = "چندانتخابی: روشن" if multi_select_mode else "چندانتخابی: خاموش"
 	_refresh_selection_status()
+
+func _select_all_soldiers() -> void:
+	_clear_unit_selection()
+	var previous_multi_select := multi_select_mode
+	multi_select_mode = true
+	for unit in unit_nodes:
+		if is_instance_valid(unit) and bool(unit.get_meta("is_soldier", false)) and not bool(unit.get_meta("is_enemy", false)) and not bool(unit.get_meta("dead", false)):
+			_select_unit(unit)
+	multi_select_mode = previous_multi_select
+	if group_select_button != null:
+		group_select_button.text = "چندانتخابی: روشن" if multi_select_mode else "چندانتخابی: خاموش"
+	if selected_units.is_empty():
+		selection_status_label.text = "هیچ سرباز آماده‌ای برای انتخاب وجود ندارد."
+	else:
+		selection_status_label.text = "همهٔ %d سرباز آماده انتخاب شدند؛ مقصد را لمس کنید." % selected_units.size()
 
 func _begin_move_order() -> void:
 	if selected_units.is_empty():
@@ -1584,6 +1610,7 @@ func _refresh_selection_status() -> void:
 	selection_status_label.text = "نیروهای انتخاب‌شده: %d%s" % [selected_units.size(), " | مقصد را لمس کنید" if move_order_mode else ""]
 
 func _pick_unit_at(screen_position: Vector2) -> Node3D:
+	# First use the physics hit area; it gives the most accurate selection.
 	var ray_origin := camera.project_ray_origin(screen_position)
 	var ray_direction := camera.project_ray_normal(screen_position)
 	var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_direction * 250.0)
@@ -1591,12 +1618,34 @@ func _pick_unit_at(screen_position: Vector2) -> Node3D:
 	query.collide_with_areas = true
 	query.collide_with_bodies = false
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return null
-	var collider := hit.get("collider") as Area3D
-	if collider == null or not collider.has_meta("selectable_unit"):
-		return null
-	return collider.get_meta("selectable_unit") as Node3D
+	if not hit.is_empty():
+		var collider := hit.get("collider") as Area3D
+		if collider != null and collider.has_meta("selectable_unit"):
+			var picked := collider.get_meta("selectable_unit") as Node3D
+			if is_instance_valid(picked) and bool(picked.get_meta("is_soldier", false)) and not bool(picked.get_meta("is_enemy", false)):
+				return picked
+
+	# Touch screens often miss small 3D collision areas. Fall back to the
+	# nearest visible friendly soldier in screen space, using a generous radius.
+	var best_unit: Node3D = null
+	var best_distance := 54.0
+	var best_depth := INF
+	for unit in unit_nodes:
+		if not is_instance_valid(unit) or not unit.visible:
+			continue
+		if not bool(unit.get_meta("is_soldier", false)) or bool(unit.get_meta("is_enemy", false)) or bool(unit.get_meta("dead", false)):
+			continue
+		var anchor := unit.global_position + Vector3.UP * 1.0
+		if camera.is_position_behind(anchor):
+			continue
+		var projected := camera.unproject_position(anchor)
+		var screen_distance := projected.distance_to(screen_position)
+		var depth := camera.global_position.distance_to(anchor)
+		if screen_distance <= best_distance and depth < best_depth + 0.01:
+			best_distance = screen_distance
+			best_depth = depth
+			best_unit = unit
+	return best_unit
 
 func _issue_selected_move(screen_position: Vector2) -> bool:
 	var destination: Variant = _screen_to_ground(screen_position)
