@@ -2164,29 +2164,29 @@ func _next_unit_waypoint(index: int) -> Vector3:
 	var worksite := Vector3(-12.0, 0.08, -13.0)
 	match role:
 		"کشاورز", "دهقان":
-			worksite = Vector3(15.0, 0.08, 16.0)
+			worksite = Vector3(16.0, 0.08, 22.0)
 		"چوب‌بُر":
 			worksite = Vector3(-54.0, 0.08, -30.0)
 		"سنگ‌بُر":
-			worksite = Vector3(-46.0, 0.08, 24.0)
+			worksite = Vector3(-76.0, 0.08, 42.0)
 		"معدن‌کار":
-			worksite = Vector3(-35.0, 0.08, -48.0)
+			worksite = Vector3(-74.0, 0.08, -58.0)
 		"آسیابان":
-			worksite = Vector3(17.0, 0.08, 5.0)
+			worksite = Vector3(22.0, 0.08, 8.0)
 		"نانوا":
-			worksite = Vector3(-8.0, 0.08, -14.0)
+			worksite = Vector3(-13.0, 0.08, -19.0)
 		"تاجر":
-			worksite = Vector3(18.0, 0.08, -9.0)
+			worksite = Vector3(24.0, 0.08, -9.0)
 		"ملوان":
 			worksite = Vector3(35.0, 0.08, 0.0)
 		"کشیش":
-			worksite = Vector3(-8.0, 0.08, 17.0)
+			worksite = Vector3(-13.0, 0.08, 22.0)
 
 	var cycle := int(unit.get_meta("routine_cycle", 0))
 	unit.set_meta("routine_cycle", cycle + 1)
 	var lane := float(index % 4) * 0.85
-	var home := Vector3(-14.0 + lane, 0.08, -13.0 + float(index % 3) * 0.75)
-	var market := Vector3(18.0 - lane, 0.08, -9.0 + float(index % 3) * 0.8)
+	var home := Vector3(-22.0 + lane, 0.08, -13.0 + float(index % 3) * 0.75)
+	var market := Vector3(24.0 - lane, 0.08, -9.0 + float(index % 3) * 0.8)
 	var well := Vector3(4.0 + lane * 0.35, 0.08, -3.0 + float(index % 3) * 0.7)
 
 	# Citizens use a short social route; workers commute directly between
