@@ -9,9 +9,9 @@ All asset dependencies below are pinned to immutable upstream commits. Both sour
 | Trees and nature | KayKit Medieval Hexagon Pack | Connected; current scene still uses some procedural trees |
 | Knight character starter model | [Vuena CC0 Mega Starter](https://github.com/Vuena/free-game-assets-mega-starter-cc0) | Connected; knight model referenced by the scene |
 | Wildlife (fox, cat, owl) | Vuena CC0 Mega Starter | Connected; three GLB models placed in the scene |
-| Farm animals (cow, sheep, pig, chicken, horse) | — | Not yet integrated as 3D models; basic livestock economy counters and food production are implemented in GDScript |
-| Ships and boats | [3DAssets.dev medieval rowing boat](https://3dassets.dev/assets/medieval-mmo-starter-realm-rowing-boat-4dd8c04d), [fishing boat](https://3dassets.dev/assets/medieval-mmo-starter-realm-fishing-boat-9714358d) | CC0 models identified and documented; binary models are not yet imported into the repository or scene. Ship capacity/boarding counters are implemented in GDScript |
-| Character locomotion/combat animation sets | — | Not yet integrated |
+| Farm animals (cow, sheep, pig, chicken, horse) | Original procedural low-poly meshes in `scripts/farm_and_harbor.gd` | Integrated as visible scene models with simple idle bob/turn animation; not yet animated locomotion or breeding AI |
+| Ships and boats | Original procedural low-poly dock and sailboat in `scripts/farm_and_harbor.gd` | Visible dock and bobbing boat integrated; no sailing/navigation controls yet. Ship capacity/boarding counters remain prototype gameplay state |
+| Character locomotion/combat animation sets | — | Not yet integrated; current procedural animals and boat only have simple idle motion |
 | Sound effects and music | — | Not yet integrated |
 
 ## Gameplay systems currently present
@@ -20,6 +20,7 @@ All asset dependencies below are pinned to immutable upstream commits. Both sour
 - Build-farm and buy-sheep actions with resource costs.
 - Ship construction, passenger capacity, boarding/disembarking state.
 - JSON save/load data under `user://shahanshah_settlement.json`.
+- Five visible farm-animal types (cow, sheep, pig, chicken, horse), a timber dock and a sailboat with lightweight idle motion. These are original procedural meshes, not imported commercial assets.
 
 These are an initial gameplay foundation, not a complete economy, livestock simulation, naval movement system or finished save-game implementation.
 
