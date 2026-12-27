@@ -93,13 +93,15 @@ func _process(delta: float) -> void:
 		if active_ship_count > 0 and ship_route_active:
 			var route_offset := ship_destination - boat.position
 			route_offset.y = 0.0
-			if route_offset.length() <= 1.25:
+			var remaining_distance := route_offset.length()
+			var travel_step := 7.5 * maxf(delta, 0.0)
+			if remaining_distance <= maxf(1.25, travel_step):
 				boat.position.x = ship_destination.x
 				boat.position.z = ship_destination.z
 				ship_route_active = false
 			else:
-				var heading := route_offset.normalized()
-				boat.position += heading * 7.5 * delta
+				var heading := route_offset / remaining_distance
+				boat.position += heading * travel_step
 				boat.rotation.y = atan2(heading.x, heading.z)
 		else:
 			boat.rotation.y = sin(clock * 0.35) * 0.06
