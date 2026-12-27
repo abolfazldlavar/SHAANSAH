@@ -57,6 +57,20 @@ static func create_animated_sprite(asset_stem: String, preferred_action: String 
 				atlas.region = Rect2(frame_index * cell_size, direction * cell_size, cell_size, cell_size)
 				frames.add_frame(animation_name, atlas)
 
+	# Some KayKit character exports only include idle/combat poses. Keep
+	# movement requests addressable by reusing the idle cycle as a safe fallback
+	# rather than leaving the pixel unit stuck on a missing animation key.
+	for direction in range(8):
+		var idle_name := "idle_%d" % direction
+		var walk_name := "walk_%d" % direction
+		if not frames.has_animation(walk_name) and frames.has_animation(idle_name):
+			frames.add_animation(walk_name)
+			frames.set_animation_speed(walk_name, frames.get_animation_speed(idle_name))
+			frames.set_animation_loop(walk_name, true)
+			for frame_index in range(frames.get_frame_count(idle_name)):
+				frames.add_frame(walk_name, frames.get_frame_texture(idle_name, frame_index),
+					frames.get_frame_duration(idle_name, frame_index))
+
 	var names := frames.get_animation_names()
 	if names.is_empty():
 		return null
