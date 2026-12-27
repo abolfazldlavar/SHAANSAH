@@ -242,7 +242,8 @@ object WorldGenerator {
             NeutralVillage(2, "واحه ری", 67, 70, Faction.NEUTRAL),
             NeutralVillage(3, "دهکده اکباتان", 56, 56, Faction.NEUTRAL),
             NeutralVillage(4, "بندر پارس", 132, 58, Faction.NEUTRAL),
-            NeutralVillage(5, "جزیره مروارید", 126, 111, Faction.NEUTRAL),\n            NeutralVillage(6, "جزیره سرو", 73, 115, Faction.NEUTRAL)
+            NeutralVillage(5, "جزیره مروارید", 126, 111, Faction.NEUTRAL),
+            NeutralVillage(6, "جزیره سرو", 73, 115, Faction.NEUTRAL)
         )
         villages.forEach { v ->
             clearFlatArea(tiles, v.tileX + 1, v.tileY + 1, 3, TileType.PLAINS)
