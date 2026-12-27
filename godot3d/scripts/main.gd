@@ -1073,7 +1073,10 @@ func _process_combat(delta: float) -> void:
 		else:
 			var cooldown := float(enemy.get_meta("attack_clock", 0.0)) - delta
 			if cooldown <= 0.0:
-				target.set_meta("health", float(target.get_meta("health",100.0)) - 12.0)
+				var incoming_damage := 12.0
+				if survival_campaign != null and int(survival_campaign.inventory.get("iron_armor",0)) > 0:
+					incoming_damage *= 0.68
+				target.set_meta("health", float(target.get_meta("health",100.0)) - incoming_damage)
 				_play_unit_animation(_find_animation_player(enemy), false, "attack")
 				_play_unit_animation(_find_animation_player(target), false, "hit")
 				enemy.set_meta("attack_clock", 1.15)
@@ -1100,12 +1103,26 @@ func _process_combat(delta: float) -> void:
 			continue
 		var target_enemy := unit_nodes[nearest_index]
 		var attack_range := float(soldier.get_meta("attack_range",1.65))
+		var has_bow := survival_campaign != null and int(survival_campaign.inventory.get("simple_bow",0)) > 0 and int(survival_campaign.inventory.get("arrows",0)) > 0
+		var has_spear := survival_campaign != null and int(survival_campaign.inventory.get("hunting_spear",0)) > 0
+		if has_bow:
+			attack_range = maxf(attack_range,5.5)
+		elif has_spear:
+			attack_range = maxf(attack_range,2.4)
 		if nearest_distance > attack_range:
 			unit_targets[friendly_index] = target_enemy.position
 		else:
 			var cooldown := float(soldier.get_meta("attack_clock",0.0)) - delta
 			if cooldown <= 0.0:
 				var damage := float(soldier.get_meta("attack_damage",22.0))
+				if survival_campaign != null:
+					if int(survival_campaign.inventory.get("iron_sword",0)) > 0:
+						damage += 12.0
+					elif has_spear:
+						damage += 5.0
+					if has_bow:
+						damage += 3.0
+						survival_campaign.inventory["arrows"] = maxi(0,int(survival_campaign.inventory.get("arrows",0))-1)
 				target_enemy.set_meta("health",float(target_enemy.get_meta("health",65.0)) - damage)
 				_play_unit_animation(_find_animation_player(soldier), false, "attack")
 				_play_unit_animation(_find_animation_player(target_enemy), false, "hit")
