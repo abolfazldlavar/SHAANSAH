@@ -393,16 +393,17 @@ func _build_hud() -> void:
 	v.add_child(hud_label)
 
 	var toolbar_panel := PanelContainer.new()
-	toolbar_panel.position = Vector2(10, get_viewport().get_visible_rect().size.y - 78)
-	toolbar_panel.size = Vector2(get_viewport().get_visible_rect().size.x - 20, 66)
-	toolbar_panel.add_theme_stylebox_override("panel", _ui_panel_style())
+	toolbar_panel.position = Vector2(8, get_viewport().get_visible_rect().size.y - 96)
+	toolbar_panel.size = Vector2(get_viewport().get_visible_rect().size.x - 16, 86)
+	toolbar_panel.add_theme_stylebox_override("panel", _fantasy_dock_style())
 	main_layer.add_child(toolbar_panel)
 	var toolbar_scroll := ScrollContainer.new()
 	toolbar_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	toolbar_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	toolbar_panel.add_child(toolbar_scroll)
 	var toolbar := HBoxContainer.new()
-	toolbar.add_theme_constant_override("separation", 7)
+	toolbar.add_theme_constant_override("separation", 8)
+	toolbar.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	toolbar_scroll.add_child(toolbar)
 	for tab in ["ساختمان‌ها", "اقتصاد", "مردم", "ارتش", "دامداری", "حیوانات", "دریا و کشتی", "ماجراجویی", "مدیریت"]:
 		_add_toolbar_button(toolbar, tab, _open_catalog.bind(tab))
@@ -417,15 +418,71 @@ func _build_hud() -> void:
 	_refresh_hud()
 	var help := Label.new()
 	help.text = "کشیدن صفحه: حرکت نقشه  |  چرخ/دو انگشت: زوم"
-	help.position = Vector2(12, get_viewport().get_visible_rect().size.y - 108)
+	help.position = Vector2(12, get_viewport().get_visible_rect().size.y - 122)
 	help.add_theme_color_override("font_color", Color(0.97, 0.91, 0.76))
 	main_layer.add_child(help)
 
+func _fantasy_dock_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.105, 0.065, 0.038, 0.97)
+	style.border_color = Color(0.82, 0.62, 0.29, 1.0)
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(13)
+	style.shadow_color = Color(0.015, 0.01, 0.006, 0.72)
+	style.shadow_size = 9
+	style.shadow_offset = Vector2(0, 3)
+	style.content_margin_left = 9
+	style.content_margin_right = 9
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	return style
+
+func _fantasy_button_style(state: int = 0) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.36, 0.20, 0.095, 1.0)
+	if state == 1:
+		style.bg_color = Color(0.54, 0.34, 0.13, 1.0)
+	elif state == 2:
+		style.bg_color = Color(0.22, 0.13, 0.075, 1.0)
+	style.border_color = Color(0.77, 0.57, 0.27, 1.0) if state != 1 else Color(1.0, 0.82, 0.43, 1.0)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(9)
+	style.shadow_color = Color(0.02, 0.012, 0.006, 0.65)
+	style.shadow_size = 3
+	style.shadow_offset = Vector2(0, 2)
+	style.content_margin_left = 7
+	style.content_margin_right = 7
+	style.content_margin_top = 5
+	style.content_margin_bottom = 5
+	return style
+
+func _toolbar_icon(tab: String) -> String:
+	match tab:
+		"ساختمان‌ها": return "♜"
+		"اقتصاد": return "◈"
+		"مردم": return "♟"
+		"ارتش": return "⚔"
+		"دامداری": return "♞"
+		"حیوانات": return "♘"
+		"دریا و کشتی": return "⚓"
+		"ماجراجویی": return "✦"
+		"مدیریت": return "♛"
+		"تنظیمات": return "⚙"
+		"ذخیره": return "▣"
+		"بارگذاری": return "⇧"
+		"مرکز نقشه": return "⌖"
+	return "◆"
+
 func _add_toolbar_button(parent: HBoxContainer, text_value: String, callback: Callable) -> void:
 	var b := Button.new()
-	b.text = text_value
-	b.custom_minimum_size = Vector2(104, 43)
-	_style_button(b)
+	b.text = _toolbar_icon(text_value) + "\n" + text_value
+	b.custom_minimum_size = Vector2(91, 58)
+	b.add_theme_stylebox_override("normal", _fantasy_button_style())
+	b.add_theme_stylebox_override("hover", _fantasy_button_style(1))
+	b.add_theme_stylebox_override("pressed", _fantasy_button_style(2))
+	b.add_theme_color_override("font_color", Color(0.96, 0.86, 0.62))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.78))
+	b.add_theme_font_size_override("font_size", 12)
 	b.pressed.connect(callback)
 	parent.add_child(b)
 
