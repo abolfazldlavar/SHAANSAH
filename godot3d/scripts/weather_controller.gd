@@ -4,7 +4,7 @@ signal weather_changed(label: String)
 
 var world_environment: WorldEnvironment
 var sun: DirectionalLight3D
-var particles: CPUParticles3D
+var particles: GPUParticles3D
 var clock := 0.0
 var weather_clock := 0.0
 var current_weather := "clear"
@@ -48,7 +48,7 @@ func _process(delta: float) -> void:
 		_apply_weather(choices[rng.randi_range(0,choices.size()-1)])
 
 func _build_particles() -> void:
-	particles = CPUParticles3D.new()
+	particles = GPUParticles3D.new()
 	particles.name = "WeatherParticles"
 	particles.amount = 240
 	particles.lifetime = 3.2

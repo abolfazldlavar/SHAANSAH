@@ -318,11 +318,11 @@ func _build_navigation_graph() -> void:
 				continue
 			var point_position := navigation_grid.get_point_position(point_id)
 			for offset in offsets:
-				var nx := gx + offset.x
-				var nz := gz + offset.y
+				var nx: int = gx + int(offset.x)
+				var nz: int = gz + int(offset.y)
 				if nx < 0 or nx >= NAV_GRID_COUNT or nz < 0 or nz >= NAV_GRID_COUNT:
 					continue
-				var neighbour_id := nx * NAV_GRID_COUNT + nz
+				var neighbour_id: int = nx * NAV_GRID_COUNT + nz
 				if not navigation_grid.has_point(neighbour_id):
 					continue
 				var neighbour_position := navigation_grid.get_point_position(neighbour_id)

@@ -44,6 +44,11 @@ func _load_manifest() -> void:
 				resolved.append("res://assets/audio/" + str(relative_path))
 			clips[str(category)] = resolved
 
+func _load_audio(path: String) -> AudioStream:
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return null
+	return load(path) as AudioStream
+
 func _choose(category: String) -> String:
 	var choices: Array = clips.get(category,[])
 	if choices.is_empty():
@@ -60,7 +65,7 @@ func play_sfx(category: String) -> void:
 		path = _choose("combat")
 	if path.is_empty():
 		return
-	var stream := load(path) as AudioStream
+	var stream := _load_audio(path)
 	if stream == null:
 		return
 	var player := sfx_players[sfx_cursor]
@@ -75,11 +80,11 @@ func play_music(category: String = "exploration") -> void:
 		path = MUSIC_PATH
 	var stream := load(path) as AudioStream
 	if stream == null and category == "battle":
-		stream = load(MUSIC_PATH) as AudioStream
+		stream = _load_audio(MUSIC_PATH)
 	if stream == null:
 		var fallback_jingle := _choose("jingles")
 		if not fallback_jingle.is_empty():
-			stream = load(fallback_jingle) as AudioStream
+			stream = _load_audio(fallback_jingle)
 	if stream == null:
 		return
 	music_player.stream = stream
