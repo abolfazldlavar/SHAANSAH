@@ -156,6 +156,11 @@ func _add_asset(path: String, position: Vector3, scale_value: float = 1.0) -> No
 	instance.position = position
 	instance.scale = Vector3.ONE * scale_value
 	add_child(instance)
+	if path.contains("/buildings/green/") or path.contains("/decoration/nature/"):
+		var pixel_prop: Sprite3D = PixelSpriteLibrary.create_static_sprite(path.get_file().get_basename())
+		if pixel_prop != null:
+			instance.add_child(pixel_prop)
+			_set_model_meshes_visible(instance, false)
 	return instance
 
 func _build_environment() -> void:

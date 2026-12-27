@@ -321,6 +321,8 @@ def bake_one(item, camera, args, output_root):
             "directions": item["views"],
             "cell_size": args.cell_size,
             "palette_colors": args.palette_colors,
+            "world_scale": largest * 1.9,
+            "world_height": dimensions.z,
             "animations": animations,
         }
     finally:

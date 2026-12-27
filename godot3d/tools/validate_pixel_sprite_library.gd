@@ -58,6 +58,11 @@ func _run() -> void:
 	if sprite != null:
 		_check(sprite.sprite_frames != null and sprite.sprite_frames.has_animation("walk_0"), "runtime walk animation is addressable")
 		sprite.free()
+	var castle_sprite: Sprite3D = PixelSpriteLibrary.create_static_sprite("building_castle_green")
+	_check(castle_sprite != null, "runtime loader builds static building sprites")
+	if castle_sprite != null:
+		_check(castle_sprite.texture != null and castle_sprite.pixel_size > 0.0, "building sprite has texture and calibrated world scale")
+		castle_sprite.free()
 	if failed:
 		push_error("Pixel sprite validation failed: %d checks." % checks)
 		quit(1)

@@ -69,6 +69,41 @@ static func create_animated_sprite(asset_stem: String, preferred_action: String 
 	sprite.play(preferred_key if frames.has_animation(preferred_key) else names[0])
 	return sprite
 
+static func create_static_sprite(asset_stem: String) -> Sprite3D:
+	if not FileAccess.file_exists(MANIFEST_PATH):
+		return null
+	var file := FileAccess.open(MANIFEST_PATH, FileAccess.READ)
+	if file == null:
+		return null
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return null
+	var matched: Dictionary = {}
+	for entry in parsed.get("assets", []):
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var source := str(entry.get("source", ""))
+		if source.get_file().get_basename().to_lower() == asset_stem.to_lower():
+			matched = entry
+			break
+	if matched.is_empty():
+		return null
+	var relative_path := str(matched.get("sprite_sheet", ""))
+	var texture := ResourceLoader.load("res://generated/pixel_sprites/" + relative_path) as Texture2D
+	if texture == null:
+		return null
+	var cell_size := int(matched.get("cell_size", 192))
+	var atlas := AtlasTexture.new()
+	atlas.atlas = texture
+	atlas.region = Rect2(0, 0, cell_size, cell_size)
+	var sprite := Sprite3D.new()
+	sprite.texture = atlas
+	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sprite.pixel_size = float(matched.get("world_scale", 3.8)) / float(cell_size)
+	sprite.position.y = float(matched.get("world_height", 2.0)) * 0.5
+	sprite.shaded = true
+	return sprite
+
 static func _action_key(value: String) -> String:
 	var name := value.to_lower()
 	if name.contains("walk") or name.contains("run"):
