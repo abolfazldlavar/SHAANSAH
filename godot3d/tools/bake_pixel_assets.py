@@ -88,7 +88,11 @@ def make_camera_and_lights(render_size):
     look_items = scene.view_settings.bl_rna.properties["look"].enum_items
     available_looks = {item.identifier for item in look_items}
     preferred_look = "AgX - Medium High Contrast" if "AgX - Medium High Contrast" in available_looks else "Medium High Contrast"
-    scene.view_settings.look = preferred_look if preferred_look in available_looks else next(iter(available_looks), "None")
+    if preferred_look in available_looks:
+        scene.view_settings.look = preferred_look
+    else:
+        # Blender 3.0 accepts the enum display value, not identifier NONE.
+        scene.view_settings.look = "None"
     scene.view_settings.exposure = 0
     scene.view_settings.gamma = 1
 
