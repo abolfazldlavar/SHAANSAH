@@ -92,8 +92,16 @@ func _process(delta: float) -> void:
 		if to_target.length() < 0.8:
 			if bool(unit.get_meta("manual_order", false)) or (bool(unit.get_meta("is_soldier", false)) and str(unit.get_meta("army_order", "")) in ["آرایش خطی", "آرایش دفاعی", "تجمع نیروها"]):
 				unit_targets[i] = unit.position
-			else:
+			elif not bool(unit.get_meta("routine_waiting", false)):
+				# Arrive, perform the role activity, then continue the daily route.
+				unit.set_meta("routine_waiting", true)
+				unit.set_meta("routine_wait_until", world_time + _unit_activity_duration(unit))
+				unit_targets[i] = unit.position
+			elif world_time >= float(unit.get_meta("routine_wait_until", world_time + 1.0)):
+				unit.set_meta("routine_waiting", false)
 				unit_targets[i] = _next_unit_waypoint(i)
+			else:
+				unit_targets[i] = unit.position
 			to_target = unit_targets[i] - unit.position
 			to_target.y = 0.0
 		var moving := to_target.length() > 0.12
@@ -1647,6 +1655,20 @@ func _play_unit_animation(player: AnimationPlayer, moving: bool, action: String 
 					player.play(animation_name)
 				return
 
+func _unit_activity_duration(unit: Node3D) -> float:
+	var role := str(unit.get_meta("unit_role", unit.name))
+	match role:
+		"کشاورز", "دهقان":
+			return 5.5
+		"چوب‌بُر", "سنگ‌بُر", "معدن‌کار":
+			return 6.5
+		"آسیابان", "نانوا", "آهنگر":
+			return 5.0
+		"تاجر", "ملوان":
+			return 4.5
+		_:
+			return 3.5
+
 func _next_unit_waypoint(index: int) -> Vector3:
 	if index < 0 or index >= unit_nodes.size():
 		return Vector3.ZERO
@@ -1654,33 +1676,48 @@ func _next_unit_waypoint(index: int) -> Vector3:
 	var role := str(unit.get_meta("unit_role", unit.name))
 	if bool(unit.get_meta("is_soldier", false)) or role == "نگهبان":
 		return unit.position
-	var worksite := Vector3.ZERO
+
+	var worksite := Vector3(-12.0, 0.08, -13.0)
 	match role:
 		"کشاورز", "دهقان":
-			worksite = Vector3(15.0,0.08,16.0)
+			worksite = Vector3(15.0, 0.08, 16.0)
 		"چوب‌بُر":
-			worksite = Vector3(-54.0,0.08,-30.0)
+			worksite = Vector3(-54.0, 0.08, -30.0)
 		"سنگ‌بُر":
-			worksite = Vector3(-46.0,0.08,24.0)
+			worksite = Vector3(-46.0, 0.08, 24.0)
 		"معدن‌کار":
-			worksite = Vector3(-35.0,0.08,-48.0)
+			worksite = Vector3(-35.0, 0.08, -48.0)
 		"آسیابان":
-			worksite = Vector3(17.0,0.08,5.0)
+			worksite = Vector3(17.0, 0.08, 5.0)
 		"نانوا":
-			worksite = Vector3(-8.0,0.08,-14.0)
+			worksite = Vector3(-8.0, 0.08, -14.0)
 		"تاجر":
-			worksite = Vector3(18.0,0.08,-9.0)
+			worksite = Vector3(18.0, 0.08, -9.0)
 		"ملوان":
-			worksite = Vector3(35.0,0.08,0.0)
+			worksite = Vector3(35.0, 0.08, 0.0)
 		"کشیش":
-			worksite = Vector3(-8.0,0.08,17.0)
-		_:
-			worksite = Vector3(-12.0,0.08,-13.0) if index % 2 == 0 else Vector3(18.0,0.08,-9.0)
-	var cycle := int(unit.get_meta("work_cycle", 0))
-	unit.set_meta("work_cycle", cycle + 1)
-	var lane := 1.6 + float(index % 3) * 0.7
-	var offset := Vector3(lane,0.08,lane * 0.55) if cycle % 2 == 0 else Vector3(-lane,0.08,-lane * 0.55)
-	return worksite + offset
+			worksite = Vector3(-8.0, 0.08, 17.0)
+
+	var cycle := int(unit.get_meta("routine_cycle", 0))
+	unit.set_meta("routine_cycle", cycle + 1)
+	var lane := float(index % 4) * 0.85
+	var home := Vector3(-14.0 + lane, 0.08, -13.0 + float(index % 3) * 0.75)
+	var market := Vector3(18.0 - lane, 0.08, -9.0 + float(index % 3) * 0.8)
+	var well := Vector3(4.0 + lane * 0.35, 0.08, -3.0 + float(index % 3) * 0.7)
+
+	# Civilians circulate between home, market and the communal well.
+	# Workers keep a work shift between home, their assigned workplace and market.
+	if role in ["شهروند", "مردم"]:
+		match cycle % 4:
+			0: return home
+			1: return market
+			2: return well
+			_: return home
+	match cycle % 4:
+		0: return home
+		1: return worksite + Vector3(lane, 0.0, lane * 0.45)
+		2: return market
+		_: return worksite + Vector3(-lane, 0.0, -lane * 0.45)
 
 func _find_animation_player(node: Node) -> AnimationPlayer:
 	for child in node.get_children():
