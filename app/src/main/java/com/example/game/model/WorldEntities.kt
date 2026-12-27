@@ -79,7 +79,8 @@ data class WildAnimal(
     val animPhase: Float = 0f,
     val isTamed: Boolean = false,
     val ownerFaction: Faction = Faction.NEUTRAL,
-    val productionTimer: Float = 0f
+    val productionTimer: Float = 0f,
+    val breedingTimer: Float = 0f
 )
 
 data class Projectile(

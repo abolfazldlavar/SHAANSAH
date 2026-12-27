@@ -141,7 +141,7 @@ object GameStateSerializer {
                 put("tx", a.targetX.toDouble()); put("ty", a.targetY.toDouble())
                 put("wait", a.waitTimer.toDouble()); put("left", a.facingLeft)
                 put("anim", a.animPhase.toDouble()); put("tamed", a.isTamed)
-                put("owner", a.ownerFaction.name); put("prod", a.productionTimer.toDouble())
+                put("owner", a.ownerFaction.name); put("prod", a.productionTimer.toDouble()); put("breed", a.breedingTimer.toDouble())
             })
         }
         root.put("animals", aArr)
@@ -250,7 +250,8 @@ object GameStateSerializer {
                     animPhase = o.optDouble("anim", 0.0).toFloat(),
                     isTamed = o.optBoolean("tamed", false),
                     ownerFaction = runCatching { Faction.valueOf(o.optString("owner", "NEUTRAL")) }.getOrDefault(Faction.NEUTRAL),
-                    productionTimer = o.optDouble("prod", 0.0).toFloat()
+                    productionTimer = o.optDouble("prod", 0.0).toFloat(),
+                    breedingTimer = o.optDouble("breed", 0.0).toFloat()
                     ))
                 }
             }

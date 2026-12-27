@@ -1234,7 +1234,8 @@ class GameSimulation(
     }
 
     private fun updateAnimals(dt: Float) {
-        for (i in world.animals.indices) {
+        val initialAnimalCount = world.animals.size
+        for (i in 0 until initialAnimalCount) {
             var a = world.animals[i]
             if (a.isTamed) {
                 val nearbyFarm = world.buildings.any {
@@ -1242,6 +1243,7 @@ class GameSimulation(
                         hypot(it.centerX - a.x, it.centerY - a.y) <= 12f
                 }
                 var timer = a.productionTimer
+                var breeding = a.breedingTimer
                 if (a.ownerFaction == Faction.PLAYER && nearbyFarm) {
                     timer += dt
                     if (timer >= 20f) {
@@ -1250,8 +1252,45 @@ class GameSimulation(
                         resources = resources.addResource(ResourceType.FOOD, foodGain)
                         spawnFloatingText(a.x, a.y - 0.7f, "+$foodGain غذا", Color.rgb(145, 220, 135))
                     }
+
+                    // A settled pair of the same species can produce a new animal.
+                    // Only the lower-ID parent starts the pair timer, preventing duplicate births.
+                    val mate = world.animals.firstOrNull { other ->
+                        other.id > a.id && other.isTamed && other.kind == a.kind &&
+                            other.ownerFaction == a.ownerFaction &&
+                            hypot(other.x - a.x, other.y - a.y) <= 4.5f &&
+                            world.buildings.any { farm ->
+                                farm.faction == a.ownerFaction && farm.type == BuildingType.FARM &&
+                                    farm.isConstructed && hypot(farm.centerX - other.x, farm.centerY - other.y) <= 12f
+                            }
+                    }
+                    if (mate != null && world.animals.count { it.isTamed && it.ownerFaction == a.ownerFaction } < 30) {
+                        breeding = (breeding + dt).coerceAtMost(90f)
+                        if (breeding >= 90f) {
+                            val bx = (a.x + (rng.nextFloat() - 0.5f) * 2.4f).coerceIn(3f, world.width - 3f)
+                            val by = (a.y + (rng.nextFloat() - 0.5f) * 2.4f).coerceIn(3f, world.height - 3f)
+                            val safeX = if (world.tileAt(bx.toInt(), by.toInt()).walkable) bx else a.x
+                            val safeY = if (world.tileAt(bx.toInt(), by.toInt()).walkable) by else a.y
+                            world.animals.add(WildAnimal(
+                                id = nextEntityId++, kind = a.kind,
+                                x = safeX, y = safeY, targetX = safeX, targetY = safeY,
+                                isTamed = true, ownerFaction = a.ownerFaction
+                            ))
+                            breeding = 0f
+                            spawnFloatingText(a.x, a.y - 1.1f, "تولد دام جدید", Color.rgb(175, 235, 155))
+                            spawnParticles(safeX, safeY, 8, ParticleKind.SPARK, Color.rgb(150, 225, 125))
+                        }
+                    } else {
+                        breeding = 0f
+                    }
+                } else {
+                    breeding = 0f
                 }
-                world.animals[i] = a.copy(productionTimer = timer, animPhase = a.animPhase + dt * 2.2f)
+                world.animals[i] = a.copy(
+                    productionTimer = timer,
+                    breedingTimer = breeding,
+                    animPhase = a.animPhase + dt * 2.2f
+                )
                 continue
             }
             // Wildlife reacts to nearby people instead of wandering through the settlement.
