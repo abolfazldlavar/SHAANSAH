@@ -1,0 +1,3 @@
+Godot Android build source: migration/godot-3d
+Source commit: 2996c84ec2ecb30535f6ee5456b8b17030296170
+Purpose: trigger the Godot Android validation workflow after the weather particle and ship navigation fixes.
