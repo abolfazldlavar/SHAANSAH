@@ -1019,7 +1019,7 @@ class GameSimulation(
         val step = (u.type.speed * dt).coerceAtMost(d)
         var nx = (u.x + (dx / d) * step).coerceIn(2.2f, world.width - 2.2f)
         var ny = (u.y + (dy / d) * step).coerceIn(2.2f, world.height - 2.2f)
-        if (!isTilePassableFor(nx, ny, u.faction)) {
+        if (!isTilePassableFor(nx, ny, u.faction, u.type)) {
             // Simple slide avoidance along X or Y axis
             if (isTilePassableFor(nx, u.y, u.faction, u.type)) ny = u.y
             else if (isTilePassableFor(u.x, ny, u.faction, u.type)) nx = u.x
