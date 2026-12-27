@@ -65,10 +65,7 @@ func _process(delta: float) -> void:
 			unit_legs[i][3].rotation.x = sin(phase) * 0.32
 		unit.position.y = 0.08 + (absf(sin(phase * 2.0)) * 0.045 if moving else 0.0)
 		if i < unit_animation_players.size() and unit_animation_players[i] != null:
-			var desired := "walk" if moving else "idle"
-			var player := unit_animation_players[i]
-			if player.has_animation(desired) and player.current_animation != desired:
-				player.play(desired)
+			_play_unit_animation(unit_animation_players[i], moving)
 	if day_night_light != null:
 		day_night_light.rotation_degrees.x = -38.0 - sin(world_time * 0.025) * 18.0
 
@@ -371,9 +368,15 @@ func _spawn_demo_units() -> void:
 		unit_legs.append(legs)
 		unit_animation_players.append(_find_animation_player(unit))
 		if unit_animation_players[i] != null:
-			var player := unit_animation_players[i]
-			if player.has_animation("walk"):
-				player.play("walk")
+			_play_unit_animation(unit_animation_players[i], true)
+
+func _play_unit_animation(player: AnimationPlayer, moving: bool) -> void:
+	var wanted := "walk" if moving else "idle"
+	for animation_name in player.get_animation_list():
+		if String(animation_name).to_lower().contains(wanted):
+			if player.current_animation != animation_name:
+				player.play(animation_name)
+			return
 
 func _next_unit_waypoint(index: int) -> Vector3:
 	var angle := world_time * 0.11 + float(index) * 2.399963
