@@ -52,6 +52,8 @@ func _ready() -> void:
 	_spawn_wildlife()
 	farm_system = FarmAndHarbor.new()
 	add_child(farm_system)
+	simulation.state_changed.connect(_sync_livestock_visuals)
+	_sync_livestock_visuals()
 	_update_camera()
 
 func _process(delta: float) -> void:
@@ -654,12 +656,12 @@ func _spawn_hired_unit(role: String, soldier: bool) -> void:
 	unit_animation_players.append(null)
 	unit.name = role
 
-func _spawn_catalog_animal(kind: String) -> void:
-	var pos := camera_pivot + Vector3(-5.0 - float(animals_nodes.size() % 4) * 1.8, 0.0, 4.0 + float(animals_nodes.size() / 4) * 1.8)
-	if farm_system != null and farm_system.has_method("spawn_animal"):
-		var animal: Node3D = farm_system.spawn_animal(kind,pos)
-		if animal != null:
-			animals_nodes.append(animal)
+func _spawn_catalog_animal(_kind: String) -> void:
+	_sync_livestock_visuals()
+
+func _sync_livestock_visuals() -> void:
+	if farm_system != null and farm_system.has_method("sync_livestock") and simulation != null:
+		farm_system.sync_livestock(simulation.animals)
 
 
 func _build_settings_panel() -> void:
