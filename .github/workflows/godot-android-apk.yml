@@ -203,7 +203,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p godot3d/assets/external/converted
-          source_count="$(find godot3d/assets/external/quaternius_survival -type f \\( -iname '*.fbx' -o -iname '*.obj' \\) | wc -l)"
+          source_count="$(find godot3d/assets/external/quaternius_survival -type f \( -iname '*.fbx' -o -iname '*.obj' \) | wc -l)"
           if [ "$source_count" -ge 10 ]; then
             blender --background --python godot3d/tools/convert_quaternius_assets.py -- --input-dir godot3d/assets/external/quaternius_survival --output-dir godot3d/assets/external/converted
             test -s godot3d/assets/external/converted/manifest.json
