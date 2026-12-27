@@ -569,12 +569,12 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 			else:
 				message += "طلا یا غذا کافی نیست."
 		"اولویت کشاورزان", "اولویت چوب‌بُرها", "اولویت سنگ‌بُرها", "اولویت آسیابان‌ها", "اولویت نانواها":
-			var priority_role := {"اولویت کشاورزان":"کشاورز","اولویت چوب‌بُرها":"چوب‌بُر","اولویت سنگ‌بُرها":"سنگ‌بُر","اولویت آسیابان‌ها":"آسیابان","اولویت نانواها":"نانوا"}[item_name]
+			var priority_role: String = str({"اولویت کشاورزان":"کشاورز","اولویت چوب‌بُرها":"چوب‌بُر","اولویت سنگ‌بُرها":"سنگ‌بُر","اولویت آسیابان‌ها":"آسیابان","اولویت نانواها":"نانوا"}.get(item_name, ""))
 			var next_priority := (int(simulation.worker_priority.get(priority_role,1)) + 1) % 4
 			simulation.set_worker_priority(priority_role,next_priority)
 			message += "اولویت %s روی %d تنظیم شد." % [priority_role,next_priority]
 		"تغییر نرخ مالیات":
-			var next_tax := (simulation.tax_rate + 1) % 6
+			var next_tax: int = (int(simulation.tax_rate) + 1) % 6
 			simulation.set_tax_rate(next_tax)
 			message += "نرخ مالیات اکنون %d از ۵ است." % next_tax
 		"فعال‌سازی تجارت دریایی":
