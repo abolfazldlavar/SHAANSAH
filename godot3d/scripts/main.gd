@@ -443,6 +443,11 @@ func _build_catalog_panel() -> void:
 	catalog_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	catalog_body.add_theme_constant_override("separation", 5)
 	scroll.add_child(catalog_body)
+	var build_selected := Button.new()
+	build_selected.text = "ساخت ساختمان انتخاب‌شده"
+	_style_button(build_selected)
+	build_selected.pressed.connect(_place_selected_building)
+	outer.add_child(build_selected)
 	catalog_status = Label.new()
 	catalog_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	catalog_status.add_theme_color_override("font_color", Color(0.96, 0.83, 0.56))
@@ -498,6 +503,11 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 	selected_catalog_item = item
 	var item_name := str(item.get("name", ""))
 	var message := item_name + ": "
+	if active_catalog == "ساختمان‌ها":
+		selected_building = item_name
+		message += "برای ساخت، دکمهٔ «ساخت ساختمان انتخاب‌شده» را بزنید."
+		catalog_status.text = message
+		return
 	match item_name:
 		"جمع‌آوری چوب":
 			simulation.gather_wood(10)
