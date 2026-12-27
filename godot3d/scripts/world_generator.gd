@@ -67,16 +67,18 @@ func _find_external_asset_path(keyword: String) -> String:
 			return asset_path
 	return ""
 
-func _add_external_pixel_prop(keyword: String, position: Vector3, scale_value: float, parent: Node = self) -> Sprite3D:
+func _add_external_pixel_prop(keyword: String, position: Vector3, scale_value: float, parent: Node = null) -> Sprite3D:
 	var asset_path := _find_external_asset_path(keyword)
 	if asset_path.is_empty():
 		return null
 	var sprite := PixelSpriteLibrary.create_static_sprite(asset_path.get_file().get_basename())
 	if sprite == null:
 		return null
-	sprite.position = position
+	var sprite_height_offset := sprite.position.y
+	var target_parent: Node = self if parent == null else parent
+	sprite.position = Vector3(position.x,position.y + sprite_height_offset,position.z)
 	sprite.scale = Vector3.ONE * scale_value
-	parent.add_child(sprite)
+	target_parent.add_child(sprite)
 	return sprite
 
 func get_external_scene(keyword: String) -> PackedScene:
