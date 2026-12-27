@@ -421,7 +421,14 @@ func _catalog_items(tab: String) -> Array:
 			return [
 				{"name":"نمای کلی قلمرو", "detail":"جمعیت، منابع و تولید", "cost":"اطلاعات"},
 				{"name":"مالیات و محبوبیت", "detail":"تنظیم مالیات و رضایت مردم", "cost":"در حال توسعه"},
-				{"name":"فرمان‌های کارگری", "detail":"تخصیص شغل و اولویت کار", "cost":"در حال توسعه"},
+				{"name":"اولویت کشاورزان", "detail":"تغییر اولویت تولید گندم", "cost":"۰ تا ۳"},
+				{"name":"اولویت چوب‌بُرها", "detail":"تغییر اولویت تولید چوب", "cost":"۰ تا ۳"},
+				{"name":"اولویت سنگ‌بُرها", "detail":"تغییر اولویت استخراج سنگ", "cost":"۰ تا ۳"},
+				{"name":"اولویت آسیابان‌ها", "detail":"تغییر اولویت تبدیل گندم به آرد", "cost":"۰ تا ۳"},
+				{"name":"اولویت نانواها", "detail":"تغییر اولویت تولید نان", "cost":"۰ تا ۳"},
+				{"name":"تغییر نرخ مالیات", "detail":"افزایش مالیات از ۰ تا ۵", "cost":"رضایت مردم را کاهش می‌دهد"},
+				{"name":"فعال‌سازی تجارت دریایی", "detail":"هر ۳۰ ثانیه مبادله خودکار با کشتی", "cost":"۲ غذا ← ۸ طلا"},
+				{"name":"توقف تجارت دریایی", "detail":"توقف مسیر تجاری فعال", "cost":"اقدام فوری"},
 				{"name":"فرمان‌های نظامی", "detail":"گشت، دفاع و آرایش نیروها", "cost":"در حال توسعه"},
 				{"name":"ذخیره و بارگذاری", "detail":"ذخیره وضعیت فعلی بازی", "cost":"اقدام فوری"},
 				{"name":"تنظیمات", "detail":"تنظیم زوم دوربین", "cost":"اقدام فوری"}
@@ -561,6 +568,20 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 				message += "به دامداری اضافه شد."
 			else:
 				message += "طلا یا غذا کافی نیست."
+		"اولویت کشاورزان", "اولویت چوب‌بُرها", "اولویت سنگ‌بُرها", "اولویت آسیابان‌ها", "اولویت نانواها":
+			var priority_role := {"اولویت کشاورزان":"کشاورز","اولویت چوب‌بُرها":"چوب‌بُر","اولویت سنگ‌بُرها":"سنگ‌بُر","اولویت آسیابان‌ها":"آسیابان","اولویت نانواها":"نانوا"}[item_name]
+			var next_priority := (int(simulation.worker_priority.get(priority_role,1)) + 1) % 4
+			simulation.set_worker_priority(priority_role,next_priority)
+			message += "اولویت %s روی %d تنظیم شد." % [priority_role,next_priority]
+		"تغییر نرخ مالیات":
+			var next_tax := (simulation.tax_rate + 1) % 6
+			simulation.set_tax_rate(next_tax)
+			message += "نرخ مالیات اکنون %d از ۵ است." % next_tax
+		"فعال‌سازی تجارت دریایی":
+			message += "مسیر تجاری فعال شد." if simulation.set_trade_route_active(true) else "برای تجارت دریایی به بندر و کشتی نیاز دارید."
+		"توقف تجارت دریایی":
+			simulation.set_trade_route_active(false)
+			message += "مسیر تجاری متوقف شد."
 		"نمای کلی قلمرو":
 			message += "جمعیت: %d | مزرعه: %d | گوسفند: %d | گاو: %d | کشتی: %d" % [unit_nodes.size(), simulation.farms, simulation.sheep, simulation.cows, simulation.ships]
 		_:
