@@ -1607,7 +1607,15 @@ func _select_unit(unit: Node3D) -> void:
 func _refresh_selection_status() -> void:
 	if selection_status_label == null:
 		return
-	selection_status_label.text = "نیروهای انتخاب‌شده: %d%s" % [selected_units.size(), " | مقصد را لمس کنید" if move_order_mode else ""]
+	var valid_count := 0
+	var health_total := 0.0
+	for unit in selected_units:
+		if is_instance_valid(unit) and not bool(unit.get_meta("dead", false)):
+			valid_count += 1
+			health_total += clampf(float(unit.get_meta("health", 100.0)), 0.0, 100.0)
+	var health_text := " | سلامت میانگین: %d%%" % int(round(health_total / float(valid_count))) if valid_count > 0 else ""
+	var order_text := " | مقصد را لمس کنید" if move_order_mode else ""
+	selection_status_label.text = "نیروهای انتخاب‌شده: %d%s%s" % [valid_count, health_text, order_text]
 
 func _pick_unit_at(screen_position: Vector2) -> Node3D:
 	# First use the physics hit area; it gives the most accurate selection.
