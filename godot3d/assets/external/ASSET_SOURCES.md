@@ -29,6 +29,6 @@ The external packs are intentionally not committed as a very large binary archiv
 
 
 ## Audio
-- Kenney UI Audio, Interface Sounds, Impact Sounds, RPG Audio and Music Jingles are downloaded from the official Kenney asset pages and retain their CC0 license files.
-- Random Mind's "Medieval: Exploration" is CC0 and is downloaded as the exploration music loop.
-- SFXMint "Medieval Battlefield Ambience 02" is CC0 and is used as the battle ambience loop.
+- [Kenney UI Audio](https://kenney.nl/assets/ui-audio), [Interface Sounds](https://kenney.nl/assets/interface-sounds), [Impact Sounds](https://kenney.nl/assets/impact-sounds), [RPG Audio](https://kenney.nl/assets/rpg-audio) and [Music Jingles](https://kenney.nl/assets/music-jingles) are downloaded from the official Kenney pages. Their packs state CC0; the downloaded license files are retained.
+- [Random Mind](https://www.youtube.com/@randommynd) — "Medieval: Exploration" is published as CC0; credits are appreciated but not required.
+- [SFXMint](https://sfxmint.com/sounds/battlefield-ambience-02) — "Medieval Battlefield Ambience 02" is CC0 1.0 and used as the optional battle ambience loop.
