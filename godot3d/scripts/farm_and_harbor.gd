@@ -8,6 +8,7 @@ var boat: Node3D
 var clock := 0.0
 var wander_targets: Array[Vector3] = []
 var wander_speeds: Array[float] = []
+var managed_livestock: Dictionary = {}
 
 func _ready() -> void:
 	_spawn_farm()
@@ -91,14 +92,44 @@ func spawn_animal(kind: String, pos: Vector3) -> Node3D:
 		_:
 			return null
 	_spawn_animal(kind,pos,coat,accent,size_value)
-	return animated_roots.back()
+	var actor := animated_roots.back()
+	if not managed_livestock.has(kind):
+		managed_livestock[kind] = []
+	var roster: Array = managed_livestock[kind]
+	roster.append(actor)
+	managed_livestock[kind] = roster
+	return actor
 
 func _spawn_farm() -> void:
-	_spawn_animal("گاو", Vector3(13.0, 0.08, 15.0), Color(0.88, 0.84, 0.72), Color(0.20, 0.18, 0.16), 1.0)
-	_spawn_animal("گوسفند", Vector3(16.0, 0.08, 15.8), Color(0.91, 0.88, 0.76), Color(0.35, 0.29, 0.24), 0.78)
-	_spawn_animal("خوک", Vector3(19.0, 0.08, 15.0), Color(0.86, 0.49, 0.48), Color(0.53, 0.25, 0.25), 0.78)
-	_spawn_animal("مرغ", Vector3(14.5, 0.08, 18.0), Color(0.91, 0.84, 0.62), Color(0.72, 0.24, 0.12), 0.48)
-	_spawn_animal("اسب", Vector3(18.0, 0.08, 18.5), Color(0.48, 0.27, 0.16), Color(0.16, 0.11, 0.09), 0.92)
+	# The settlement roster is the source of truth for visible livestock.
+	pass
+
+func sync_livestock(counts: Dictionary) -> void:
+	var kinds := ["گاو","گوسفند","خوک","مرغ","اسب"]
+	for kind in kinds:
+		if not managed_livestock.has(kind):
+			managed_livestock[kind] = []
+		var roster: Array = managed_livestock[kind]
+		var wanted := maxi(0,int(counts.get(kind,0)))
+		while roster.size() < wanted:
+			var index := roster.size()
+			var angle := float(index) * 2.399963 + float(kinds.find(kind))
+			var radius := 3.0 + float(index % 3)
+			var pos := Vector3(14.0 + cos(angle) * radius,0.08,16.0 + sin(angle) * radius)
+			spawn_animal(kind,pos)
+			roster = managed_livestock[kind]
+		while roster.size() > wanted:
+			var actor: Node3D = roster.pop_back()
+			var root_index := animated_roots.find(actor)
+			if root_index >= 0:
+				animated_roots.remove_at(root_index)
+				wander_targets.remove_at(root_index)
+				wander_speeds.remove_at(root_index)
+			for limb in animated_limbs.duplicate():
+				if actor.is_ancestor_of(limb):
+					animated_limbs.erase(limb)
+			actor.queue_free()
+		managed_livestock[kind] = roster
 
 func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_value: float) -> void:
 	var root := Node3D.new()
