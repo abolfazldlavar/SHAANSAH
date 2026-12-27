@@ -79,6 +79,7 @@ func _ready() -> void:
 	_spawn_wildlife()
 	farm_system = FarmAndHarbor.new()
 	add_child(farm_system)
+	farm_system.set_world_generator(world_generator)
 	kingdom_systems = KingdomSystems.new()
 	kingdom_systems.setup(simulation)
 	add_child(kingdom_systems)

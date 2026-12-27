@@ -169,6 +169,7 @@ void fragment() {
 	add_child(terrain)
 	var body := StaticBody3D.new()
 	body.name = "TerrainCollision"
+	body.scale = Vector3(step, 1.0, step)
 	var collision := CollisionShape3D.new()
 	var shape := HeightMapShape3D.new()
 	shape.map_width = GRID_CELLS + 1

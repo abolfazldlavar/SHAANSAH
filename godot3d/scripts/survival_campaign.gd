@@ -36,6 +36,7 @@ var inventory: Dictionary = {"food":8,"water":8,"wood":0,"stone":0,"fiber":0,"he
 var discovered_regions: Array[String] = ["دره پادشاهی"]
 var visited_pois: Array[String] = []
 var current_chapter := 0
+var campaign_completed := false
 var survival_clock := 0.0
 var last_region := ""
 var last_biome := ""
@@ -112,8 +113,12 @@ func _check_region_objective(region: String) -> void:
 	if current_chapter == 5 and region == "دره پادشاهی": _advance_chapter()
 
 func _advance_chapter() -> void:
-	current_chapter = mini(current_chapter + 1,STORY_CHAPTERS.size()-1)
-	status_message = "فصل تازه: " + str(STORY_CHAPTERS[current_chapter].title)
+	if current_chapter >= STORY_CHAPTERS.size() - 1:
+		campaign_completed = true
+		status_message = "پیمان کهن کامل شد؛ سرزمین تاج‌فروافتاده آزاد شد."
+	else:
+		current_chapter += 1
+		status_message = "فصل تازه: " + str(STORY_CHAPTERS[current_chapter].title)
 	story_event.emit(status_message)
 	state_changed.emit()
 
@@ -197,7 +202,7 @@ func _inventory_count() -> int:
 	return total
 
 func save_state() -> void:
-	var data := {"health":health,"hunger":hunger,"thirst":thirst,"stamina":stamina,"warmth":warmth,"inventory":inventory,"discovered_regions":discovered_regions,"visited_pois":visited_pois,"current_chapter":current_chapter}
+	var data := {"health":health,"hunger":hunger,"thirst":thirst,"stamina":stamina,"warmth":warmth,"inventory":inventory,"discovered_regions":discovered_regions,"visited_pois":visited_pois,"current_chapter":current_chapter,"campaign_completed":campaign_completed}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file != null: file.store_string(JSON.stringify(data))
 
@@ -220,4 +225,5 @@ func load_state() -> bool:
 	visited_pois.clear()
 	for poi in data.get("visited_pois",[]): visited_pois.append(str(poi))
 	current_chapter = clampi(int(data.get("current_chapter",0)),0,STORY_CHAPTERS.size()-1)
+	campaign_completed = bool(data.get("campaign_completed",false))
 	return true

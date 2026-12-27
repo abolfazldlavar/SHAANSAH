@@ -7,6 +7,7 @@ const PixelSpriteLibrary = preload("res://scripts/pixel_sprite_library.gd")
 var animated_roots: Array[Node3D] = []
 var animated_limbs: Array[Node3D] = []
 var boat: Node3D
+var world_generator: Node3D
 var clock := 0.0
 var wander_targets: Array[Vector3] = []
 var wander_speeds: Array[float] = []
@@ -20,6 +21,9 @@ var ship_route_active := false
 var ship_route_region := ""
 var island_destinations: Dictionary = {}
 var island_nodes: Dictionary = {}
+
+func set_world_generator(generator: Node3D) -> void:
+	world_generator = generator
 
 func _ready() -> void:
 	_spawn_farm()
@@ -247,6 +251,8 @@ func sync_livestock(counts: Dictionary) -> void:
 			var angle := float(index) * 2.399963 + float(kinds.find(kind))
 			var radius := 3.0 + float(index % 3)
 			var pos := Vector3(14.0 + cos(angle) * radius,0.08,16.0 + sin(angle) * radius)
+			if world_generator != null:
+				pos.y = float(world_generator.call("get_height_at", pos.x, pos.z)) + 0.08
 			spawn_animal(kind,pos)
 			roster = managed_livestock[kind]
 		while roster.size() > wanted:
@@ -461,7 +467,7 @@ func play_livestock_action(kind: String, action: String) -> void:
 
 func _build_dock_and_boat() -> void:
 	var dock := Node3D.new()
-	dock.position = Vector3(34.0, -0.55, 0.0)
+	dock.position = Vector3(91.0, -0.65, 15.0)
 	add_child(dock)
 	for i in range(6):
 		_cube(dock, Vector3(0, 0, float(i) * 0.85 - 2.1), Vector3(3.2, 0.22, 0.78), Color(0.38, 0.24, 0.13))
@@ -474,7 +480,7 @@ func _build_dock_and_boat() -> void:
 			_mesh(dock, post, Vector3(x, 0.28, z), Vector3.ONE, Color(0.30, 0.19, 0.11))
 
 	boat = Node3D.new()
-	boat.position = Vector3(40.0, -0.75, 0.0)
+	boat.position = Vector3(98.0, -0.85, 15.0)
 	boat.visible = false
 	add_child(boat)
 	_cube(boat, Vector3.ZERO, Vector3(5.2, 0.48, 1.65), Color(0.34, 0.19, 0.10))
