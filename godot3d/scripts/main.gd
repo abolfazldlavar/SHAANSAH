@@ -103,13 +103,23 @@ func _build_world() -> void:
 		if _add_asset(KAYKIT + building_paths[i], positions[i], 1.8) == null:
 			_box(self, Vector3(3.2, 2.4, 3.2), positions[i] + Vector3(0, 1.2, 0), Color(0.76, 0.62, 0.43))
 
-	# Modular walls, gates and bridges are ready for later construction gameplay.
+	# Use actual KayKit low-poly nature models around the settlement.
 	for i in range(34):
 		var angle := TAU * float(i) / 34.0
-		var radius := 22.0 + float(i % 3) * 2.0
-		_spawn_tree(Vector3(cos(angle) * radius, 0, sin(angle) * radius))
+		var radius := 23.0 + float(i % 4) * 1.7
+		var tree_name := "tree_single_A.gltf" if i % 2 == 0 else "tree_single_B.gltf"
+		var tree_path := KAYKIT + "decoration/nature/" + tree_name
+		if _add_asset(tree_path, Vector3(cos(angle) * radius, 0, sin(angle) * radius), 2.0) == null:
+			_spawn_tree_fallback(Vector3(cos(angle) * radius, 0, sin(angle) * radius))
+	# Low-poly rocks and hills make the island edge feel less like a flat test plane.
+	for i in range(12):
+		var angle := TAU * float(i) / 12.0
+		var rock_name := ["rock_single_A.gltf", "rock_single_B.gltf", "rock_single_C.gltf"][i % 3]
+		_add_asset(KAYKIT + "decoration/nature/" + rock_name, Vector3(cos(angle) * 31.0, -0.15, sin(angle) * 31.0), 1.7)
+	_add_asset(KAYKIT + "decoration/nature/hill_single_A.gltf", Vector3(-29, -0.1, -24), 2.2)
+	_add_asset(KAYKIT + "decoration/nature/hill_single_B.gltf", Vector3(28, -0.1, 23), 2.0)
 
-func _spawn_tree(pos: Vector3) -> void:
+func _spawn_tree_fallback(pos: Vector3) -> void:
 	var tree := Node3D.new()
 	tree.position = pos
 	add_child(tree)
