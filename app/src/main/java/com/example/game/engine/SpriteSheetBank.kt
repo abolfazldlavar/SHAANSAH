@@ -599,7 +599,7 @@ class SpriteSheetBank(private val context: Context) {
                 px(c,p,7,9,17,7,stoneBase); px(c,p,9,6,13,4,woodMid)
                 px(c,p,12,2,2,14,woodDark); px(c,p,18,3,2,12,woodDark)
                 px(c,p,13,3,8,2,bannerColor); px(c,p,10,21,17,5,0xFF8A5732.toInt())
-                px(c,p,12,20,13,2,trimGold); px(c,p,16,16,2,7,0xFF4A2E1B.toInt())
+                px(c,p,12,20,13,2,accentGold); px(c,p,16,16,2,7,0xFF4A2E1B.toInt())
             }
             BuildingType.PALACE -> {
                 // Monumental 48x48 Imperial Palace!
