@@ -212,6 +212,14 @@ class GameSimulation(
                 if (world.fogAt(x, y) == 0) return false
             }
         }
+        if (type == BuildingType.SHIPYARD) {
+            var coastal = false
+            for (y in tileY - 1..tileY + fp) for (x in tileX - 1..tileX + fp) {
+                val t = world.tileAt(x, y)
+                if (t == TileType.WATER || t == TileType.DEEP_WATER) coastal = true
+            }
+            if (!coastal) return false
+        }
         // No overlap with other buildings
         val overlapsBuilding = world.buildings.any { b ->
             val bfp = b.type.footprint
@@ -374,8 +382,19 @@ class GameSimulation(
 
         resources -= type.cost
         val spawnAngle = rng.nextFloat() * 6.28f
-        val sx = (spawner.centerX + cos(spawnAngle) * (spawner.type.footprint * 0.65f + 0.8f)).coerceIn(3f, world.width - 4f)
-        val sy = (spawner.centerY + sin(spawnAngle) * (spawner.type.footprint * 0.65f + 0.8f)).coerceIn(3f, world.height - 4f)
+        val landX = (spawner.centerX + cos(spawnAngle) * (spawner.type.footprint * 0.65f + 0.8f)).coerceIn(3f, world.width - 4f)
+        val landY = (spawner.centerY + sin(spawnAngle) * (spawner.type.footprint * 0.65f + 0.8f)).coerceIn(3f, world.height - 4f)
+        val waterSpawn = if (type == UnitType.TRANSPORT_SHIP) {
+            (1..6).flatMap { r ->
+                (-r..r).flatMap { dy -> (-r..r).map { dx -> (spawner.centerX.toInt() + dx) to (spawner.centerY.toInt() + dy) } }
+            }.firstOrNull { (x,y) -> world.tileAt(x,y) == TileType.WATER || world.tileAt(x,y) == TileType.DEEP_WATER }
+        } else null
+        if (type == UnitType.TRANSPORT_SHIP && waterSpawn == null) {
+            showStatus("در اطراف کارگاه کشتی‌سازی آب کافی برای به‌آب‌اندازی کشتی نیست.")
+            return false
+        }
+        val sx = waterSpawn?.first?.plus(0.5f) ?: landX
+        val sy = waterSpawn?.second?.plus(0.5f) ?: landY
         val u = Unit(
             id = nextEntityId++,
             type = type,
@@ -1016,7 +1035,10 @@ class GameSimulation(
     private fun isTilePassableFor(x: Float, y: Float, faction: Faction): Boolean {
         val tx = x.toInt()
         val ty = y.toInt()
-        if (!world.tileAt(tx, ty).walkable) return false
+        val tile = world.tileAt(tx, ty)
+        val sailing = world.units.firstOrNull { it.type == UnitType.TRANSPORT_SHIP && it.faction == faction && hypot(it.x - x, it.y - y) < 0.01f }
+        if (sailing != null) return tile == TileType.WATER || tile == TileType.DEEP_WATER
+        if (!tile.walkable) return false
         // Check blocking walls & enemy gates
         for (b in world.buildings) {
             if (b.type == BuildingType.WALL && tx == b.tileX && ty == b.tileY) return false
