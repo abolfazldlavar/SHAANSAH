@@ -149,22 +149,35 @@ jobs:
           done
 
           download_optional_zip() {
-            local url="$1" destination="$2" tmp="${2}.part"
+            local url="$1" destination="$2" fallback_url="${3:-}" tmp="${2}.part" candidate referer
             if [ -s "$destination" ] && unzip -tq "$destination" >/dev/null 2>&1; then
               echo "Using cached audio pack: $destination"
               return 0
             fi
+            local -a candidates=("$url")
+            [ -n "$fallback_url" ] && candidates+=("$fallback_url")
             rm -f "$tmp"
-            if timeout 100s curl --fail --location --connect-timeout 15 --max-time 90 --retry 2 --retry-all-errors "$url" -o "$tmp" && unzip -tq "$tmp" >/dev/null 2>&1; then
-              mv "$tmp" "$destination"
-              echo "Audio pack verified: $destination"
-            else
+            for candidate in "${candidates[@]}"; do
+              referer=""
+              case "$candidate" in
+                https://kenney.nl/*) referer="https://kenney.nl/assets/" ;;
+              esac
+              echo "Trying audio source: $candidate"
+              if timeout 100s curl --fail --location --connect-timeout 15 --max-time 90 --retry 2 --retry-all-errors --user-agent "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36" ${referer:+--referer "$referer"} "$candidate" -o "$tmp" && [ -s "$tmp" ] && unzip -tq "$tmp" >/dev/null 2>&1; then
+                mv "$tmp" "$destination"
+                echo "Audio pack verified: $destination"
+                return 0
+              fi
               rm -f "$tmp"
-              echo "::warning::Audio pack unavailable; continuing with existing audio and built-in fallback: $destination"
-            fi
+              echo "::warning::Audio source failed or returned an invalid ZIP: $candidate"
+            done
+            echo "::warning::All configured sources failed; retaining existing audio and built-in fallback: $destination"
+            return 0
           }
-          download_optional_zip "https://kenney.nl/media/pages/assets/ui-audio/490d233f68-1677590494/kenney_ui-audio.zip" godot3d/assets/audio/source/ui-audio.zip
-          download_optional_zip "https://kenney.nl/media/pages/assets/interface-sounds/fa43c1dd4d-1677589452/kenney_interface-sounds.zip" godot3d/assets/audio/source/interface-sounds.zip
+          # Kenney direct downloads are attempted first. GitHub mirrors are pinned to
+          # immutable commits and contain the same CC0 packs converted for Godot.
+          download_optional_zip "https://kenney.nl/media/pages/assets/ui-audio/490d233f68-1677590494/kenney_ui-audio.zip" godot3d/assets/audio/source/ui-audio.zip "https://github.com/Calinou/kenney-ui-audio/archive/8c3d81b9159d058c444f89d12d518276b0b09345.zip"
+          download_optional_zip "https://kenney.nl/media/pages/assets/interface-sounds/fa43c1dd4d-1677589452/kenney_interface-sounds.zip" godot3d/assets/audio/source/interface-sounds.zip "https://github.com/Calinou/kenney-interface-sounds/archive/4596a49eaf5a533948d49a47467f606bcdea70ff.zip"
           download_optional_zip "https://kenney.nl/media/pages/assets/impact-sounds/87b4ddecda-1677589768/kenney_impact-sounds.zip" godot3d/assets/audio/source/impact-sounds.zip
           download_optional_zip "https://kenney.nl/media/pages/assets/rpg-audio/8e99002d76-1677590336/kenney_rpg-audio.zip" godot3d/assets/audio/source/rpg-audio.zip
           download_optional_zip "https://kenney.nl/media/pages/assets/music-jingles/f37e530b9e-1677590399/kenney_music-jingles.zip" godot3d/assets/audio/source/music-jingles.zip
