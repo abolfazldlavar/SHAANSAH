@@ -726,6 +726,9 @@ func _restore_placed_buildings() -> void:
 			visual.queue_free()
 	placed_building_visuals.clear()
 	placed_building_positions.clear()
+	placed_building_positions.append(Vector3.ZERO)
+	for start_pos in [Vector3(-16,0,-13),Vector3(-8,0,-14),Vector3(10,0,-16),Vector3(18,0,-9),Vector3(17,0,5),Vector3(-17,0,12),Vector3(-8,0,17),Vector3(10,0,16)]:
+		placed_building_positions.append(start_pos)
 	build_count = 0
 	for entry in simulation.building_placements:
 		var building_name := str(entry.get("name",""))
