@@ -7,6 +7,7 @@ const CAMERA_MIN_ZOOM := 12.0
 const CAMERA_MAX_ZOOM := 34.0
 const KAYKIT := "res://assets/kaykit/addons/kaykit_medieval_hexagon_pack/Assets/gltf/"
 const VUENA := "res://assets/vuena/"
+const SettlementSimulation = preload("res://scripts/settlement_simulation.gd")
 
 var camera: Camera3D
 var camera_pivot := Vector3.ZERO
@@ -14,12 +15,16 @@ var camera_distance := 23.0
 var dragging := false
 var last_pointer := Vector2.ZERO
 var hud_label: Label
+var simulation: Node
 var unit_nodes: Array[Node3D] = []
 
 func _ready() -> void:
 	_build_environment()
 	_build_world()
 	_build_camera()
+	simulation = SettlementSimulation.new()
+	add_child(simulation)
+	simulation.state_changed.connect(_refresh_hud)
 	_build_hud()
 	_spawn_demo_units()
 	_update_camera()
@@ -152,15 +157,61 @@ func _build_hud() -> void:
 	panel.position = Vector2(18, 18)
 	panel.custom_minimum_size = Vector2(340, 92)
 	layer.add_child(panel)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 6)
+	panel.add_child(content)
 	hud_label = Label.new()
-	hud_label.text = "شاهنشاه | نسخه سه‌بعدی\nچوب: 120   غذا: 80   سنگ: 60\nبرای حرکت دوربین بکشید؛ برای زوم از چرخ ماوس استفاده کنید."
-	hud_label.add_theme_font_size_override("font_size", 17)
-	panel.add_child(hud_label)
+	hud_label.add_theme_font_size_override("font_size", 15)
+	content.add_child(hud_label)
+	_add_action_button(content, "جمع‌آوری چوب +۱۰", _on_gather_pressed)
+	_add_action_button(content, "احداث مزرعه", _on_farm_pressed)
+	_add_action_button(content, "خرید گوسفند", _on_sheep_pressed)
+	_add_action_button(content, "ساخت کشتی", _on_ship_pressed)
+	_add_action_button(content, "ذخیره بازی", _on_save_pressed)
+	_refresh_hud()
 	var hint := Label.new()
 	hint.text = "دارایی‌های سه‌بعدی CC0 بارگذاری شده از GitHub"
 	hint.position = Vector2(18, 670)
 	hint.add_theme_font_size_override("font_size", 15)
 	layer.add_child(hint)
+
+func _add_action_button(parent: VBoxContainer, title: String, callback: Callable) -> void:
+	var button := Button.new()
+	button.text = title
+	button.custom_minimum_size = Vector2(280, 38)
+	button.pressed.connect(callback)
+	parent.add_child(button)
+
+func _refresh_hud() -> void:
+	if hud_label == null or simulation == null:
+		return
+	var r: Dictionary = simulation.resources
+	hud_label.text = "شاهنشاه | قلمرو سه‌بعدی\nچوب %d  غذا %d  سنگ %d  طلا %d\nمزرعه %d  گوسفند %d  گاو %d\nکشتی %d  مسافر %d/%d" % [
+		int(r.get("wood", 0)), int(r.get("food", 0)), int(r.get("stone", 0)), int(r.get("gold", 0)),
+		simulation.farms, simulation.sheep, simulation.cows,
+		simulation.ships, simulation.passengers, simulation.ships * simulation.ship_capacity
+	]
+
+func _on_gather_pressed() -> void:
+	simulation.gather_wood(10)
+
+func _on_farm_pressed() -> void:
+	if not simulation.build_farm():
+		hud_label.text += "\nمنابع کافی برای ساخت مزرعه نیست."
+
+func _on_sheep_pressed() -> void:
+	if not simulation.buy_sheep():
+		hud_label.text += "\nبرای خرید گوسفند طلا یا غذا کافی نیست."
+
+func _on_ship_pressed() -> void:
+	if not simulation.build_ship():
+		hud_label.text += "\nبرای ساخت کشتی چوب یا سنگ کافی نیست."
+
+func _on_save_pressed() -> void:
+	if simulation.save_game():
+		hud_label.text += "\nبازی ذخیره شد."
+	else:
+		hud_label.text += "\nذخیره‌سازی ناموفق بود."
 
 func _spawn_demo_units() -> void:
 	# Rigged knight model from the CC0 Vuena starter pack.
