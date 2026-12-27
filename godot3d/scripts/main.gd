@@ -38,6 +38,9 @@ var placed_building_positions: Array[Vector3] = []
 var placed_building_visuals: Array[Node3D] = []
 var world_time := 0.0
 var day_night_light: DirectionalLight3D
+var battle_active := false
+var battle_wave := 0
+var combat_message := "نیروها آماده‌اند."
 var main_layer: CanvasLayer
 
 func _ready() -> void:
@@ -81,6 +84,7 @@ func _process(delta: float) -> void:
 		unit.position.y = 0.08 + (absf(sin(phase * 2.0)) * 0.045 if moving else 0.0)
 		if i < unit_animation_players.size() and unit_animation_players[i] != null:
 			_play_unit_animation(unit_animation_players[i], moving)
+	_process_combat(delta)
 	if day_night_light != null:
 		day_night_light.rotation_degrees.x = -38.0 - sin(world_time * 0.025) * 18.0
 
@@ -636,8 +640,7 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 			simulation.set_trade_route_active(false)
 			message += "مسیر تجاری متوقف شد."
 		"دفع یورش دشمن":
-			var raid_result: Dictionary = simulation.resolve_raid(24)
-			message += str(raid_result.get("message",""))
+			message += _start_raid_battle()
 		"نمای کلی قلمرو":
 			message += "جمعیت: %d | مزرعه: %d | گوسفند: %d | گاو: %d | کشتی: %d" % [unit_nodes.size(), simulation.farms, simulation.sheep, simulation.cows, simulation.ships]
 		_:
@@ -645,10 +648,117 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 	catalog_status.text = message
 	_refresh_hud()
 
+func _start_raid_battle() -> String:
+	if battle_active:
+		return "نبرد جاری است؛ نیروها درگیر هستند."
+	battle_active = true
+	battle_wave += 1
+	var enemy_count := mini(4 + battle_wave, 8)
+	for i in range(enemy_count):
+		var pos := Vector3(30.0 + float(i % 3) * 1.8, 0.08, -26.0 + float(i / 3) * 1.8)
+		var enemy := _make_humanoid(pos, true, true)
+		enemy.name = "مهاجم"
+		enemy.set_meta("is_soldier", false)
+		enemy.set_meta("is_enemy", true)
+		enemy.set_meta("health", 65.0 + float(battle_wave) * 8.0)
+		enemy.set_meta("attack_clock", 0.0)
+		unit_nodes.append(enemy)
+		unit_targets.append(pos)
+		unit_speeds.append(0.82)
+		unit_legs.append(_make_limb_animation_rig(enemy))
+		unit_animation_players.append(null)
+	combat_message = "موج %d: %d مهاجم وارد قلمرو شدند!" % [battle_wave, enemy_count]
+	return combat_message
+
+func _process_combat(delta: float) -> void:
+	if not battle_active:
+		return
+	var enemies_alive := 0
+	var enemy_indices: Array[int] = []
+	var friendly_indices: Array[int] = []
+	for i in range(unit_nodes.size()):
+		var actor := unit_nodes[i]
+		if not is_instance_valid(actor) or bool(actor.get_meta("dead", false)):
+			continue
+		if bool(actor.get_meta("is_enemy", false)):
+			enemies_alive += 1
+			enemy_indices.append(i)
+		elif bool(actor.get_meta("is_soldier", false)):
+			friendly_indices.append(i)
+	for enemy_index in enemy_indices:
+		var enemy := unit_nodes[enemy_index]
+		var target_index := -1
+		var best_distance := INF
+		for friendly_index in friendly_indices:
+			var candidate := unit_nodes[friendly_index]
+			if not is_instance_valid(candidate) or bool(candidate.get_meta("dead", false)):
+				continue
+			var distance := enemy.position.distance_to(candidate.position)
+			if distance < best_distance:
+				best_distance = distance
+				target_index = friendly_index
+		if target_index < 0:
+			continue
+		var target := unit_nodes[target_index]
+		var direction := target.position - enemy.position
+		direction.y = 0.0
+		if best_distance > 1.55:
+			unit_targets[enemy_index] = target.position
+		else:
+			var cooldown := float(enemy.get_meta("attack_clock", 0.0)) - delta
+			if cooldown <= 0.0:
+				target.set_meta("health", float(target.get_meta("health",100.0)) - 12.0)
+				enemy.set_meta("attack_clock", 1.15)
+				if float(target.get_meta("health",0.0)) <= 0.0:
+					target.set_meta("dead", true)
+					target.visible = false
+			else:
+				enemy.set_meta("attack_clock", cooldown)
+	for friendly_index in friendly_indices:
+		var soldier := unit_nodes[friendly_index]
+		if not is_instance_valid(soldier) or bool(soldier.get_meta("dead", false)):
+			continue
+		var nearest_index := -1
+		var nearest_distance := INF
+		for enemy_index in enemy_indices:
+			var enemy := unit_nodes[enemy_index]
+			if not is_instance_valid(enemy) or bool(enemy.get_meta("dead", false)):
+				continue
+			var distance := soldier.position.distance_to(enemy.position)
+			if distance < nearest_distance:
+				nearest_distance = distance
+				nearest_index = enemy_index
+		if nearest_index < 0:
+			continue
+		var target_enemy := unit_nodes[nearest_index]
+		if nearest_distance > 1.65:
+			unit_targets[friendly_index] = target_enemy.position
+		else:
+			var cooldown := float(soldier.get_meta("attack_clock",0.0)) - delta
+			if cooldown <= 0.0:
+				target_enemy.set_meta("health",float(target_enemy.get_meta("health",65.0)) - 22.0)
+				soldier.set_meta("attack_clock",0.85)
+				if float(target_enemy.get_meta("health",0.0)) <= 0.0:
+					target_enemy.set_meta("dead",true)
+					target_enemy.visible = false
+			else:
+				soldier.set_meta("attack_clock",cooldown)
+	if enemies_alive == 0:
+		battle_active = false
+		var result: Dictionary = simulation.resolve_raid(12 + battle_wave * 2)
+		combat_message = "موج دشمن دفع شد؛ %s" % str(result.get("message",""))
+		if catalog_status != null:
+			catalog_status.text = combat_message
+		_refresh_hud()
+
 func _spawn_hired_unit(role: String, soldier: bool) -> void:
 	var index := unit_nodes.size()
 	var pos := camera_pivot + Vector3(4.0 + float(index % 5) * 1.5, 0.08, 4.0 + float(index / 5) * 1.5)
 	var unit := _make_humanoid(pos, soldier)
+	unit.set_meta("is_soldier", soldier)
+	unit.set_meta("is_enemy", false)
+	unit.set_meta("health", 100.0)
+	unit.set_meta("attack_clock", 0.0)
 	unit_nodes.append(unit)
 	unit_targets.append(_next_unit_waypoint(index))
 	unit_speeds.append(0.72 if soldier else 0.5)
@@ -879,6 +989,10 @@ func _spawn_demo_units() -> void:
 		if unit == null:
 			unit = _make_humanoid(pos,i>=7)
 		unit.name = "سرباز" if i < 7 else "شهروند"
+		unit.set_meta("is_soldier", i < 7)
+		unit.set_meta("is_enemy", false)
+		unit.set_meta("health", 100.0)
+		unit.set_meta("attack_clock", 0.0)
 		unit_nodes.append(unit)
 		unit_targets.append(_next_unit_waypoint(i))
 		unit_speeds.append(0.75 + float(i % 4) * 0.12)
@@ -937,11 +1051,11 @@ func _find_animation_player(node: Node) -> AnimationPlayer:
 			return found
 	return null
 
-func _make_humanoid(pos: Vector3, soldier: bool) -> Node3D:
+func _make_humanoid(pos: Vector3, soldier: bool, enemy: bool = false) -> Node3D:
 	var root := Node3D.new()
 	root.position = pos
 	add_child(root)
-	var tunic := Color(0.25,0.40,0.68) if soldier else Color(0.55,0.42,0.25)
+	var tunic := Color(0.62,0.16,0.12) if enemy else (Color(0.25,0.40,0.68) if soldier else Color(0.55,0.42,0.25))
 	_box(root,Vector3(0.58,0.82,0.38),Vector3(0,1.0,0),tunic)
 	_box(root,Vector3(0.42,0.42,0.42),Vector3(0,1.68,0),Color(0.79,0.62,0.46))
 	if soldier:
