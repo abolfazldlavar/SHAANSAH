@@ -102,7 +102,7 @@ func _run() -> void:
 	var battle_win = SettlementSimulation.new()
 	root.add_child(battle_win)
 	var win_gold_before := int(battle_win.resources.gold)
-	var win_popularity_before := battle_win.popularity
+	var win_popularity_before := int(battle_win.popularity)
 	var visual_win: Dictionary = battle_win.resolve_battle_result(true, 12)
 	_check(bool(visual_win.get("success", false)), "visual battle victory is authoritative")
 	_check(int(battle_win.resources.gold) == win_gold_before + 12, "victory reward follows visual battle result")
@@ -115,7 +115,7 @@ func _run() -> void:
 	root.add_child(battle_loss)
 	var loss_gold_before := int(battle_loss.resources.gold)
 	var loss_food_before := int(battle_loss.resources.food)
-	var loss_popularity_before := battle_loss.popularity
+	var loss_popularity_before := int(battle_loss.popularity)
 	var visual_loss: Dictionary = battle_loss.resolve_battle_result(false, 8)
 	_check(not bool(visual_loss.get("success", true)), "visual battle defeat remains a defeat")
 	_check(int(battle_loss.resources.gold) == loss_gold_before - 16, "defeat gold loss follows visual battle")

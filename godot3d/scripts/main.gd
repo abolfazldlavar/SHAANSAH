@@ -726,7 +726,7 @@ func _process_combat(delta: float) -> void:
 				enemy.set_meta("attack_clock", 1.15)
 				if float(target.get_meta("health",0.0)) <= 0.0:
 					target.set_meta("dead", true)
-						_play_unit_animation(_find_animation_player(target), false, "death")
+					_play_unit_animation(_find_animation_player(target), false, "death")
 			else:
 				enemy.set_meta("attack_clock", cooldown)
 	for friendly_index in friendly_indices:

@@ -40,8 +40,8 @@ func _process(delta: float) -> void:
 			var angle := clock * 0.31 + float(i) * 2.399963
 			var radius := 2.0 + float((int(clock) + i * 3) % 5)
 			var center: Vector3 = actor.get_meta("wander_center", actor.position)
-			var base_y := float(actor.get_meta("base_y", actor.position.y))
-			wander_targets[i] = Vector3(center.x + cos(angle) * radius, base_y, center.z + sin(angle) * radius)
+			var center_y := float(actor.get_meta("base_y", actor.position.y))
+			wander_targets[i] = Vector3(center.x + cos(angle) * radius, center_y, center.z + sin(angle) * radius)
 		elif offset.length() > 0.001:
 			var direction := offset.normalized()
 			actor.position += direction * wander_speeds[i] * delta
