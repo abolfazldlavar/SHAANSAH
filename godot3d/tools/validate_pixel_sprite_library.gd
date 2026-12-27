@@ -63,6 +63,11 @@ func _run() -> void:
 	if castle_sprite != null:
 		_check(castle_sprite.texture != null and castle_sprite.pixel_size > 0.0, "building sprite has texture and calibrated world scale")
 		castle_sprite.free()
+	var cow_sprite: AnimatedSprite3D = PixelSpriteLibrary.create_animated_sprite("Cow", "walk")
+	_check(cow_sprite != null, "runtime loader builds animated livestock sprites")
+	if cow_sprite != null:
+		_check(cow_sprite.sprite_frames != null and cow_sprite.sprite_frames.get_animation_names().size() > 0, "livestock animation frames are addressable")
+		cow_sprite.free()
 	if failed:
 		push_error("Pixel sprite validation failed: %d checks." % checks)
 		quit(1)
