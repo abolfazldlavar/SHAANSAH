@@ -20,6 +20,7 @@ The playable land is the Crownfall Reach: a single island-continent around the V
 - Instanced forest and rock fields to avoid one scene node per tree.
 - Named and labeled points of interest, resource deposits, enemy camps, roads, a bridge and a final guardian encounter.
 - Dynamic weather states: rain, fog, snow and volcanic ash.
+- Terrain-aware A* route planning across the heightfield, bridge-aware river crossings and local unit-separation steering.
 - Optional external Quaternius meshes for tents, bonfires, logs, rocks, trees and survival props; procedural fallbacks remain available.
 - Expedition needs: health, hunger, thirst, stamina and warmth; climate and swamp hazards.
 - Resource gathering, fishing, mining, recipes, field medicine, deployable camps, water storage and warm clothing.
