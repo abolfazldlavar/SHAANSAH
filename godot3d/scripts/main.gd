@@ -799,6 +799,47 @@ func _spawn_hired_unit(role: String, soldier: bool) -> void:
 		_play_unit_animation(recruited_player, false)
 	unit.name = role
 
+var _shared_rig_animations: Dictionary = {}
+
+func _load_shared_rig_animations() -> void:
+	if not _shared_rig_animations.is_empty():
+		return
+	var animation_files := [
+		"Rig_Medium_CombatMelee.glb",
+		"Rig_Medium_CombatRanged.glb",
+		"Rig_Medium_General.glb",
+		"Rig_Medium_MovementBasic.glb",
+		"Rig_Medium_MovementAdvanced.glb"
+	]
+	for file_name in animation_files:
+		var packed := load("res://assets/character_animations/" + file_name) as PackedScene
+		if packed == null:
+			push_warning("Animation library could not be loaded: " + file_name)
+			continue
+		var source_root := packed.instantiate()
+		var source_player := _find_animation_player(source_root)
+		if source_player != null:
+			for animation_name in source_player.get_animation_list():
+				if String(animation_name) == "RESET":
+					continue
+				_shared_rig_animations[String(animation_name)] = source_player.get_animation(animation_name).duplicate(true)
+		source_root.free()
+
+func _attach_shared_rig_animations(model: Node3D) -> void:
+	var player := _find_animation_player(model)
+	if player == null:
+		return
+	_load_shared_rig_animations()
+	if _shared_rig_animations.is_empty():
+		return
+	var library := AnimationLibrary.new()
+	for animation_name in _shared_rig_animations:
+		library.add_animation(String(animation_name), _shared_rig_animations[animation_name].duplicate(true))
+	if player.has_animation_library("battle"):
+		player.remove_animation_library("battle")
+	player.add_animation_library("battle", library)
+	model.set_meta("shared_combat_animations", true)
+
 func _make_rigged_unit(kind: String, pos: Vector3) -> Node3D:
 	var model_file := "Knight.glb"
 	if kind == "enemy":
@@ -810,6 +851,7 @@ func _make_rigged_unit(kind: String, pos: Vector3) -> Node3D:
 	var model := _add_asset(ADVENTURERS + model_file, pos, 0.95)
 	if model == null:
 		return null
+	_attach_shared_rig_animations(model)
 	model.set_meta("rigged_character", true)
 	return model
 
@@ -875,14 +917,18 @@ func _make_cavalry_unit(pos: Vector3, elite: bool) -> Node3D:
 			leg.radius = 0.07
 			leg.height = 0.66
 			_add_raider_part(root,leg,Vector3(x,0.36,z),horse_color,Vector3.ONE,Vector3(-0.08,0,0))
-	var rider_torso := CapsuleMesh.new()
-	rider_torso.radius = 0.22
-	rider_torso.height = 0.65
-	_add_raider_part(root,rider_torso,Vector3(0,1.66,-0.04),Color(0.20,0.34,0.57))
-	var rider_head := SphereMesh.new()
-	_add_raider_part(root,rider_head,Vector3(0,2.12,-0.04),Color(0.68,0.51,0.39),Vector3(0.16,0.19,0.15))
-	var rider_helmet := SphereMesh.new()
-	_add_raider_part(root,rider_helmet,Vector3(0,2.24,-0.04),Color(0.55,0.58,0.63),Vector3(0.20,0.12,0.18))
+	var rider_scene := load(ADVENTURERS + "Knight.glb") as PackedScene
+	if rider_scene != null:
+		var rider := rider_scene.instantiate() as Node3D
+		rider.position = Vector3(0,1.05,-0.04)
+		rider.scale = Vector3.ONE * 0.55
+		root.add_child(rider)
+		_attach_shared_rig_animations(rider)
+	else:
+		var rider_torso := CapsuleMesh.new()
+		rider_torso.radius = 0.22
+		rider_torso.height = 0.65
+		_add_raider_part(root,rider_torso,Vector3(0,1.66,-0.04),Color(0.20,0.34,0.57))
 	var lance := CylinderMesh.new()
 	lance.top_radius = 0.025
 	lance.bottom_radius = 0.025
