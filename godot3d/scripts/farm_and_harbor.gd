@@ -1,0 +1,136 @@
+extends Node3D
+## Procedural low-poly farm life and harbor props for the first 3D slice.
+## These meshes are original project geometry; no external asset license is required.
+
+var animated_roots: Array[Node3D] = []
+var boat: Node3D
+var clock := 0.0
+
+func _ready() -> void:
+	_spawn_farm()
+	_build_dock_and_boat()
+
+func _process(delta: float) -> void:
+	clock += delta
+	for i in range(animated_roots.size()):
+		var actor := animated_roots[i]
+		var base_y := float(actor.get_meta("base_y", actor.position.y))
+		actor.position.y = base_y + sin(clock * 2.0 + float(i) * 1.7) * 0.045
+		actor.rotation.y = float(actor.get_meta("base_rot", 0.0)) + sin(clock * 0.7 + float(i)) * 0.035
+	if boat != null:
+		boat.position.y = -0.75 + sin(clock * 1.4) * 0.10
+		boat.rotation.z = sin(clock * 1.1) * 0.025
+		boat.rotation.y = sin(clock * 0.35) * 0.06
+
+func _material(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.88
+	return m
+
+func _mesh(parent: Node3D, shape: PrimitiveMesh, pos: Vector3, scale_value: Vector3, color: Color) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = shape
+	node.position = pos
+	node.scale = scale_value
+	node.material_override = _material(color)
+	parent.add_child(node)
+	return node
+
+func _cube(parent: Node3D, pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
+	var shape := BoxMesh.new()
+	shape.size = size
+	return _mesh(parent, shape, pos, Vector3.ONE, color)
+
+func _sphere(parent: Node3D, pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
+	var shape := SphereMesh.new()
+	shape.radial_segments = 8
+	shape.rings = 5
+	return _mesh(parent, shape, pos, size, color)
+
+func _spawn_farm() -> void:
+	_spawn_animal("گاو", Vector3(13.0, 0.08, 15.0), Color(0.88, 0.84, 0.72), Color(0.20, 0.18, 0.16), 1.0)
+	_spawn_animal("گوسفند", Vector3(16.0, 0.08, 15.8), Color(0.91, 0.88, 0.76), Color(0.35, 0.29, 0.24), 0.78)
+	_spawn_animal("خوک", Vector3(19.0, 0.08, 15.0), Color(0.86, 0.49, 0.48), Color(0.53, 0.25, 0.25), 0.78)
+	_spawn_animal("مرغ", Vector3(14.5, 0.08, 18.0), Color(0.91, 0.84, 0.62), Color(0.72, 0.24, 0.12), 0.48)
+	_spawn_animal("اسب", Vector3(18.0, 0.08, 18.5), Color(0.48, 0.27, 0.16), Color(0.16, 0.11, 0.09), 0.92)
+
+func _spawn_animal(kind: String, pos: Vector3, coat: Color, accent: Color, size_value: float) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.set_meta("base_y", pos.y)
+	root.set_meta("base_rot", 0.0)
+	add_child(root)
+	animated_roots.append(root)
+
+	var body_scale := Vector3(0.72, 0.48, 0.43) * size_value
+	if kind == "گوسفند":
+		body_scale = Vector3(0.72, 0.60, 0.48) * size_value
+	if kind == "مرغ":
+		body_scale = Vector3(0.43, 0.42, 0.36) * size_value
+	_sphere(root, Vector3(0, 0.82 * size_value, 0), body_scale, coat)
+
+	if kind == "گوسفند":
+		for x in [-0.38, 0.0, 0.38]:
+			for z in [-0.25, 0.20]:
+				_sphere(root, Vector3(x * size_value, 1.05 * size_value, z * size_value), Vector3.ONE * 0.30 * size_value, coat)
+
+	var head_pos := Vector3(0.53, 1.02, -0.04) * size_value
+	if kind == "اسب":
+		head_pos = Vector3(0.57, 1.35, -0.02) * size_value
+	if kind == "مرغ":
+		head_pos = Vector3(0.28, 1.0, -0.02) * size_value
+	_sphere(root, head_pos, Vector3(0.30, 0.30, 0.29) * size_value, coat)
+	_sphere(root, head_pos + Vector3(0.12, -0.12, -0.12) * size_value, Vector3(0.11, 0.08, 0.10) * size_value, accent)
+
+	if kind == "گاو":
+		_sphere(root, Vector3(-0.15, 0.94, 0.40) * size_value, Vector3(0.28, 0.25, 0.05) * size_value, accent)
+		_sphere(root, Vector3(-0.42, 0.95, -0.38) * size_value, Vector3(0.24, 0.22, 0.05) * size_value, accent)
+		_sphere(root, head_pos + Vector3(0.02, 0.22, 0), Vector3(0.07, 0.18, 0.07) * size_value, Color(0.92, 0.88, 0.70))
+	if kind == "اسب":
+		_cube(root, Vector3(0.34, 1.55, -0.02) * size_value, Vector3(0.16, 0.48, 0.30) * size_value, accent)
+		_sphere(root, Vector3(-0.67, 0.90, 0) * size_value, Vector3(0.13, 0.38, 0.13) * size_value, accent)
+	if kind == "مرغ":
+		_sphere(root, head_pos + Vector3(0, 0.20, 0), Vector3(0.09, 0.13, 0.09) * size_value, Color(0.78, 0.16, 0.10))
+
+	var leg_color := accent
+	if kind == "گوسفند":
+		leg_color = Color(0.30, 0.25, 0.22)
+	for x in [-0.38, 0.38]:
+		for z in [-0.25, 0.25]:
+			var leg := CylinderMesh.new()
+			leg.top_radius = 0.065 * size_value
+			leg.bottom_radius = 0.055 * size_value
+			leg.height = 0.52 * size_value
+			_mesh(root, leg, Vector3(x, 0.30, z) * size_value, Vector3.ONE, leg_color)
+	if kind == "گاو":
+		_sphere(root, Vector3(-0.75, 0.74, 0) * size_value, Vector3(0.08, 0.28, 0.08) * size_value, accent)
+
+func _build_dock_and_boat() -> void:
+	var dock := Node3D.new()
+	dock.position = Vector3(34.0, -0.55, 0.0)
+	add_child(dock)
+	for i in range(6):
+		_cube(dock, Vector3(0, 0, float(i) * 0.85 - 2.1), Vector3(3.2, 0.22, 0.78), Color(0.38, 0.24, 0.13))
+	for x in [-1.35, 1.35]:
+		for z in [-2.2, 2.2]:
+			var post := CylinderMesh.new()
+			post.top_radius = 0.10
+			post.bottom_radius = 0.13
+			post.height = 1.15
+			_mesh(dock, post, Vector3(x, 0.28, z), Vector3.ONE, Color(0.30, 0.19, 0.11))
+
+	boat = Node3D.new()
+	boat.position = Vector3(40.0, -0.75, 0.0)
+	add_child(boat)
+	_cube(boat, Vector3.ZERO, Vector3(5.2, 0.48, 1.65), Color(0.34, 0.19, 0.10))
+	_cube(boat, Vector3(0.0, 0.28, 0.0), Vector3(4.3, 0.16, 1.25), Color(0.57, 0.36, 0.19))
+	_cube(boat, Vector3(-1.65, 0.62, 0), Vector3(0.9, 0.55, 1.0), Color(0.42, 0.27, 0.15))
+	var mast := CylinderMesh.new()
+	mast.top_radius = 0.08
+	mast.bottom_radius = 0.12
+	mast.height = 4.0
+	_mesh(boat, mast, Vector3(0, 2.25, 0), Vector3.ONE, Color(0.27, 0.18, 0.11))
+	_cube(boat, Vector3(0.78, 2.35, 0), Vector3(1.65, 2.25, 0.10), Color(0.91, 0.83, 0.64))
+	_cube(boat, Vector3(0.78, 2.35, 0.09), Vector3(1.65, 2.25, 0.08), Color(0.76, 0.20, 0.13))
+	_cube(boat, Vector3(0.0, 0.85, 0.0), Vector3(1.4, 0.45, 0.85), Color(0.46, 0.29, 0.16))
