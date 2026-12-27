@@ -10,9 +10,12 @@ const FarmAndHarbor = preload("res://scripts/farm_and_harbor.gd")
 const KingdomSystems = preload("res://scripts/kingdom_systems.gd")
 const PixelSpriteLibrary = preload("res://scripts/pixel_sprite_library.gd")
 const WorldGenerator = preload("res://scripts/world_generator.gd")
+const SurvivalCampaign = preload("res://scripts/survival_campaign.gd")
 
 var camera: Camera3D
 var world_generator: Node3D
+var survival_campaign: Node
+var survival_status_label: Label
 var camera_pivot := Vector3.ZERO
 var camera_distance := 34.0
 var dragging := false
@@ -79,6 +82,10 @@ func _ready() -> void:
 	kingdom_systems = KingdomSystems.new()
 	kingdom_systems.setup(simulation)
 	add_child(kingdom_systems)
+	survival_campaign = SurvivalCampaign.new()
+	add_child(survival_campaign)
+	survival_campaign.load_state()
+	survival_campaign.state_changed.connect(_refresh_survival_hud)
 	simulation.state_changed.connect(_sync_livestock_visuals)
 	_sync_livestock_visuals()
 	_update_camera()
@@ -129,6 +136,7 @@ func _process(delta: float) -> void:
 	_process_wildlife_carcasses()
 	_process_wildlife_ai(delta)
 	_process_combat(delta)
+	_update_survival_expedition(delta)
 	if day_night_light != null:
 		day_night_light.rotation_degrees.x = -38.0 - sin(world_time * 0.025) * 18.0
 
@@ -237,13 +245,15 @@ func _build_world() -> void:
 	add_child(world_generator)
 	var water_material := _mat(Color(0.08, 0.30, 0.48, 0.94))
 	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var castle := _add_asset(KAYKIT + "buildings/green/building_castle_green.gltf", Vector3.ZERO, 2.2)
-	placed_building_positions.append(Vector3.ZERO)
+	var castle_position := Vector3(0.0, float(world_generator.call("get_height_at", 0.0, 0.0)), 0.0)
+	var castle := _add_asset(KAYKIT + "buildings/green/building_castle_green.gltf", castle_position, 2.2)
+	placed_building_positions.append(castle_position)
 	if castle == null:
 		_box(self, Vector3(8, 6, 8), Vector3(0, 3, 0), Color(0.66, 0.63, 0.56))
 	var paths := ["building_home_A_green.gltf","building_home_B_green.gltf","building_lumbermill_green.gltf","building_market_green.gltf","building_windmill_green.gltf","building_barracks_green.gltf","building_blacksmith_green.gltf","building_archeryrange_green.gltf"]
 	var positions := [Vector3(-16,0,-13),Vector3(-8,0,-14),Vector3(10,0,-16),Vector3(18,0,-9),Vector3(17,0,5),Vector3(-17,0,12),Vector3(-8,0,17),Vector3(10,0,16)]
 	for i in range(paths.size()):
+		positions[i].y = float(world_generator.call("get_height_at", positions[i].x, positions[i].z))
 		placed_building_positions.append(positions[i])
 		if _add_asset(KAYKIT + "buildings/green/" + paths[i], positions[i], 1.8) == null:
 			_box(self, Vector3(3.5,2.5,3.5), positions[i] + Vector3(0,1.25,0), Color(0.7,0.54,0.35))
@@ -430,7 +440,7 @@ func _build_hud() -> void:
 	toolbar.add_theme_constant_override("separation", 8)
 	toolbar.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	toolbar_scroll.add_child(toolbar)
-	for tab in ["ساختمان‌ها", "اقتصاد", "مردم", "ارتش", "دامداری", "حیوانات", "دریا و کشتی", "ماجراجویی", "مدیریت"]:
+	for tab in ["ساختمان‌ها", "اقتصاد", "مردم", "ارتش", "دامداری", "حیوانات", "دریا و کشتی", "ماجراجویی", "بقا و داستان", "مدیریت"]:
 		_add_toolbar_button(toolbar, tab, _open_catalog.bind(tab))
 	_add_toolbar_button(toolbar, "تنظیمات", _toggle_settings_panel)
 	_add_toolbar_button(toolbar, "ذخیره", _on_save_pressed)
@@ -439,6 +449,12 @@ func _build_hud() -> void:
 
 	_build_selection_controls()
 	_build_catalog_panel()
+	survival_status_label = Label.new()
+	survival_status_label.position = Vector2(12, 164)
+	survival_status_label.add_theme_color_override("font_color", Color(0.92,0.84,0.64))
+	survival_status_label.add_theme_font_size_override("font_size", 12)
+	main_layer.add_child(survival_status_label)
+	_refresh_survival_hud()
 	_build_settings_panel()
 	_build_mobile_controls()
 	_refresh_hud()
@@ -651,6 +667,33 @@ func _catalog_items(tab: String) -> Array:
 				{"name":"دریافت پاداش بازرگان جوان", "detail":"۳ معامله موفق", "cost":"مأموریت"},
 				{"name":"دریافت پاداش کاوشگر", "detail":"کشف یک منطقه", "cost":"مأموریت"}
 			]
+		"بقا و داستان":
+			return [
+				{"name":"آغاز سفر اکتشافی","detail":"فعال‌سازی نیازهای بقا و پیشرفت داستان بر اساس موقعیت گروه","cost":"اعزام گروه"},
+				{"name":"پایان سفر و بازگشت","detail":"خاتمه سفر اکتشافی","cost":"اقدام فوری"},
+				{"name":"خوردن جیره","detail":"افزایش سطح گرسنگی","cost":"یک غذا"},
+				{"name":"نوشیدن آب","detail":"افزایش سطح تشنگی","cost":"یک آب"},
+				{"name":"استراحت در اردوگاه","detail":"بازیابی توان، سلامت و گرما","cost":"چادر یا کیت آتش"},
+				{"name":"درمان زخم","detail":"بازیابی سلامت","cost":"یک بانداژ"},
+				{"name":"برداشت چوب از طبیعت","detail":"جمع‌آوری مواد ساخت از محیط","cost":"محدوده جنگلی"},
+				{"name":"استخراج سنگ از طبیعت","detail":"استخراج سنگ از زمین","cost":"محدوده کوهستانی"},
+				{"name":"برداشت الیاف","detail":"برداشت الیاف گیاهی","cost":"چمنزار و جنگل"},
+				{"name":"برداشت گیاه دارویی","detail":"مواد اولیه پادزهر و درمان","cost":"جنگل و مرداب"},
+				{"name":"برداشت قارچ","detail":"خوراک و مواد دارویی","cost":"جنگل کهن"},
+				{"name":"برداشت آب","detail":"پر کردن ذخیره آب گروه","cost":"کنار آب"},
+				{"name":"ساخت تبر سنگی","detail":"ابزار برداشت چوب","cost":"۳ چوب، ۳ سنگ، ۲ الیاف"},
+				{"name":"ساخت کلنگ سنگی","detail":"ابزار استخراج سنگ و معدن","cost":"۳ چوب، ۴ سنگ، ۲ الیاف"},
+				{"name":"ساخت نیزه شکار","detail":"سلاح دفاع و شکار","cost":"۳ چوب، ۲ سنگ، ۱ الیاف"},
+				{"name":"ساخت کمان ساده","detail":"سلاح دوربرد","cost":"۴ چوب، ۳ الیاف"},
+				{"name":"ساخت تیر","detail":"پنج تیر برای کمان","cost":"چوب، سنگ، الیاف"},
+				{"name":"ساخت مشعل","detail":"نور غار و تاریکی","cost":"چوب و الیاف"},
+				{"name":"ساخت بانداژ","detail":"درمان زخم‌ها","cost":"گیاه دارویی و الیاف"},
+				{"name":"ساخت پادزهر","detail":"مقابله با سم مرداب","cost":"گیاه و قارچ"},
+				{"name":"ساخت شنل گرم","detail":"کاهش اثر سرمای قله‌های برفی","cost":"پوست و الیاف"},
+				{"name":"ساخت چادر","detail":"سرپناه استراحت گروه","cost":"چوب، الیاف و پوست"},
+				{"name":"ساخت کیت آتش","detail":"برپایی آتش اردوگاه","cost":"چوب و سنگ"},
+				{"name":"ساخت قمقمه","detail":"ظرف حمل آب","cost":"چرم و الیاف"}
+			]
 		"مدیریت":
 			return [
 				{"name":"نمای کلی قلمرو", "detail":"جمعیت، منابع و تولید", "cost":"اطلاعات"},
@@ -834,6 +877,10 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 	selected_catalog_item = item
 	var item_name := str(item.get("name", ""))
 	var message := item_name + ": "
+	if active_catalog == "بقا و داستان":
+		catalog_status.text = _handle_survival_catalog_action(item_name)
+		_refresh_survival_hud()
+		return
 	if active_catalog == "ساختمان‌ها":
 		selected_building = item_name
 		message += "برای ساخت، دکمهٔ «ساخت ساختمان انتخاب‌شده» را بزنید."
@@ -1470,8 +1517,13 @@ func _handle_world_tap(screen_position: Vector2) -> bool:
 func _screen_to_ground(screen_position: Vector2) -> Variant:
 	var origin := camera.project_ray_origin(screen_position)
 	var direction := camera.project_ray_normal(screen_position)
-	var ground := Plane(Vector3.UP,0.0)
-	return ground.intersects_ray(origin,direction)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 500.0)
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return null
+	return hit.position
 
 func _is_build_site_valid(pos: Vector3) -> bool:
 	if absf(pos.x) > 82.0 or absf(pos.z) > 82.0:
@@ -1491,6 +1543,7 @@ func _try_place_building_at(screen_position: Vector2) -> void:
 	var pos: Vector3 = hit
 	pos.x = snappedf(pos.x,2.0)
 	pos.z = snappedf(pos.z,2.0)
+	pos.y = float(world_generator.call("get_height_at", pos.x, pos.z))
 	if not _is_build_site_valid(pos):
 		catalog_status.text = "این محل برای ساخت مناسب نیست؛ از قلعه و ساختمان‌های دیگر فاصله بگیرید."
 		return
@@ -1588,6 +1641,68 @@ func _build_build_panel() -> void:
 func _center_camera() -> void:
 	camera_pivot = Vector3.ZERO
 	_update_camera()
+
+func _handle_survival_catalog_action(item_name: String) -> String:
+	var result: Dictionary = {"ok":false,"message":"فرمان ناشناخته است."}
+	match item_name:
+		"آغاز سفر اکتشافی": result = survival_campaign.begin_expedition()
+		"پایان سفر و بازگشت":
+			result = survival_campaign.end_expedition()
+			survival_campaign.save_state()
+		"خوردن جیره": result = survival_campaign.consume("غذا")
+		"نوشیدن آب": result = survival_campaign.consume("آب")
+		"استراحت در اردوگاه": result = survival_campaign.rest()
+		"درمان زخم": result = survival_campaign.heal()
+		"برداشت چوب از طبیعت": result = survival_campaign.gather("wood",2)
+		"استخراج سنگ از طبیعت": result = survival_campaign.gather("stone",2)
+		"برداشت الیاف": result = survival_campaign.gather("fiber",2)
+		"برداشت گیاه دارویی": result = survival_campaign.gather("herbs",2)
+		"برداشت قارچ": result = survival_campaign.gather("mushrooms",2)
+		"برداشت آب": result = survival_campaign.gather("water",2)
+		"ساخت تبر سنگی": result = survival_campaign.craft("تبر سنگی")
+		"ساخت کلنگ سنگی": result = survival_campaign.craft("کلنگ سنگی")
+		"ساخت نیزه شکار": result = survival_campaign.craft("نیزه شکار")
+		"ساخت کمان ساده": result = survival_campaign.craft("کمان ساده")
+		"ساخت تیر": result = survival_campaign.craft("تیر")
+		"ساخت مشعل": result = survival_campaign.craft("مشعل")
+		"ساخت بانداژ": result = survival_campaign.craft("بانداژ")
+		"ساخت پادزهر": result = survival_campaign.craft("پادزهر")
+		"ساخت شنل گرم": result = survival_campaign.craft("شنل گرم")
+		"ساخت چادر": result = survival_campaign.craft("چادر")
+		"ساخت کیت آتش": result = survival_campaign.craft("کیت آتش")
+		"ساخت قمقمه": result = survival_campaign.craft("قمقمه")
+	return str(result.get("message",""))
+
+func _refresh_survival_hud() -> void:
+	if survival_status_label != null and survival_campaign != null:
+		survival_status_label.text = survival_campaign.get_status_line() + "\\n" + survival_campaign.get_chapter_line()
+
+func _update_survival_expedition(delta: float) -> void:
+	if survival_campaign == null or not bool(survival_campaign.expedition_active):
+		return
+	var party_position := Vector3.ZERO
+	var party_count := 0
+	for unit in selected_units:
+		if is_instance_valid(unit):
+			party_position += unit.global_position
+			party_count += 1
+	if party_count == 0 and unit_nodes.size() > 0 and is_instance_valid(unit_nodes[0]):
+		party_position = unit_nodes[0].global_position
+		party_count = 1
+	if party_count == 0:
+		return
+	party_position /= float(party_count)
+	var biome := str(world_generator.call("get_biome_at", party_position.x, party_position.z))
+	var region := str(world_generator.call("get_region_at", party_position.x, party_position.z))
+	var moving := false
+	for i in range(unit_nodes.size()):
+		if unit_nodes[i] in selected_units and unit_targets[i].distance_to(unit_nodes[i].position) > 1.0:
+			moving = true
+			break
+	survival_campaign.update_expedition(delta, party_position, biome, region, moving)
+	for poi in world_generator.get("points_of_interest"):
+		if party_position.distance_to(poi.position) < 8.0:
+			survival_campaign.visit_poi(str(poi.type))
 
 func _refresh_hud() -> void:
 	if hud_label == null or simulation == null: return
@@ -2313,6 +2428,6 @@ func _pan_camera_by_delta(delta: Vector2) -> void:
 	var scale_value := camera_distance * 0.0025
 	camera_pivot.x -= delta.x * scale_value
 	camera_pivot.z -= delta.y * scale_value
-	camera_pivot.x = clampf(camera_pivot.x, -80.0, 80.0)
-	camera_pivot.z = clampf(camera_pivot.z, -80.0, 80.0)
+	camera_pivot.x = clampf(camera_pivot.x, -102.0, 102.0)
+	camera_pivot.z = clampf(camera_pivot.z, -102.0, 102.0)
 	_update_camera()
