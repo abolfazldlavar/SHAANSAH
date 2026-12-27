@@ -32,6 +32,8 @@ func _process(delta: float) -> void:
 			elif bird_cycle > 0.8 and bird_cycle < 0.8 + delta * 2.0:
 				_set_animal_animation(i, "idle")
 		var target := wander_targets[i]
+		if actor.get_meta("wild_bird", false):
+			target = actor.position
 		var offset := target - actor.position
 		offset.y = 0.0
 		if offset.length() < 0.45:
