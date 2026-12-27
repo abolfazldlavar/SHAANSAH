@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Bake existing 3D game assets into clean isometric pixel-art sprite sheets.
+
+Run with:
+  blender --background --python godot3d/tools/bake_pixel_assets.py -- \
+    --input-root godot3d/assets --output-dir artifacts/pixel_sprites
+
+The source models are never modified. Each output is an 8-view transparent PNG
+sheet (4 columns x 2 rows), rendered orthographically and palette-quantized.
+"""
+import argparse
+import glob
+import json
+import math
+import os
+import sys
+import traceback
+
+import bpy
+from mathutils import Vector
+
+try:
+    from PIL import Image
+except Exception as exc:
+    raise RuntimeError("Pillow is required (install python3-pil)") from exc
+
+
+def arguments():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input-root", default="godot3d/assets")
+    parser.add_argument("--output-dir", default="artifacts/pixel_sprites")
+    parser.add_argument("--render-size", type=int, default=112)
+    parser.add_argument("--cell-size", type=int, default=192)
+    parser.add_argument("--palette-colors", type=int, default=40)
+    return parser.parse_args(argv)
+
+
+def collect_assets(root):
+    assets = []
+    def add(path, group, views=8):
+        if os.path.isfile(path):
+            assets.append({"path": path, "group": group, "views": views})
+
+    chars = os.path.join(root, "adventurers/addons/kaykit_character_pack_adventures/Characters/gltf")
+    for name in ("Knight.glb", "Barbarian.glb", "Rogue.glb", "Rogue_Hooded.glb", "Mage.glb"):
+        add(os.path.join(chars, name), "characters", 8)
+
+    wildlife = os.path.join(root, "wildlife")
+    for name in ("fox.glb", "dingo.glb", "lion.glb", "wild_boar.glb",
+                 "hare.glb", "deer.glb", "tiger.glb", "marmot.glb"):
+        add(os.path.join(wildlife, name), "wildlife", 8)
+
+    farm = os.path.join(root, "farm_animals")
+    for name in ("Cow.fbx", "Horse.fbx", "Pig.fbx", "Sheep.fbx"):
+        add(os.path.join(farm, name), "farm_animals", 8)
+
+    vuena_knight = os.path.join(root, "vuena/Characters/GLB/blocky_03_knight.glb")
+    add(vuena_knight, "characters", 8)
+
+    buildings = sorted(glob.glob(os.path.join(root, "kaykit/buildings/green/*.gltf")))
+    for path in buildings[:12]:
+        add(path, "buildings", 8)
+
+    nature = sorted(glob.glob(os.path.join(root, "kaykit/decoration/nature/*.gltf")))
+    for path in nature[:10]:
+        add(path, "nature", 8)
+
+    # Deduplicate paths while preserving the first category assignment.
+    unique = {}
+    for item in assets:
+        unique[item["path"]] = item
+    return list(unique.values())
+
+
+def make_camera_and_lights(render_size):
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE_NEXT" if bpy.app.version >= (4, 2, 0) else "BLENDER_EEVEE"
+    scene.render.resolution_x = render_size
+    scene.render.resolution_y = render_size
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.film_transparent = True
+    scene.render.resolution_percentage = 100
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "Medium High Contrast"
+    scene.view_settings.exposure = 0
+    scene.view_settings.gamma = 1
+
+    world = bpy.data.worlds.new("PixelBakeWorld") if not bpy.data.worlds else bpy.data.worlds[0]
+    scene.world = world
+    world.use_nodes = True
+    background = world.node_tree.nodes.get("Background")
+    if background:
+        background.inputs["Color"].default_value = (0.34, 0.39, 0.46, 1)
+        background.inputs["Strength"].default_value = 0.65
+
+    camera_data = bpy.data.cameras.new("PixelBakeCamera")
+    camera = bpy.data.objects.new("PixelBakeCamera", camera_data)
+    scene.collection.objects.link(camera)
+    camera_data.type = "ORTHO"
+    camera_data.lens = 50
+    scene.camera = camera
+
+    def area_light(name, location, energy, size):
+        data = bpy.data.lights.new(name, "AREA")
+        data.energy = energy
+        data.shape = "DISK"
+        data.size = size
+        obj = bpy.data.objects.new(name, data)
+        scene.collection.objects.link(obj)
+        obj.location = location
+        obj.rotation_euler = (Vector((0, 0, 0)) - obj.location).to_track_quat("-Z", "Y").to_euler()
+        return obj
+
+    area_light("PixelBakeKey", (4, -5, 8), 950, 6)
+    area_light("PixelBakeFill", (-5, -2, 4), 450, 7)
+    area_light("PixelBakeRim", (2, 5, 6), 650, 5)
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.film_transparent = True
+    scene.render.filepath = os.path.join(os.getcwd(), "pixel_bake_temp.png")
+    scene.render.image_settings.compression = 15
+    return camera
+
+
+def import_model(path):
+    before = set(bpy.data.objects)
+    lower = path.lower()
+    if lower.endswith(".fbx"):
+        bpy.ops.import_scene.fbx(filepath=os.path.abspath(path), automatic_bone_orientation=True)
+    elif lower.endswith((".glb", ".gltf")):
+        bpy.ops.import_scene.gltf(filepath=os.path.abspath(path))
+    else:
+        raise ValueError("Unsupported model type: " + path)
+    return [obj for obj in bpy.data.objects if obj not in before]
+
+
+def model_bounds(objects):
+    points = []
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        for corner in obj.bound_box:
+            points.append(obj.matrix_world @ Vector(corner))
+    if not points:
+        raise ValueError("Imported model contains no mesh objects")
+    minimum = Vector((min(p.x for p in points), min(p.y for p in points), min(p.z for p in points)))
+    maximum = Vector((max(p.x for p in points), max(p.y for p in points), max(p.z for p in points)))
+    return minimum, maximum
+
+
+def parent_and_center(objects, center):
+    root = bpy.data.objects.new("PixelBakeRoot", None)
+    bpy.context.scene.collection.objects.link(root)
+    root.empty_display_type = "PLAIN_AXES"
+    for obj in objects:
+        if obj.parent is None or obj.parent not in objects:
+            world_matrix = obj.matrix_world.copy()
+            obj.parent = root
+            obj.matrix_world = world_matrix
+    root.location = -center
+    return root
+
+
+def aim_camera(camera, distance):
+    camera.location = (distance, -distance, distance * 1.05)
+    camera.rotation_euler = (Vector((0, 0, 0)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+
+
+def quantize_and_scale(source_path, target_path, cell_size, colors):
+    image = Image.open(source_path).convert("RGBA")
+    alpha = image.getchannel("A")
+    palette = image.convert("RGB").quantize(colors=colors, method=Image.Quantize.MEDIANCUT,
+                                             dither=Image.Dither.NONE).convert("RGB")
+    palette.putalpha(alpha)
+    palette = palette.resize((cell_size, cell_size), Image.Resampling.NEAREST if hasattr(Image, "Resampling") else Image.NEAREST)
+    palette.save(target_path, optimize=True)
+
+
+def bake_one(item, camera, args, output_root):
+    path = item["path"]
+    imported = import_model(path)
+    try:
+        minimum, maximum = model_bounds(imported)
+        center = (minimum + maximum) * 0.5
+        dimensions = maximum - minimum
+        largest = max(dimensions.x, dimensions.y, dimensions.z, 0.5)
+        root = parent_and_center(imported, center)
+        camera.data.ortho_scale = largest * 1.65
+        aim_camera(camera, largest * 2.8)
+
+        frames = []
+        temp = os.path.join(output_root, "_frame.png")
+        for index in range(item["views"]):
+            root.rotation_euler.z = math.radians(index * 45.0)
+            bpy.context.scene.render.filepath = temp
+            bpy.ops.render.render(write_still=True)
+            frame_path = os.path.join(output_root, "_%s_%02d.png" % (os.path.basename(path), index))
+            quantize_and_scale(temp, frame_path, args.cell_size, args.palette_colors)
+            frames.append(frame_path)
+
+        sheet = Image.new("RGBA", (args.cell_size * 4, args.cell_size * 2), (0, 0, 0, 0))
+        for index, frame_path in enumerate(frames):
+            frame = Image.open(frame_path).convert("RGBA")
+            sheet.alpha_composite(frame, ((index % 4) * args.cell_size, (index // 4) * args.cell_size))
+            os.remove(frame_path)
+        rel = os.path.relpath(path, args.input_root)
+        stem = os.path.splitext(os.path.basename(path))[0]
+        safe_group = item["group"]
+        target_dir = os.path.join(output_root, safe_group)
+        os.makedirs(target_dir, exist_ok=True)
+        target = os.path.join(target_dir, stem.lower() + "_8dir.png")
+        sheet.save(target, optimize=True)
+        return {
+            "source": rel.replace("\\", "/"),
+            "group": safe_group,
+            "sprite_sheet": os.path.relpath(target, output_root).replace("\\", "/"),
+            "directions": item["views"],
+            "cell_size": args.cell_size,
+            "palette_colors": args.palette_colors,
+        }
+    finally:
+        for obj in list(bpy.data.objects):
+            if obj.name.startswith("PixelBakeRoot") or obj in imported:
+                bpy.data.objects.remove(obj, do_unlink=True)
+
+
+def main():
+    args = arguments()
+    args.input_root = os.path.abspath(args.input_root)
+    args.output_dir = os.path.abspath(args.output_dir)
+    os.makedirs(args.output_dir, exist_ok=True)
+    camera = make_camera_and_lights(args.render_size)
+    assets = collect_assets(args.input_root)
+    manifest = []
+    failures = []
+    print("PIXEL_BAKE: discovered %d source models" % len(assets))
+
+    for index, item in enumerate(assets, 1):
+        try:
+            print("PIXEL_BAKE: [%d/%d] %s" % (index, len(assets), item["path"]))
+            manifest.append(bake_one(item, camera, args, args.output_dir))
+        except Exception as exc:
+            failures.append({"source": item["path"], "error": str(exc)})
+            print("PIXEL_BAKE_WARNING: %s: %s" % (item["path"], exc))
+            traceback.print_exc()
+            # Remove any partially imported objects before continuing.
+            for obj in list(bpy.data.objects):
+                if obj.type not in ("CAMERA", "LIGHT"):
+                    bpy.data.objects.remove(obj, do_unlink=True)
+
+    result = {
+        "format": "SHAANSAH_PIXEL_SPRITES_V1",
+        "render_size": args.render_size,
+        "cell_size": args.cell_size,
+        "layout": "4x2; directions ordered clockwise in 45-degree increments",
+        "converted": len(manifest),
+        "failed": len(failures),
+        "assets": manifest,
+        "failures": failures,
+    }
+    with open(os.path.join(args.output_dir, "manifest.json"), "w", encoding="utf-8") as handle:
+        json.dump(result, handle, ensure_ascii=False, indent=2)
+    print("PIXEL_BAKE_RESULT: converted=%d failed=%d" % (len(manifest), len(failures)))
+    if len(manifest) < 10:
+        raise RuntimeError("Pixel bake produced fewer than 10 sprite sheets; refusing incomplete artifact")
+
+
+if __name__ == "__main__":
+    main()

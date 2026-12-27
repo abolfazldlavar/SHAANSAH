@@ -99,6 +99,33 @@ jobs:
           "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_assets.gd
           "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_integration.gd
 
+      - name: Install Blender and pixel sprite baking dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-pil
+
+      - name: Bake 3D source assets into isometric pixel sprite sheets
+        run: |
+          mkdir -p artifacts/pixel_sprites
+          blender --background --python godot3d/tools/bake_pixel_assets.py -- --input-root godot3d/assets --output-dir artifacts/pixel_sprites
+          test -s artifacts/pixel_sprites/manifest.json
+          python3 - <<'PY'
+          import json
+          with open("artifacts/pixel_sprites/manifest.json", encoding="utf-8") as f:
+              data = json.load(f)
+          print("Pixel sprite sheets converted:", data["converted"])
+          print("Models skipped:", data["failed"])
+          assert data["converted"] >= 10, "Not enough converted sprite sheets"
+          PY
+
+      - name: Upload generated pixel sprite sheets
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shahanshah-Pixel-Sprite-Batch
+          path: artifacts/pixel_sprites/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Capture rendered game preview
         run: |
           sudo apt-get update
