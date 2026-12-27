@@ -418,7 +418,8 @@ func _build_coastal_islets() -> void:
 		island.add_child(turf)
 		for tree_index in range(3):
 			var tree := MeshInstance3D.new()
-			var crown := ConeMesh.new()
+			var crown := CylinderMesh.new()
+			crown.top_radius = 0.02
 			crown.bottom_radius = 1.8
 			crown.height = 4.2
 			tree.mesh = crown
@@ -537,7 +538,8 @@ func _add_peak(pos: Vector3, height: float, radius: float, color: Color) -> void
 	peak.material_override = _material(color)
 	add_child(peak)
 	var snow := MeshInstance3D.new()
-	var cap := ConeMesh.new()
+	var cap := CylinderMesh.new()
+	cap.top_radius = 0.02
 	cap.bottom_radius = radius * 0.46
 	cap.height = height * 0.38
 	snow.mesh = cap
@@ -581,7 +583,8 @@ func _build_forest_belts() -> void:
 	trunk_mesh.top_radius = 0.22
 	trunk_mesh.bottom_radius = 0.38
 	trunk_mesh.height = 3.2
-	var crown_mesh := ConeMesh.new()
+	var crown_mesh := CylinderMesh.new()
+	crown_mesh.top_radius = 0.02
 	crown_mesh.bottom_radius = 2.0
 	crown_mesh.height = 4.8
 	var trunk_mm := MultiMesh.new()
@@ -833,7 +836,8 @@ func _add_enemy_camp(camp_name: String, faction: String, pos: Vector3, enemy_cou
 				camp.add_child(tent_actor)
 				continue
 		var tent := MeshInstance3D.new()
-		var tent_mesh := ConeMesh.new()
+		var tent_mesh := CylinderMesh.new()
+		tent_mesh.top_radius = 0.02
 		tent_mesh.bottom_radius = 2.0
 		tent_mesh.height = 3.1
 		tent.mesh = tent_mesh
@@ -920,7 +924,8 @@ func _add_resource_node(resource: String, pos: Vector3, color: Color, shape_kind
 			visual.scale = Vector3(1.3,0.9,1.1)
 			visual.position = pos + Vector3(0.0,0.75,0.0)
 		"plant","herb":
-			var plant_mesh := ConeMesh.new()
+			var plant_mesh := CylinderMesh.new()
+			plant_mesh.top_radius = 0.02
 			plant_mesh.bottom_radius = 0.42
 			plant_mesh.height = 1.2
 			visual.mesh = plant_mesh
