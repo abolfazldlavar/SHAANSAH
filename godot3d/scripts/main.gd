@@ -110,10 +110,11 @@ func _process(delta: float) -> void:
 		var unit := unit_nodes[i]
 		if not is_instance_valid(unit) or bool(unit.get_meta("dead", false)):
 			continue
-		var target := unit_targets[i]
+		var final_target := unit_targets[i]
+		var target := _get_navigation_target(unit,final_target)
 		var to_target := target - unit.position
 		to_target.y = 0.0
-		if to_target.length() < 0.8:
+		if unit.position.distance_to(final_target) < 0.8:
 			if bool(unit.get_meta("manual_order", false)) or (bool(unit.get_meta("is_soldier", false)) and str(unit.get_meta("army_order", "")) in ["آرایش خطی", "آرایش دفاعی", "تجمع نیروها"]):
 				unit_targets[i] = unit.position
 			elif not bool(unit.get_meta("routine_waiting", false)):
@@ -156,6 +157,22 @@ func _process(delta: float) -> void:
 		weather_controller.set_biome(str(world_generator.call("get_biome_at",camera_pivot.x,camera_pivot.z)))
 	if day_night_light != null:
 		day_night_light.rotation_degrees.x = -38.0 - sin(world_time * 0.025) * 18.0
+
+func _get_navigation_target(unit: Node3D, destination: Vector3) -> Vector3:
+	var cached_target: Vector3 = unit.get_meta("navigation_target",Vector3.ZERO)
+	var path: PackedVector3Array = unit.get_meta("navigation_path",PackedVector3Array())
+	var path_index := int(unit.get_meta("navigation_index",0))
+	if path.is_empty() or not unit.has_meta("navigation_target") or cached_target.distance_to(destination) > 2.0:
+		path = world_generator.call("find_path",unit.position,destination)
+		path_index = 0
+		unit.set_meta("navigation_target",destination)
+	while path_index < path.size() and unit.position.distance_to(path[path_index]) < 1.5:
+		path_index += 1
+	unit.set_meta("navigation_path",path)
+	unit.set_meta("navigation_index",path_index)
+	if path_index < path.size():
+		return path[path_index]
+	return destination
 
 func _mat(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()

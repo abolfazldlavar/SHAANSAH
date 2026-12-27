@@ -2,6 +2,9 @@ extends Node3D
 ## Deterministic, gameplay-aware island continent for SHAANSAH.
 
 const PixelSpriteLibrary = preload("res://scripts/pixel_sprite_library.gd")
+
+const NAV_GRID_STEP := 4.0
+const NAV_GRID_COUNT := 57
 ## Heightfield, biome masks, collision, river, waterfall, volcano, caves and POIs
 ## are generated from one seed so visuals and world queries stay consistent.
 
@@ -23,6 +26,7 @@ var resource_nodes: Array[Dictionary] = []
 var encounter_sites: Array[Dictionary] = []
 var biome_counts: Dictionary = {}
 var external_asset_paths: Array[String] = []
+var navigation_grid: AStar3D
 
 func _ready() -> void:
 	_scan_external_assets()
@@ -32,6 +36,7 @@ func _ready() -> void:
 	_noise.fractal_lacunarity = 2.0
 	_noise.fractal_gain = 0.48
 	_build_heightfield()
+	_build_navigation_graph()
 	_build_ocean()
 	_build_coastal_islets()
 	_build_river()
@@ -280,6 +285,86 @@ func _terrain_tile_id(x: float, z: float, height: float) -> int:
 	if x < -28.0 and z < 22.0: return 7
 	if _distance_to_river(Vector2(x, z)) < 8.0: return 1
 	return 0
+
+func _build_navigation_graph() -> void:
+	navigation_grid = AStar3D.new()
+	for gx in range(NAV_GRID_COUNT):
+		for gz in range(NAV_GRID_COUNT):
+			var x := -WORLD_HALF + float(gx) * NAV_GRID_STEP
+			var z := -WORLD_HALF + float(gz) * NAV_GRID_STEP
+			var height := get_height_at(x,z)
+			if height <= SEA_LEVEL + 0.55:
+				continue
+			var slope_x := absf(get_height_at(x+2.0,z)-get_height_at(x-2.0,z))
+			var slope_z := absf(get_height_at(x,z+2.0)-get_height_at(x,z-2.0))
+			if maxf(slope_x,slope_z) > 5.2:
+				continue
+			var point_id := gx * NAV_GRID_COUNT + gz
+			navigation_grid.add_point(point_id,Vector3(x,height,z))
+	var offsets := [Vector2i(1,0),Vector2i(0,1),Vector2i(1,1),Vector2i(1,-1)]
+	for gx in range(NAV_GRID_COUNT):
+		for gz in range(NAV_GRID_COUNT):
+			var point_id := gx * NAV_GRID_COUNT + gz
+			if not navigation_grid.has_point(point_id):
+				continue
+			var point_position := navigation_grid.get_point_position(point_id)
+			for offset in offsets:
+				var nx := gx + offset.x
+				var nz := gz + offset.y
+				if nx < 0 or nx >= NAV_GRID_COUNT or nz < 0 or nz >= NAV_GRID_COUNT:
+					continue
+				var neighbour_id := nx * NAV_GRID_COUNT + nz
+				if not navigation_grid.has_point(neighbour_id):
+					continue
+				var neighbour_position := navigation_grid.get_point_position(neighbour_id)
+				if absf(point_position.y-neighbour_position.y) <= 4.2:
+					navigation_grid.connect_points(point_id,neighbour_id,true)
+
+func _nearest_navigation_point(position: Vector3) -> int:
+	if navigation_grid == null:
+		return -1
+	var gx := clampi(roundi((position.x + WORLD_HALF) / NAV_GRID_STEP),0,NAV_GRID_COUNT-1)
+	var gz := clampi(roundi((position.z + WORLD_HALF) / NAV_GRID_STEP),0,NAV_GRID_COUNT-1)
+	var best_id := -1
+	var best_distance := INF
+	for radius in range(0,7):
+		for dx in range(-radius,radius+1):
+			for dz in range(-radius,radius+1):
+				if radius > 0 and abs(dx) != radius and abs(dz) != radius:
+					continue
+				var nx := gx + dx
+				var nz := gz + dz
+				if nx < 0 or nx >= NAV_GRID_COUNT or nz < 0 or nz >= NAV_GRID_COUNT:
+					continue
+				var point_id := nx * NAV_GRID_COUNT + nz
+				if not navigation_grid.has_point(point_id):
+					continue
+				var candidate := navigation_grid.get_point_position(point_id)
+				var distance := Vector2(candidate.x-position.x,candidate.z-position.z).length() + absf(candidate.y-position.y)*0.35
+				if distance < best_distance:
+					best_distance = distance
+					best_id = point_id
+		if best_id >= 0:
+			break
+	return best_id
+
+func find_path(start: Vector3, destination: Vector3) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	if navigation_grid == null:
+		result.append(destination)
+		return result
+	var start_id := _nearest_navigation_point(start)
+	var end_id := _nearest_navigation_point(destination)
+	if start_id < 0 or end_id < 0:
+		result.append(destination)
+		return result
+	var ids := navigation_grid.get_id_path(start_id,end_id)
+	for point_id in ids:
+		result.append(navigation_grid.get_point_position(point_id))
+	var grounded_destination := Vector3(destination.x,get_height_at(destination.x,destination.z),destination.z)
+	if result.is_empty() or result[result.size()-1].distance_to(grounded_destination) > 1.4:
+		result.append(grounded_destination)
+	return result
 
 func _build_ocean() -> void:
 	var water := MeshInstance3D.new()
