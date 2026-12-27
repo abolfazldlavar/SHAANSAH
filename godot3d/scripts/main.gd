@@ -100,6 +100,7 @@ func _process(delta: float) -> void:
 		if unit.has_meta("mount_animation_player"):
 			_play_mount_animation(unit.get_meta("mount_animation_player"), moving)
 	_process_wildlife_respawns()
+	_process_wildlife_ai(delta)
 	_process_combat(delta)
 	if day_night_light != null:
 		day_night_light.rotation_degrees.x = -38.0 - sin(world_time * 0.025) * 18.0
@@ -1449,12 +1450,35 @@ func _make_limb_animation_rig(root: Node3D) -> Array:
 	return legs
 
 func _spawn_wildlife() -> void:
-	var fox := _add_asset(VUENA+"Animals/GLB/animal_fox.glb",Vector3(34,0.1,18),1.2)
-	if fox != null:
-		fox.name = "روباه وحشی"
-		fox.set_meta("hunt_species", "روباه")
-		fox.set_meta("huntable", true)
-		animals_nodes.append(fox)
+	# All wildlife uses the pinned, rigged GLB pack downloaded by the Android workflow.
+	var wildlife := [
+		{"file":"fox.glb","name":"روباه","species":"روباه","position":Vector3(34,0.1,18),"scale":1.1,"predator":false},
+		{"file":"deer.glb","name":"گوزن","species":"گوزن","position":Vector3(-38,0.1,20),"scale":1.35,"predator":false},
+		{"file":"hare.glb","name":"خرگوش","species":"خرگوش","position":Vector3(42,0.1,-28),"scale":0.72,"predator":false},
+		{"file":"wild_boar.glb","name":"گراز وحشی","species":"گراز وحشی","position":Vector3(-42,0.1,-35),"scale":1.15,"predator":false},
+		{"file":"marmot.glb","name":"مارموت","species":"مارموت","position":Vector3(50,0.1,8),"scale":0.72,"predator":false},
+		{"file":"dingo.glb","name":"دینگو","species":"","position":Vector3(61,0.1,-5),"scale":1.0,"predator":true},
+		{"file":"lion.glb","name":"شیر","species":"","position":Vector3(-58,0.1,35),"scale":1.35,"predator":true},
+		{"file":"tiger.glb","name":"ببر","species":"","position":Vector3(57,0.1,43),"scale":1.35,"predator":true}
+	]
+	for data in wildlife:
+		var animal := _add_asset("res://assets/wildlife/" + str(data.file), data.position, float(data.scale))
+		if animal == null:
+			push_warning("Wildlife asset could not be loaded: " + str(data.file))
+			continue
+		animal.name = str(data.name)
+		animal.set_meta("hunt_species", str(data.species))
+		animal.set_meta("huntable", not bool(data.predator))
+		animal.set_meta("is_predator", bool(data.predator))
+		animal.set_meta("hunted", false)
+		animal.set_meta("ai_state", "idle")
+		animal.set_meta("ai_target", animal.position)
+		animal.set_meta("ai_speed", 2.8 if bool(data.predator) else 1.65)
+		animal.set_meta("ai_attack_clock", 0.0)
+		animal.set_meta("animation_player", _find_animation_player(animal))
+		animals_nodes.append(animal)
+		_play_wildlife_animation(animal, "idle")
+
 	_add_asset(VUENA+"Animals/GLB/animal_cat.glb",Vector3(-35,0.1,-15),1.0)
 	_add_asset(VUENA+"Animals/GLB/animal_owl.glb",Vector3(30,2.2,-32),1.0)
 
@@ -1462,31 +1486,125 @@ func _hunt_nearest_wildlife() -> String:
 	var nearest: Node3D = null
 	var nearest_distance := 18.0
 	for animal in animals_nodes:
-		if not is_instance_valid(animal) or bool(animal.get_meta("hunted", false)):
+		if not is_instance_valid(animal) or bool(animal.get_meta("hunted", false)) or not bool(animal.get_meta("huntable", false)):
 			continue
 		var distance := Vector2(animal.position.x, animal.position.z).distance_to(Vector2(camera_pivot.x, camera_pivot.z))
 		if distance < nearest_distance:
 			nearest_distance = distance
 			nearest = animal
 	if nearest == null:
-		return "حیوان قابل شکار در شعاع ۱۸ متری پیدا نشد؛ دوربین را به زیستگاه روباه نزدیک کنید."
-	var result: Dictionary = kingdom_systems.hunt(str(nearest.get_meta("hunt_species", "روباه")))
+		return "حیوان قابل شکار در شعاع ۱۸ متری پیدا نشد؛ دوربین را به زیستگاه نزدیک کنید."
+	var species := str(nearest.get_meta("hunt_species", ""))
+	var result: Dictionary = kingdom_systems.hunt(species)
 	if not bool(result.get("ok", false)):
 		return str(result.get("message", "شکار انجام نشد."))
 	nearest.set_meta("hunted", true)
-	nearest.visible = false
-	nearest.set_meta("respawn_at", world_time + 35.0)
-	return str(result.get("message", "شکار موفق بود.")) + " لاشه جمع‌آوری شد؛ زیستگاه پس از ۳۵ ثانیه احیا می‌شود."
+	nearest.set_meta("hide_at", world_time + 1.1)
+	nearest.set_meta("respawn_at", world_time + 36.0)
+	nearest.set_meta("ai_state", "dead")
+	_play_wildlife_animation(nearest, "death")
+	return str(result.get("message", "شکار موفق بود.")) + " جانور پس از انیمیشن مرگ از صحنه خارج و پس از ۳۶ ثانیه در زیستگاه احیا می‌شود."
 
 func _process_wildlife_respawns() -> void:
 	for animal in animals_nodes:
 		if not is_instance_valid(animal) or not bool(animal.get_meta("hunted", false)):
 			continue
+		if world_time >= float(animal.get_meta("hide_at", INF)) and animal.visible:
+			animal.visible = false
 		if world_time >= float(animal.get_meta("respawn_at", INF)):
 			animal.visible = true
 			animal.set_meta("hunted", false)
+			animal.set_meta("hide_at", 0.0)
 			animal.set_meta("respawn_at", 0.0)
+			animal.set_meta("ai_state", "idle")
+			animal.set_meta("ai_target", animal.position)
+			_play_wildlife_animation(animal, "idle")
 
+func _play_wildlife_animation(animal: Node3D, action: String) -> void:
+	var player := animal.get_meta("animation_player") as AnimationPlayer
+	if player == null:
+		return
+	var aliases: Array[String] = []
+	match action:
+		"idle":
+			aliases = ["idle"]
+		"walk":
+			aliases = ["walk", "run"]
+		"run":
+			aliases = ["run", "walk"]
+		"attack":
+			aliases = ["attack"]
+		"death":
+			aliases = ["dead", "death"]
+	for alias in aliases:
+		for clip in player.get_animation_list():
+			if String(clip).to_lower().contains(alias):
+				if player.current_animation != clip:
+					player.play(clip)
+				return
+
+func _process_wildlife_ai(delta: float) -> void:
+	for animal in animals_nodes:
+		if not is_instance_valid(animal) or not animal.visible or bool(animal.get_meta("hunted", false)):
+			continue
+		var is_predator := bool(animal.get_meta("is_predator", false))
+		var nearest_prey: Node3D = null
+		var nearest_distance := 14.0
+		if is_predator:
+			for candidate in animals_nodes:
+				if candidate == animal or not is_instance_valid(candidate) or not candidate.visible or bool(candidate.get_meta("is_predator", false)) or bool(candidate.get_meta("hunted", false)):
+					continue
+				var prey_distance := Vector2(animal.position.x, animal.position.z).distance_to(Vector2(candidate.position.x, candidate.position.z))
+				if prey_distance < nearest_distance:
+					nearest_distance = prey_distance
+					nearest_prey = candidate
+		if is_predator and nearest_prey != null:
+			if nearest_distance > 1.65:
+				animal.set_meta("ai_state", "hunt")
+				animal.set_meta("ai_target", nearest_prey.position)
+			else:
+				var attack_clock := float(animal.get_meta("ai_attack_clock", 0.0)) - delta
+				if attack_clock <= 0.0:
+					nearest_prey.set_meta("hunted", true)
+					nearest_prey.set_meta("hide_at", world_time + 0.9)
+					nearest_prey.set_meta("respawn_at", world_time + 48.0)
+					nearest_prey.set_meta("ai_state", "dead")
+					_play_wildlife_animation(nearest_prey, "death")
+					animal.set_meta("ai_attack_clock", 4.0)
+					_play_wildlife_animation(animal, "attack")
+				else:
+					animal.set_meta("ai_attack_clock", attack_clock)
+		else:
+			var threat: Node3D = null
+			var threat_distance := 9.0
+			if not is_predator:
+				for candidate in animals_nodes:
+					if candidate == animal or not is_instance_valid(candidate) or not candidate.visible or not bool(candidate.get_meta("is_predator", false)):
+						continue
+					var distance_to_predator := Vector2(animal.position.x, animal.position.z).distance_to(Vector2(candidate.position.x, candidate.position.z))
+					if distance_to_predator < threat_distance:
+						threat_distance = distance_to_predator
+						threat = candidate
+			if threat != null:
+				var flee := Vector3(animal.position.x - threat.position.x, 0.0, animal.position.z - threat.position.z).normalized()
+				animal.set_meta("ai_target", animal.position + flee * 13.0)
+				animal.set_meta("ai_state", "flee")
+			elif str(animal.get_meta("ai_state", "idle")) in ["idle", "flee", "hunt"] or Vector2(animal.position.x, animal.position.z).distance_to(Vector2((animal.get_meta("ai_target") as Vector3).x, (animal.get_meta("ai_target") as Vector3).z)) < 1.2:
+				var angle := randf() * TAU
+				var radius := randf_range(4.0, 10.0)
+				animal.set_meta("ai_target", animal.position + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius))
+				animal.set_meta("ai_state", "roam")
+		var target: Vector3 = animal.get_meta("ai_target")
+		var direction := target - animal.position
+		direction.y = 0.0
+		var moving := direction.length() > 0.55
+		if moving:
+			direction = direction.normalized()
+			animal.position += direction * float(animal.get_meta("ai_speed", 1.5)) * delta
+			animal.rotation.y = lerp_angle(animal.rotation.y, atan2(direction.x, direction.z), minf(delta * 4.0, 1.0))
+			_play_wildlife_animation(animal, "run" if str(animal.get_meta("ai_state", "")) in ["flee", "hunt"] else "walk")
+		else:
+			_play_wildlife_animation(animal, "idle")
 func _apply_army_order(order: String) -> String:
 	var soldiers: Array[Node3D] = []
 	for unit in unit_nodes:

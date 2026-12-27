@@ -79,6 +79,11 @@ func _run() -> void:
 		var game := main_scene.instantiate()
 		root.add_child(game)
 		await process_frame
+		var wildlife: Array = game.get("animals_nodes")
+		_check(wildlife.size() >= 8, "eight rigged wildlife species spawn in the scene")
+		for animal in wildlife:
+			_check(animal is Node3D and _find_node_of_type(animal, Skeleton3D) != null, "wildlife actor has a 3D skeleton")
+			_check(_find_node_of_type(animal, AnimationPlayer) != null, "wildlife actor has animation playback")
 		if game.has_method("_make_cavalry_unit"):
 			var cavalry := game.call("_make_cavalry_unit", Vector3(6,0,6), false) as Node3D
 			_check(cavalry != null, "cavalry unit instantiation")

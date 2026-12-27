@@ -36,3 +36,7 @@ The player-facing adventure ledger is available from the **ماجراجویی** 
 
 ## Army orders and field hunting
 The management panel now issues line, defensive-ring, regroup and patrol orders to recruited soldiers. The adventure panel includes a proximity-based field hunt for the fox wildlife instance: move the map camera within 18 world units, issue the hunt, receive the standard hunting-model rewards, and the animal respawns after a short cooldown. This is an initial interaction layer, not yet full aiming, projectile physics, carcass simulation or multiplayer combat.
+
+
+## Rigged wildlife ecosystem
+The scene now instantiates eight imported, skeletal wildlife species (fox, deer, hare, wild boar, marmot, dingo, lion and tiger) from the pinned wildlife asset pack. Animals roam within local territories, prey flee when predators approach, predators pursue nearby prey, and the scene uses the imported idle/walk/run/attack/death clips. Player hunting plays a death clip before hiding the animal and scheduling its respawn. The asset-validation workflow now checks the spawned wildlife actors for skeletons and animation players. Predator-prey behavior is a lightweight local simulation, not a full ecological or navigation-mesh system.
