@@ -192,6 +192,8 @@ func gather(resource: String, amount: int = 1) -> Dictionary:
 	return {"ok":true,"message":status_message}
 
 func craft(item_name: String) -> Dictionary:
+	if item_name == "پخت ماهی" and not camp_deployed:
+		return {"ok":false,"message":"برای پخت غذا ابتدا آتش اردوگاه برپا کن."}
 	if not RECIPES.has(item_name): return {"ok":false,"message":"دستور ساخت ناشناخته است."}
 	var recipe: Dictionary = RECIPES[item_name]
 	var cost: Dictionary = recipe.cost
@@ -247,6 +249,14 @@ func heal() -> Dictionary:
 
 func get_status_line() -> String:
 	return "سلامت %.0f | گرسنگی %.0f | تشنگی %.0f | توان %.0f | گرما %.0f" % [health,hunger,thirst,stamina,warmth]
+
+func get_inventory_line() -> String:
+	return "کوله: غذا %d | آب %d | چوب %d | سنگ %d | گیاه %d | ماهی %d | آهن %d | بلور %d" % [
+		int(inventory.get("food",0)),int(inventory.get("water",0)),
+		int(inventory.get("wood",0)),int(inventory.get("stone",0)),
+		int(inventory.get("herbs",0)),int(inventory.get("fish",0)),
+		int(inventory.get("iron_ore",0)),int(inventory.get("crystal",0))
+	]
 
 func get_chapter_line() -> String:
 	if campaign_completed:
