@@ -338,6 +338,7 @@ fun GameCanvasView(
             // 6. Units (depth-sorted by Y, visible in live fog only for enemies!)
             val visibleUnits = world.units
                 .filter { u ->
+                    if (u.embarkedOnShipId >= 0) return@filter false
                     val tx = u.x.toInt()
                     val ty = u.y.toInt()
                     tx in minTileX - 1..maxTileX + 1 && ty in minTileY - 1..maxTileY + 1 &&

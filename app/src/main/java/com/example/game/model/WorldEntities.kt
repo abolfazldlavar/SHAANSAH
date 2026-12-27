@@ -44,7 +44,9 @@ data class Unit(
     val carryType: ResourceType? = null,
     val carryAmount: Int = 0,
     val harvestTimer: Float = 0f,
-    val isSelected: Boolean = false
+    val isSelected: Boolean = false,
+    val boardingShipId: Int = -1,
+    val embarkedOnShipId: Int = -1
 )
 
 data class ResourceNode(

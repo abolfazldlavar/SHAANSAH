@@ -469,6 +469,46 @@ class GameSimulation(
         }
         if (selectedIndices.isEmpty()) return
 
+        // A selected transport ship unloads its passengers at the tapped shore.
+        val selectedShips = selectedIndices.map { world.units[it] }.filter { it.type == UnitType.TRANSPORT_SHIP }
+        if (selectedShips.isNotEmpty()) {
+            val ship = selectedShips.first()
+            val passengers = world.units.indices.filter { world.units[it].embarkedOnShipId == ship.id }
+            if (passengers.isEmpty()) {
+                showStatus("این کشتی مسافری ندارد.", 2.5f)
+                return
+            }
+            val shore = (0..5).flatMap { r ->
+                (-r..r).flatMap { dy -> (-r..r).map { dx -> (worldX.toInt() + dx) to (worldY.toInt() + dy) } }
+            }.firstOrNull { (tx, ty) ->
+                val tile = world.tileAt(tx, ty)
+                tile.walkable && tile != TileType.WATER && tile != TileType.DEEP_WATER &&
+                    isTilePassableFor(tx + 0.5f, ty + 0.5f, ship.faction, UnitType.SWORDSMAN)
+            }
+            if (shore == null) {
+                showStatus("برای پیاده‌کردن نیروها، ساحل امنی در این نقطه پیدا نشد.")
+                return
+            }
+            passengers.forEachIndexed { index, unitIndex ->
+                val p = world.units[unitIndex]
+                val angle = index * 2.3999f
+                val offset = if (passengers.size <= 1) 0f else 0.65f
+                world.units[unitIndex] = p.copy(
+                    x = shore.first + 0.5f + cos(angle) * offset,
+                    y = shore.second + 0.5f + sin(angle) * offset,
+                    targetX = worldX.coerceIn(2f, world.width - 3f),
+                    targetY = worldY.coerceIn(2f, world.height - 3f),
+                    boardingShipId = -1, embarkedOnShipId = -1,
+                    order = OrderType.MOVE, isSelected = false
+                )
+            }
+            world.units[selectedIndices.first()] = ship.copy(isSelected = true)
+            showStatus("\${passengers.size} نیرو در ساحل پیاده شدند.", 3f)
+            spawnParticles(shore.first + 0.5f, shore.second + 0.5f, 10, ParticleKind.DUST, Color.rgb(205, 185, 145))
+            onSoundEvent?.invoke(SoundEvent.UI_CLICK)
+            return
+        }
+
         // Check tapped enemy unit or building
         val targetEnemyUnit = world.units.firstOrNull {
             it.faction == Faction.ENEMY && hypot(it.x - worldX, it.y - worldY) < 1.25f
@@ -596,6 +636,31 @@ class GameSimulation(
             it.faction == Faction.PLAYER && hypot(it.x - worldX, it.y - worldY) < 0.95f
         }
         if (clickedPlayerUnit != null) {
+            val selectedLandUnits = world.units.filter {
+                it.faction == Faction.PLAYER && it.isSelected && it.type != UnitType.TRANSPORT_SHIP &&
+                    it.embarkedOnShipId < 0
+            }
+            if (clickedPlayerUnit.type == UnitType.TRANSPORT_SHIP && selectedLandUnits.isNotEmpty()) {
+                val aboard = world.units.count { it.embarkedOnShipId == clickedPlayerUnit.id }
+                val available = (8 - aboard).coerceAtLeast(0)
+                val toBoard = selectedLandUnits.take(available)
+                if (toBoard.isEmpty()) {
+                    showStatus("ظرفیت این کشتی تکمیل است؛ ظرفیت هر کشتی ۸ نفر است.")
+                } else {
+                    toBoard.forEach { passenger ->
+                        val idx = world.units.indexOfFirst { it.id == passenger.id }
+                        if (idx >= 0) world.units[idx] = world.units[idx].copy(
+                            boardingShipId = clickedPlayerUnit.id,
+                            targetX = clickedPlayerUnit.x, targetY = clickedPlayerUnit.y,
+                            order = OrderType.MOVE, isSelected = false
+                        )
+                    }
+                    val rejected = selectedLandUnits.size - toBoard.size
+                    showStatus("\${toBoard.size} نیرو به‌سمت کشتی حرکت کردند.\${if (rejected > 0) " ظرفیت باقی‌مانده کافی نیست." else ""}", 3f)
+                }
+                selectedBuildingId = -1
+                return
+            }
             selectedBuildingId = -1
             for (i in world.units.indices) {
                 val u = world.units[i]
@@ -809,6 +874,36 @@ class GameSimulation(
 
         for (i in world.units.indices) {
             var u = world.units[i]
+            if (u.embarkedOnShipId >= 0) {
+                val carrier = world.units.firstOrNull { it.id == u.embarkedOnShipId && it.type == UnitType.TRANSPORT_SHIP }
+                if (carrier == null) world.units[i] = u.copy(embarkedOnShipId = -1, boardingShipId = -1)
+                continue
+            }
+            if (u.boardingShipId >= 0) {
+                val carrier = world.units.firstOrNull {
+                    it.id == u.boardingShipId && it.type == UnitType.TRANSPORT_SHIP && it.faction == u.faction
+                }
+                if (carrier == null) {
+                    u = u.copy(boardingShipId = -1, order = OrderType.DEFEND)
+                } else {
+                    val aboardCount = world.units.count { it.embarkedOnShipId == carrier.id }
+                    val distance = hypot(carrier.x - u.x, carrier.y - u.y)
+                    if (distance <= 2.1f && aboardCount < 8) {
+                        world.units[i] = u.copy(
+                            x = carrier.x, y = carrier.y,
+                            boardingShipId = -1, embarkedOnShipId = carrier.id,
+                            isSelected = false, targetUnitId = -1, targetBuildingId = -1
+                        )
+                        continue
+                    } else if (aboardCount >= 8) {
+                        u = u.copy(boardingShipId = -1, order = OrderType.DEFEND)
+                    } else {
+                        u = moveToward(u, carrier.x, carrier.y, dt)
+                        world.units[i] = u
+                        continue
+                    }
+                }
+            }
             if (u.hp <= 0f) {
                 deadUnitIds.add(u.id)
                 continue
@@ -1060,13 +1155,7 @@ class GameSimulation(
         if (unitType == UnitType.TRANSPORT_SHIP) {
             return tile == TileType.WATER || tile == TileType.DEEP_WATER
         }
-        if (tile == TileType.WATER || tile == TileType.DEEP_WATER) {
-            // A nearby friendly transport vessel provides a ferry corridor for landing parties.
-            return world.units.any {
-                it.type == UnitType.TRANSPORT_SHIP && it.faction == faction &&
-                    hypot(it.x - x, it.y - y) <= 11.5f
-            }
-        }
+        if (tile == TileType.WATER || tile == TileType.DEEP_WATER) return false
         if (!tile.walkable) return false
         // Check blocking walls & enemy gates
         for (b in world.buildings) {
