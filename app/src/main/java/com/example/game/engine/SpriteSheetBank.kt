@@ -1,10 +1,13 @@
 package com.example.game.engine
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import com.example.R
 import com.example.game.model.BuildingType
 import com.example.game.model.Faction
 import com.example.game.model.HistoricalEra
@@ -17,10 +20,11 @@ import com.example.game.model.UnitType
  * Generates and caches crisp low-res offscreen Bitmaps rendered with nearest-neighbor scaling
  * for retro Stronghold-Crusader-meets-ancient-Persia visuals and high FPS on mid-range phones.
  */
-class SpriteSheetBank {
+class SpriteSheetBank(private val context: Context) {
     private val tileSprites = HashMap<Int, Bitmap>()
     private val buildingSprites = HashMap<Int, Bitmap>()
     private val unitSprites = HashMap<Int, Bitmap>()
+    private val unitArtFrames = HashMap<UnitType, List<Bitmap>>()
     private val resourceSprites = HashMap<Int, Bitmap>()
     private val animalSprites = HashMap<Int, Bitmap>()
     private val villageSprite: Bitmap
@@ -38,6 +42,17 @@ class SpriteSheetBank {
                 resourceSprites[r.ordinal * 4 + v] = createResourceBitmap(r, v)
             }
         }
+        // High-quality CC0 environment sprites, kept at native pixel density.
+        val importedTrees = intArrayOf(
+            R.drawable.asset_tree_oak, R.drawable.asset_tree_palm, R.drawable.asset_tree_pine,
+            R.drawable.asset_tree_autumn, R.drawable.asset_tree_willow, R.drawable.asset_tree_cherry,
+            R.drawable.asset_tree_dead
+        )
+        importedTrees.forEachIndexed { index, resId ->
+            resourceSprites[ResourceType.WOOD.ordinal * 8 + index] =
+                BitmapFactory.decodeResource(context.resources, resId)
+        }
+
         // Generate wild animals
         // Six cached wildlife silhouettes.
         for (kind in 0..5) animalSprites[kind] = createAnimalBitmap(kind)
@@ -58,6 +73,29 @@ class SpriteSheetBank {
                 unitSprites[unitKey(u, era, Faction.ENEMY)] = createUnitBitmap(u, era, Faction.ENEMY)
             }
         }
+
+        // Re-skin palaces and shipyards with larger, detailed CC0 architecture.
+        HistoricalEra.entries.forEach { era ->
+            val castleId = when (era) {
+                HistoricalEra.ACHAEMENID, HistoricalEra.ELAMITE -> R.drawable.asset_castle_desert
+                HistoricalEra.SASSANID -> R.drawable.asset_castle_royal
+                HistoricalEra.PARTHIAN, HistoricalEra.MEDIAN -> R.drawable.asset_castle_dark
+            }
+            buildingSprites[buildingKey(BuildingType.PALACE, era, Faction.PLAYER)] =
+                BitmapFactory.decodeResource(context.resources, castleId)
+            buildingSprites[buildingKey(BuildingType.PALACE, era, Faction.ENEMY)] =
+                BitmapFactory.decodeResource(context.resources, R.drawable.asset_castle_dark)
+            val harbor = BitmapFactory.decodeResource(context.resources, R.drawable.asset_inn_harbor)
+            buildingSprites[buildingKey(BuildingType.SHIPYARD, era, Faction.PLAYER)] = harbor
+            buildingSprites[buildingKey(BuildingType.SHIPYARD, era, Faction.ENEMY)] = harbor
+        }
+
+        // Character sheets use 32px cells; cache a short directional idle/walk strip for live units.
+        unitArtFrames[UnitType.WORKER] = loadCharacterFrames(R.drawable.asset_npc_farmer)
+        unitArtFrames[UnitType.SWORDSMAN] = loadCharacterFrames(R.drawable.asset_npc_gladiator)
+        unitArtFrames[UnitType.SPEARMAN] = loadCharacterFrames(R.drawable.asset_npc_knight_guard)
+        unitArtFrames[UnitType.ARMORED] = loadCharacterFrames(R.drawable.asset_npc_knight_guard)
+        unitArtFrames[UnitType.ARCHER] = loadCharacterFrames(R.drawable.asset_npc_ranger)
     }
 
     private fun buildingKey(b: BuildingType, era: HistoricalEra, f: Faction) =
@@ -69,14 +107,30 @@ class SpriteSheetBank {
     fun getTile(type: TileType, variant: Int): Bitmap =
         tileSprites[type.ordinal * 4 + (variant % 3)] ?: tileSprites.values.first()
 
-    fun getResource(type: ResourceType, variant: Int): Bitmap =
-        resourceSprites[type.ordinal * 4 + (variant % 4)] ?: resourceSprites.values.first()
+    fun getResource(type: ResourceType, variant: Int): Bitmap {
+        val count = if (type == ResourceType.WOOD) 7 else 4
+        return resourceSprites[type.ordinal * 8 + (variant % count)] ?: resourceSprites.values.first()
+    }
 
     fun getBuilding(type: BuildingType, era: HistoricalEra, faction: Faction): Bitmap =
         buildingSprites[buildingKey(type, era, if (faction == Faction.ENEMY) Faction.ENEMY else Faction.PLAYER)]!!
 
-    fun getUnit(type: UnitType, era: HistoricalEra, faction: Faction): Bitmap =
-        unitSprites[unitKey(type, era, if (faction == Faction.ENEMY) Faction.ENEMY else Faction.PLAYER)]!!
+    fun getUnit(type: UnitType, era: HistoricalEra, faction: Faction, frame: Int = 0): Bitmap {
+        val frames = unitArtFrames[type]
+        if (!frames.isNullOrEmpty()) return frames[frame.mod(frames.size)]
+        return unitSprites[unitKey(type, era, if (faction == Faction.ENEMY) Faction.ENEMY else Faction.PLAYER)]!!
+    }
+
+    fun getUnitFrameCount(type: UnitType): Int = unitArtFrames[type]?.size ?: 1
+
+    private fun loadCharacterFrames(resourceId: Int): List<Bitmap> {
+        val sheet = BitmapFactory.decodeResource(context.resources, resourceId) ?: return emptyList()
+        val frameSize = 32
+        val count = (sheet.width / frameSize).coerceIn(1, 6)
+        return (0 until count).map { index ->
+            Bitmap.createBitmap(sheet, index * frameSize, 0, frameSize, frameSize)
+        }
+    }
 
     fun getAnimal(kind: Int): Bitmap = animalSprites[kind] ?: animalSprites[0]!!
 
