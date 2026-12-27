@@ -1210,7 +1210,11 @@ class GameSimulation(
             enemyTrainTimer = (20f - raidWave * 1.2f).coerceAtLeast(10f)
             val roll = rng.nextFloat()
             val ut = when {
-                raidWave >= 2 && roll < 0.14f -> if (enemyEra == HistoricalEra.SASSANID) UnitType.WAR_ELEPHANT else UnitType.CHARIOT
+                raidWave >= 2 && roll < 0.14f -> when (enemyEra) {
+                    HistoricalEra.SASSANID -> UnitType.WAR_ELEPHANT
+                    HistoricalEra.ACHAEMENID -> UnitType.CHARIOT
+                    else -> UnitType.CAVALRY
+                }
                 raidWave >= 1 && roll < 0.34f -> UnitType.ARMORED
                 roll < 0.55f -> UnitType.ARCHER
                 roll < 0.78f -> UnitType.SWORDSMAN
