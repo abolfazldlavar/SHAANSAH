@@ -333,6 +333,7 @@ fun GameCanvasView(
                     UnitType.WAR_ELEPHANT -> 1.45f
                     UnitType.CHARIOT -> 1.25f
                     UnitType.CAVALRY -> 1.05f
+                    UnitType.TRANSPORT_SHIP -> 1.35f
                     else -> 0.85f
                 }
                 val halfS = tilePx * uScale * 0.55f
