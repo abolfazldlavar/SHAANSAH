@@ -271,7 +271,10 @@ func _set_animal_animation(index: int, state: String) -> void:
 		return
 	var candidates := {
 		"idle": ["idle", "stand", "breath"],
-		"walk": ["walk", "locomotion", "run"],
+		"walk": ["walk", "locomotion"],
+		"run": ["run", "gallop", "trot"],
+		"jump": ["jump", "hop"],
+		"death": ["death", "die"],
 		"eat": ["eat", "graze", "feed"],
 		"lie": ["lie", "sleep", "rest"]
 	}
@@ -290,6 +293,14 @@ func _set_animal_animation(index: int, state: String) -> void:
 		return
 	animal_animation_names[index] = selected
 	player.play(selected)
+
+func play_livestock_action(kind: String, action: String) -> void:
+	if not managed_livestock.has(kind):
+		return
+	for actor in managed_livestock[kind]:
+		var index := animated_roots.find(actor)
+		if index >= 0:
+			_set_animal_animation(index, action)
 
 func _build_dock_and_boat() -> void:
 	var dock := Node3D.new()
