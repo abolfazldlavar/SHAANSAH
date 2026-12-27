@@ -187,6 +187,25 @@ fun GameCanvasView(
                 }
             }
 
+            // Cinematic atmosphere: drifting fireflies and pollen, strongest around dusk and forests.
+            val ambience = (0..11)
+            for (i in ambience) {
+                val phase = animTime * (0.32f + (i % 4) * 0.08f) + i * 2.17f
+                val wx = camX + sin(phase) * (3.5f + i % 3) + (i - 5.5f) * 1.8f
+                val wy = camY + cos(phase * 0.73f) * (2.5f + i % 4) + (i % 5 - 2) * 2.0f
+                if (wx.toInt() !in 0 until world.width || wy.toInt() !in 0 until world.height) continue
+                if (world.fogAt(wx.toInt(), wy.toInt()) == 0) continue
+                val tileKind = world.tileAt(wx.toInt(), wy.toInt())
+                val dusk = (1f - abs(simulation.timeOfDay - 0.78f).coerceIn(0f, 0.5f) * 2f)
+                val alpha = if (tileKind == TileType.FOREST_GROUND) 85 else (25 + dusk * 65).toInt()
+                val fx = worldToScreenX(wx)
+                val fy = worldToScreenY(wy) + sin(phase * 1.7f) * 4f
+                paintFill.color = AndroidColor.argb(alpha, 255, 222, 142)
+                c.drawCircle(fx, fy, (2.0f * simulation.zoom).coerceAtLeast(1.2f), paintFill)
+                paintFill.color = AndroidColor.argb(alpha / 3, 255, 244, 205)
+                c.drawCircle(fx, fy, (5.0f * simulation.zoom).coerceAtLeast(2.2f), paintFill)
+            }
+
             // 2. Resource nodes (trees, stone boulders, iron veins, wheat patches)
             for (node in world.resourceNodes) {
                 if (node.tileX < minTileX - 1 || node.tileX > maxTileX + 1 ||
