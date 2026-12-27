@@ -1,0 +1,46 @@
+extends SceneTree
+
+const SettlementSimulation = preload("res://scripts/settlement_simulation.gd")
+var failed := false
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _check(condition: bool, label: String) -> void:
+	if not condition:
+		failed = true
+		push_error("SIMULATION TEST FAILED: " + label)
+
+func _run() -> void:
+	var sim = SettlementSimulation.new()
+	root.add_child(sim)
+	_check(int(sim.resources.wood) == 120, "starting wood")
+	_check(sim.build_structure("خانه"), "house construction charges and registers")
+	_check(int(sim.buildings.get("خانه", 0)) == 3, "house count increments")
+	_check(not sim.build_structure("قلعه و دژ"), "unaffordable keep is rejected")
+	_check(sim.hire_worker("چوب‌بُر"), "worker hiring")
+	_check(int(sim.workers.get("چوب‌بُر", 0)) == 2, "worker roster increments")
+	_check(sim.recruit_unit("کماندار"), "archer recruitment from barracks")
+	_check(int(sim.army.get("کماندار", 0)) == 1, "army roster increments")
+	_check(sim.buy_animal("خوک"), "livestock purchase")
+	_check(int(sim.animals.get("خوک", 0)) == 1, "livestock roster increments")
+	_check(not sim.buy_animal("اژدها"), "unknown animal rejected")
+	_check(sim.trade_wood_for_gold(), "market wood trade")
+	_check(sim.build_structure("بندر و اسکله"), "harbor construction")
+	_check(sim.build_ship(), "ship requires and consumes resources with harbor")
+	_check(sim.board_passenger(), "passenger boarding")
+	_check(sim.disembark_passenger(), "passenger disembarking")
+	sim.set_tax_rate(99)
+	_check(sim.tax_rate == 5, "tax rate clamped")
+	_check(sim.save_game(), "save game")
+	var saved_gold := int(sim.resources.gold)
+	sim.resources.gold = 0
+	_check(sim.load_game(), "load game")
+	_check(int(sim.resources.gold) == saved_gold, "saved resources restored")
+	sim.queue_free()
+	if failed:
+		push_error("Settlement simulation validation failed.")
+		quit(1)
+	else:
+		print("Settlement simulation validation passed.")
+		quit(0)
