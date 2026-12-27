@@ -1,25 +1,43 @@
-# SHAHANSHAH 3D
+# SHAHANSHAH 3D — Asset Integration
 
-A separate Godot 4 prototype for the professional low-poly, isometric Android direction.
+This folder is the separate Godot 4 low-poly isometric prototype. The original Kotlin Android game remains on the main branch.
 
-## Open the project
-1. Install/open Godot 4.x.
-2. Choose **Import** and select `godot3d/project.godot`.
-3. Open the project and press **F6/F5** (or the Play button).
+## Included external asset sources
 
-## Current prototype
-- Procedural low-poly greybox island and surrounding water.
-- Isometric orthographic camera with mouse/touch drag panning.
-- Mouse-wheel zoom.
-- Castle keep, towers, village houses, farm plots, trees and placeholder units.
-- Mobile-friendly GL Compatibility renderer.
+The project pins these repositories as Git submodules so their original files, directory structure, attribution and licenses remain intact:
 
-## Important
-This is the first visual/technical foundation, not a finished game. The existing Kotlin Android game remains untouched on `main`. Gameplay systems (economy, farming, animals, combat, ships, AI and persistence) will be ported incrementally after this prototype is verified.
+- **KayKit Medieval Hexagon Pack** — 200+ optimized medieval buildings, walls, bridges, hex terrain and nature props. CC0 1.0; free commercial use, no attribution required.
+  - Source: https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0
+  - Used by the prototype: green castle, homes, lumbermill, market, windmill, barracks, blacksmith and archery range.
+- **Vuena Free Game Assets Mega Starter** — CC0 GLB collection including rigged knight/hero characters, animals and props.
+  - Source: https://github.com/Vuena/free-game-assets-mega-starter-cc0
+  - Used by the prototype: rigged knight GLB; additional assets remain available for future wildlife and props.
 
-## Planned next steps
-1. Validate project import and run in Godot 4.
-2. Replace procedural placeholders with licensed low-poly assets.
-3. Add touch selection, unit movement and building placement.
-4. Port economy, farming, animal husbandry, ships and combat.
-5. Add Android export presets and automated APK builds once export templates are available.
+Both sources are CC0 according to their upstream repository licenses/readmes. Their original license files are preserved inside each submodule. The external repositories are pinned to specific commit IDs in the parent Git tree.
+
+## Get the complete project including asset files
+
+When cloning locally, initialize the pinned asset repositories:
+
+```bash
+git clone --recurse-submodules https://github.com/abolfazldlavar/SHAANSAH.git
+cd SHAANSAH
+git checkout migration/godot-3d
+git submodule update --init --recursive
+```
+
+If the repository was already cloned:
+
+```bash
+git submodule update --init --recursive
+```
+
+Then import `godot3d/project.godot` with Godot 4.x. The prototype loads actual glTF/GLB assets from the pinned submodules and uses procedural fallback meshes if import fails.
+
+## Current status
+
+- Real CC0 medieval building models are referenced by the prototype.
+- A rigged knight GLB is referenced by the prototype.
+- The full source asset packs are linked as submodules, not duplicated into the parent repository.
+- Animal models in the starter pack are available, but a dedicated farm-animal pack (horse, sheep, cow, pig) and production-ready animation/state integration are still required.
+- This is not yet a complete game or verified Android APK.

@@ -1,0 +1,6 @@
+[submodule "godot3d/assets/kaykit"]
+	path = godot3d/assets/kaykit
+	url = https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0.git
+[submodule "godot3d/assets/vuena"]
+	path = godot3d/assets/vuena
+	url = https://github.com/Vuena/free-game-assets-mega-starter-cc0.git

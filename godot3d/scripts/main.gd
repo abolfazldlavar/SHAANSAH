@@ -1,18 +1,18 @@
 extends Node3D
 ## First playable greybox for SHAHANSHAH 3D.
-## All meshes are procedural placeholders; replace with authored low-poly assets.
+## Real CC0 glTF/GLB assets are loaded from the pinned asset submodules.
+## Procedural meshes remain as safe fallbacks if an asset cannot import.
 
-const TILE_SIZE := 2.0
-const MAP_RADIUS := 18
 const CAMERA_MIN_ZOOM := 12.0
 const CAMERA_MAX_ZOOM := 34.0
+const KAYKIT := "res://assets/kaykit/addons/kaykit_medieval_hexagon_pack/Assets/gltf/"
+const VUENA := "res://assets/vuena/"
 
 var camera: Camera3D
 var camera_pivot := Vector3.ZERO
 var camera_distance := 23.0
 var dragging := false
 var last_pointer := Vector2.ZERO
-var selected_unit: Node3D
 var hud_label: Label
 var unit_nodes: Array[Node3D] = []
 
@@ -35,7 +35,6 @@ func _build_environment() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_env.environment = environment
 	add_child(world_env)
-
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -35, 0)
 	sun.light_energy = 1.15
@@ -58,29 +57,53 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, color: Color) -> MeshInst
 	parent.add_child(mesh_instance)
 	return mesh_instance
 
+func _add_asset(path: String, position: Vector3, scale_value: float = 1.0) -> Node3D:
+	var packed := load(path) as PackedScene
+	if packed == null:
+		push_warning("Could not import asset: " + path)
+		return null
+	var instance := packed.instantiate() as Node3D
+	if instance == null:
+		push_warning("Asset root is not Node3D: " + path)
+		return null
+	instance.position = position
+	instance.scale = Vector3.ONE * scale_value
+	add_child(instance)
+	return instance
+
 func _build_world() -> void:
-	# Large grassy island / terrain foundation.
 	_box(self, Vector3(76, 1.0, 76), Vector3(0, -0.55, 0), Color(0.34, 0.56, 0.30))
-	# Shoreline and surrounding water.
 	var water := _box(self, Vector3(130, 0.25, 130), Vector3(0, -1.2, 0), Color(0.16, 0.43, 0.62))
 	water.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	water.material_override.albedo_color.a = 0.92
-	# Main keep, gatehouse and towers.
-	_box(self, Vector3(7, 5, 7), Vector3(0, 2.5, 0), Color(0.66, 0.63, 0.56))
-	_box(self, Vector3(8.5, 0.8, 8.5), Vector3(0, 0.35, 0), Color(0.48, 0.45, 0.40))
-	for x in [-3.6, 3.6]:
-		for z in [-3.6, 3.6]:
-			_box(self, Vector3(1.7, 6.5, 1.7), Vector3(x, 3.25, z), Color(0.72, 0.68, 0.59))
-			_box(self, Vector3(2.0, 0.65, 2.0), Vector3(x, 6.8, z), Color(0.45, 0.25, 0.19))
-	# Village houses and farm plots.
-	for i in range(5):
-		var x := -13.0 + float(i) * 6.0
-		_box(self, Vector3(3.2, 2.4, 3.2), Vector3(x, 1.2, -10), Color(0.76, 0.62, 0.43))
-		_box(self, Vector3(3.8, 1.0, 3.8), Vector3(x, 2.9, -10), Color(0.48, 0.22, 0.17))
-	for row in range(3):
-		for col in range(4):
-			_box(self, Vector3(2.2, 0.12, 2.2), Vector3(10 + col * 2.8, 0.05, -10 + row * 2.8), Color(0.43, 0.29, 0.16))
-	# Stylized low-poly trees around the settlement.
+
+	# Imported KayKit CC0 medieval buildings, with procedural fallback.
+	var castle := _add_asset(KAYKIT + "buildings/green/building_castle_green.gltf", Vector3(0, 0, 0), 2.2)
+	if castle == null:
+		_box(self, Vector3(7, 5, 7), Vector3(0, 2.5, 0), Color(0.66, 0.63, 0.56))
+		_box(self, Vector3(8.5, 0.8, 8.5), Vector3(0, 0.35, 0), Color(0.48, 0.45, 0.40))
+
+	var building_paths := [
+		"buildings/green/building_home_A_green.gltf",
+		"buildings/green/building_home_B_green.gltf",
+		"buildings/green/building_lumbermill_green.gltf",
+		"buildings/green/building_market_green.gltf",
+		"buildings/green/building_windmill_green.gltf",
+		"buildings/green/building_barracks_green.gltf",
+		"buildings/green/building_blacksmith_green.gltf",
+		"buildings/green/building_archeryrange_green.gltf"
+	]
+	var positions := [
+		Vector3(-13, 0, -10), Vector3(-7, 0, -10),
+		Vector3(8, 0, -12), Vector3(14, 0, -8),
+		Vector3(13, 0, 1), Vector3(-13, 0, 9),
+		Vector3(-7, 0, 12), Vector3(8, 0, 12)
+	]
+	for i in range(building_paths.size()):
+		if _add_asset(KAYKIT + building_paths[i], positions[i], 1.8) == null:
+			_box(self, Vector3(3.2, 2.4, 3.2), positions[i] + Vector3(0, 1.2, 0), Color(0.76, 0.62, 0.43))
+
+	# Modular walls, gates and bridges are ready for later construction gameplay.
 	for i in range(34):
 		var angle := TAU * float(i) / 34.0
 		var radius := 22.0 + float(i % 3) * 2.0
@@ -103,7 +126,6 @@ func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = camera_distance
-	camera.fov = 45.0
 	add_child(camera)
 
 func _update_camera() -> void:
@@ -125,18 +147,22 @@ func _build_hud() -> void:
 	hud_label.add_theme_font_size_override("font_size", 17)
 	panel.add_child(hud_label)
 	var hint := Label.new()
-	hint.text = "نمونه اولیه سه‌بعدی — مدل‌ها و سیستم‌ها در حال جایگزینی هستند"
+	hint.text = "دارایی‌های سه‌بعدی CC0 بارگذاری شده از GitHub"
 	hint.position = Vector2(18, 670)
 	hint.add_theme_font_size_override("font_size", 15)
 	layer.add_child(hint)
 
 func _spawn_demo_units() -> void:
+	# Rigged knight model from the CC0 Vuena starter pack.
+	var knight_path := VUENA + "Characters/GLB/blocky_03_knight.glb"
 	for i in range(4):
-		var unit := Node3D.new()
-		unit.position = Vector3(-7.0 + i * 2.2, 0.2, 5.5)
-		add_child(unit)
-		_box(unit, Vector3(0.65, 1.2, 0.55), Vector3(0, 0.7, 0), Color(0.23, 0.35, 0.68))
-		_box(unit, Vector3(0.55, 0.55, 0.55), Vector3(0, 1.55, 0), Color(0.83, 0.66, 0.48))
+		var unit := _add_asset(knight_path, Vector3(-7.0 + i * 2.2, 0.2, 5.5), 1.0)
+		if unit == null:
+			unit = Node3D.new()
+			unit.position = Vector3(-7.0 + i * 2.2, 0.2, 5.5)
+			add_child(unit)
+			_box(unit, Vector3(0.65, 1.2, 0.55), Vector3(0, 0.7, 0), Color(0.23, 0.35, 0.68))
+			_box(unit, Vector3(0.55, 0.55, 0.55), Vector3(0, 1.55, 0), Color(0.83, 0.66, 0.48))
 		unit_nodes.append(unit)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -161,7 +187,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _pan_camera(pointer: Vector2) -> void:
 	var delta := pointer - last_pointer
 	last_pointer = pointer
-	var scale := camera_distance * 0.0025
-	camera_pivot.x -= delta.x * scale
-	camera_pivot.z -= delta.y * scale
+	var scale_value := camera_distance * 0.0025
+	camera_pivot.x -= delta.x * scale_value
+	camera_pivot.z -= delta.y * scale_value
 	_update_camera()
