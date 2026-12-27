@@ -62,12 +62,30 @@ def collect_assets(root):
     vuena_knight = os.path.join(root, "vuena/Characters/GLB/blocky_03_knight.glb")
     add(vuena_knight, "characters", 8)
 
-    buildings = sorted(glob.glob(os.path.join(root, "kaykit/buildings/green/*.gltf")))
-    for path in buildings[:12]:
+    building_dir = os.path.join(root, "kaykit/buildings/green")
+    priority_buildings = (
+        "building_castle_green.gltf", "building_home_A_green.gltf",
+        "building_home_B_green.gltf", "building_lumbermill_green.gltf",
+        "building_market_green.gltf", "building_windmill_green.gltf",
+        "building_barracks_green.gltf", "building_blacksmith_green.gltf",
+        "building_archeryrange_green.gltf",
+    )
+    for name in priority_buildings:
+        add(os.path.join(building_dir, name), "buildings", 8)
+    buildings = sorted(glob.glob(os.path.join(building_dir, "*.gltf")))
+    for path in buildings:
+        if sum(1 for item in assets if item["group"] == "buildings") >= 24:
+            break
         add(path, "buildings", 8)
 
-    nature = sorted(glob.glob(os.path.join(root, "kaykit/decoration/nature/*.gltf")))
-    for path in nature[:10]:
+    nature_dir = os.path.join(root, "kaykit/decoration/nature")
+    priority_nature = ("tree_single_A.gltf", "tree_single_B.gltf", "rock_single_A.gltf")
+    for name in priority_nature:
+        add(os.path.join(nature_dir, name), "nature", 8)
+    nature = sorted(glob.glob(os.path.join(nature_dir, "*.gltf")))
+    for path in nature:
+        if sum(1 for item in assets if item["group"] == "nature") >= 16:
+            break
         add(path, "nature", 8)
 
     # Deduplicate paths while preserving the first category assignment.
@@ -213,7 +231,24 @@ def collect_rig_actions(objects, limit):
             if action.name not in seen and action.frame_range[1] > action.frame_range[0]:
                 seen.add(action.name)
                 actions.append(action)
-    actions.sort(key=lambda action: action.name.lower())
+    # Prioritize runtime-critical states so the action cap keeps the
+    # locomotion and combat clips whenever the rig provides them.
+    def priority(action):
+        name = action.name.lower()
+        if "idle" in name:
+            rank = 0
+        elif "walk" in name or "run" in name:
+            rank = 1
+        elif "attack" in name:
+            rank = 2
+        elif "death" in name or "die" in name:
+            rank = 3
+        elif "hit" in name:
+            rank = 4
+        else:
+            rank = 5
+        return (rank, name)
+    actions.sort(key=priority)
     return actions[:max(0, limit)]
 
 
