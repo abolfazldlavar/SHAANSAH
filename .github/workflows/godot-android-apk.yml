@@ -261,7 +261,7 @@ jobs:
           "$HOME/godot/godot" --headless --path godot3d --script res://tools/validate_integration.gd
 
 
-# Pixel bake compatibility is maintained in the migration/godot-3d source branch.
+# Pixel bake compatibility and optimized isometric sprite pipeline are maintained in migration/godot-3d.
       - name: Bake 3D source assets into isometric pixel sprite sheets
         run: |
           mkdir -p artifacts/pixel_sprites
