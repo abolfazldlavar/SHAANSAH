@@ -11,11 +11,13 @@ const KingdomSystems = preload("res://scripts/kingdom_systems.gd")
 const PixelSpriteLibrary = preload("res://scripts/pixel_sprite_library.gd")
 const WorldGenerator = preload("res://scripts/world_generator.gd")
 const SurvivalCampaign = preload("res://scripts/survival_campaign.gd")
+const WeatherController = preload("res://scripts/weather_controller.gd")
 
 var camera: Camera3D
 var world_generator: Node3D
 var survival_campaign
 var survival_status_label: Label
+var weather_controller: Node
 var camera_pivot := Vector3.ZERO
 var camera_distance := 34.0
 var dragging := false
@@ -56,6 +58,7 @@ var placed_building_positions: Array[Vector3] = []
 var placed_building_visuals: Array[Node3D] = []
 var world_time := 0.0
 var day_night_light: DirectionalLight3D
+var world_environment: WorldEnvironment
 var battle_active := false
 var battle_wave := 0
 var combat_message := "نیروها آماده‌اند."
@@ -70,6 +73,9 @@ func _ready() -> void:
 	_build_environment()
 	get_viewport().physics_object_picking = true
 	_build_world()
+	weather_controller = WeatherController.new()
+	add_child(weather_controller)
+	weather_controller.setup(world_environment, day_night_light)
 	_build_camera()
 	simulation = SettlementSimulation.new()
 	add_child(simulation)
@@ -139,6 +145,8 @@ func _process(delta: float) -> void:
 	_process_wildlife_ai(delta)
 	_process_combat(delta)
 	_update_survival_expedition(delta)
+	if weather_controller != null:
+		weather_controller.set_focus(camera_pivot)
 	if day_night_light != null:
 		day_night_light.rotation_degrees.x = -38.0 - sin(world_time * 0.025) * 18.0
 
@@ -190,6 +198,7 @@ func _build_environment() -> void:
 	environment.fog_sky_affect = 0.7
 	world_env.environment = environment
 	add_child(world_env)
+	world_environment = world_env
 	day_night_light = DirectionalLight3D.new()
 	day_night_light.rotation_degrees = Vector3(-48, -35, 0)
 	day_night_light.light_energy = 0.88
