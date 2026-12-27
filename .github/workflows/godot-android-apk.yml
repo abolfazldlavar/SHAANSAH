@@ -32,6 +32,28 @@ jobs:
           test "$(stat -c%s godot3d/assets/birds/chicken.glb)" -gt 10000
           test "$(stat -c%s godot3d/assets/birds/hooded_crow.glb)" -gt 100000
 
+      - name: Download CC0 rigged wildlife predators and prey
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p godot3d/assets/wildlife
+          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal006/Fox.glb" -o "godot3d/assets/wildlife/fox.glb"
+          test "$(stat -c%s godot3d/assets/wildlife/fox.glb)" -gt 10000
+          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal007/Dingo.glb" -o "godot3d/assets/wildlife/dingo.glb"
+          test "$(stat -c%s godot3d/assets/wildlife/dingo.glb)" -gt 10000
+          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal006/Lion.glb" -o "godot3d/assets/wildlife/lion.glb"
+          test "$(stat -c%s godot3d/assets/wildlife/lion.glb)" -gt 10000
+          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal012/WildBoar.glb" -o "godot3d/assets/wildlife/wild_boar.glb"
+          test "$(stat -c%s godot3d/assets/wildlife/wild_boar.glb)" -gt 10000
+          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal006/Hare.glb" -o "godot3d/assets/wildlife/hare.glb"
+          test "$(stat -c%s godot3d/assets/wildlife/hare.glb)" -gt 10000
+          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal011/SkullDeer.glb" -o "godot3d/assets/wildlife/deer.glb"
+          test "$(stat -c%s godot3d/assets/wildlife/deer.glb)" -gt 10000
+          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animal012/SumatranTiger.glb" -o "godot3d/assets/wildlife/tiger.glb"
+          test "$(stat -c%s godot3d/assets/wildlife/tiger.glb)" -gt 10000
+          curl --fail --location --retry 4 --retry-delay 2 "https://gobkit.com/freebies/animalB/Marmot.glb" -o "godot3d/assets/wildlife/marmot.glb"
+          test "$(stat -c%s godot3d/assets/wildlife/marmot.glb)" -gt 10000
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:

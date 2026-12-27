@@ -17,6 +17,7 @@ var active_ship_count := 0
 func _ready() -> void:
 	_spawn_farm()
 	_spawn_ambient_birds()
+	_spawn_ambient_wildlife()
 	_build_dock_and_boat()
 
 func _process(delta: float) -> void:
@@ -31,8 +32,30 @@ func _process(delta: float) -> void:
 				_set_animal_animation(i, "fly")
 			elif bird_cycle > 0.8 and bird_cycle < 0.8 + delta * 2.0:
 				_set_animal_animation(i, "idle")
+		if bool(actor.get_meta("wild_dead", false)):
+			continue
 		var target := wander_targets[i]
-		if actor.get_meta("wild_bird", false):
+		var role := String(actor.get_meta("wild_role", ""))
+		var prey := _nearest_wild_target(actor, "prey") if role == "predator" else null
+		var threat := _nearest_wild_target(actor, "predator") if role == "prey" else null
+		if prey != null:
+			var hunt_offset: Vector3 = prey.position - actor.position
+			if hunt_offset.length() < 1.65:
+				_set_animal_animation(i, "attack")
+				var hp := float(prey.get_meta("wild_health", 100.0)) - delta * 24.0
+				prey.set_meta("wild_health", hp)
+				if hp <= 0.0:
+					prey.set_meta("wild_dead", true)
+					var prey_index := animated_roots.find(prey)
+					if prey_index >= 0: _set_animal_animation(prey_index, "death")
+				continue
+			target = prey.position
+		elif threat != null:
+			var escape: Vector3 = actor.position - threat.position
+			escape.y = 0.0
+			target = actor.position + escape.normalized() * 9.0
+			_set_animal_animation(i, "run")
+		elif actor.get_meta("wild_bird", false):
 			target = actor.position
 		var offset := target - actor.position
 		offset.y = 0.0
@@ -134,6 +157,59 @@ func _spawn_ambient_birds() -> void:
 			animated_roots.back().set_meta("wild_bird", true)
 			animated_roots.back().position.y += 1.8
 			animated_roots.back().set_meta("base_y", animated_roots.back().position.y)
+
+func _spawn_ambient_wildlife() -> void:
+	var wildlife := [
+		{"kind":"روباه","file":"fox","role":"predator","pos":Vector3(-24,0.0,-18),"scale":0.72},
+		{"kind":"گرگ صحرایی","file":"dingo","role":"predator","pos":Vector3(26,0.0,-24),"scale":0.82},
+		{"kind":"شیر","file":"lion","role":"predator","pos":Vector3(-30,0.0,28),"scale":0.92},
+		{"kind":"ببر","file":"tiger","role":"predator","pos":Vector3(34,0.0,26),"scale":0.9},
+		{"kind":"گراز وحشی","file":"wild_boar","role":"predator","pos":Vector3(4,0.0,-34),"scale":0.86},
+		{"kind":"خرگوش صحرایی","file":"hare","role":"prey","pos":Vector3(-20,0.0,25),"scale":0.66},
+		{"kind":"گوزن","file":"deer","role":"prey","pos":Vector3(20,0.0,34),"scale":0.82},
+		{"kind":"مارموت","file":"marmot","role":"prey","pos":Vector3(0,0.0,30),"scale":0.7}
+	]
+	for data in wildlife:
+		var packed := load("res://assets/wildlife/%s.glb" % data.file) as PackedScene
+		if packed == null:
+			push_warning("Wildlife model not imported: " + String(data.file))
+			continue
+		var actor := Node3D.new()
+		actor.name = "Wild_" + String(data.file)
+		actor.position = data.pos
+		actor.scale = Vector3.ONE * float(data.scale)
+		actor.set_meta("base_y", data.pos.y)
+		actor.set_meta("base_rot", 0.0)
+		actor.set_meta("wander_center", data.pos)
+		actor.set_meta("wild_role", data.role)
+		actor.set_meta("wild_species", data.kind)
+		actor.set_meta("wild_health", 100.0)
+		add_child(actor)
+		var model := packed.instantiate() as Node3D
+		if model == null:
+			actor.queue_free()
+			continue
+		actor.add_child(model)
+		animated_roots.append(actor)
+		wander_targets.append(data.pos + Vector3(3.0,0,2.0))
+		wander_speeds.append(1.0 if data.role == "predator" else 0.82)
+		var player := _find_animation_player(model)
+		animal_animation_players.append(player)
+		animal_animation_names.append("")
+		if player != null: _set_animal_animation(animated_roots.size() - 1, "idle")
+
+func _nearest_wild_target(actor: Node3D, wanted_role: String) -> Node3D:
+	var nearest: Node3D = null
+	var best_distance := 18.0 if wanted_role == "prey" else 12.0
+	for candidate in animated_roots:
+		if candidate == actor or not is_instance_valid(candidate): continue
+		if bool(candidate.get_meta("wild_dead", false)): continue
+		if String(candidate.get_meta("wild_role", "")) != wanted_role: continue
+		var distance := actor.global_position.distance_to(candidate.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			nearest = candidate
+	return nearest
 
 func sync_livestock(counts: Dictionary) -> void:
 	var kinds := ["گاو","گوسفند","خوک","مرغ","اسب"]
@@ -295,7 +371,8 @@ func _set_animal_animation(index: int, state: String) -> void:
 		"call": ["call", "sing"],
 		"run": ["run", "gallop", "trot"],
 		"jump": ["jump", "hop"],
-		"death": ["death", "die"],
+		"death": ["death", "dead", "die"],
+		"attack": ["attack", "bite", "charge"],
 		"eat": ["eat", "graze", "feed"],
 		"lie": ["lie", "sleep", "rest"]
 	}

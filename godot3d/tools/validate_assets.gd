@@ -31,6 +31,14 @@ func _run() -> void:
 		"res://assets/farm_animals/Sheep.fbx",
 		"res://assets/birds/chicken.glb",
 		"res://assets/birds/hooded_crow.glb",
+		"res://assets/wildlife/fox.glb",
+		"res://assets/wildlife/dingo.glb",
+		"res://assets/wildlife/lion.glb",
+		"res://assets/wildlife/wild_boar.glb",
+		"res://assets/wildlife/hare.glb",
+		"res://assets/wildlife/deer.glb",
+		"res://assets/wildlife/tiger.glb",
+		"res://assets/wildlife/marmot.glb",
 		"res://assets/adventurers/addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb",
 		"res://assets/adventurers/addons/kaykit_character_pack_adventures/Characters/gltf/Barbarian.glb",
 		"res://assets/adventurers/addons/kaykit_character_pack_adventures/Characters/gltf/Rogue.glb",
@@ -51,6 +59,13 @@ func _run() -> void:
 			_check(player != null, "animation player: " + path)
 			if player != null:
 				_check(player.get_animation_list().size() > 0, "animation clips: " + path)
+				if path.contains("/wildlife/"):
+					var names := PackedStringArray(player.get_animation_list())
+					var all_names := " ".join(names).to_lower()
+					_check(all_names.contains("idle"), "wildlife idle clip: " + path)
+					_check(all_names.contains("walk"), "wildlife walk clip: " + path)
+					_check(all_names.contains("attack"), "wildlife attack clip: " + path)
+					_check(all_names.contains("dead"), "wildlife death clip: " + path)
 				if path.contains("/birds/"):
 					var names := PackedStringArray(player.get_animation_list())
 					var all_names := " ".join(names).to_lower()
