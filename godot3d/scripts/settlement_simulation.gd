@@ -59,6 +59,22 @@ func build_ship() -> bool:
 	state_changed.emit()
 	return true
 
+func trade_wood_for_gold() -> bool:
+	if not _can_pay({"wood": 20}):
+		return false
+	_pay({"wood": 20})
+	resources["gold"] = int(resources.get("gold", 0)) + 5
+	state_changed.emit()
+	return true
+
+func trade_food_for_gold() -> bool:
+	if not _can_pay({"food": 20}):
+		return false
+	_pay({"food": 20})
+	resources["gold"] = int(resources.get("gold", 0)) + 5
+	state_changed.emit()
+	return true
+
 func board_passenger() -> bool:
 	if ships <= 0 or passengers >= ships * ship_capacity:
 		return false
@@ -85,7 +101,7 @@ func _pay(cost: Dictionary) -> void:
 
 func save_game() -> bool:
 	var payload := {
-		"version": 1,
+		"version": 2,
 		"resources": resources,
 		"farms": farms,
 		"sheep": sheep,

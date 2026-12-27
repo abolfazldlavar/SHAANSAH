@@ -159,15 +159,21 @@ func _build_hud() -> void:
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 18)
-	panel.custom_minimum_size = Vector2(340, 92)
+	panel.custom_minimum_size = Vector2(350, 560)
 	layer.add_child(panel)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(320, 520)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 6)
-	panel.add_child(content)
+	scroll.add_child(content)
 	hud_label = Label.new()
 	hud_label.add_theme_font_size_override("font_size", 15)
 	content.add_child(hud_label)
 	_add_action_button(content, "جمع‌آوری چوب +۱۰", _on_gather_pressed)
+	_add_action_button(content, "فروش ۲۰ چوب ← ۵ طلا", _on_trade_wood_pressed)
+	_add_action_button(content, "فروش ۲۰ غذا ← ۵ طلا", _on_trade_food_pressed)
 	_add_action_button(content, "احداث مزرعه", _on_farm_pressed)
 	_add_action_button(content, "خرید گوسفند", _on_sheep_pressed)
 	_add_action_button(content, "ساخت کشتی", _on_ship_pressed)
@@ -201,6 +207,14 @@ func _refresh_hud() -> void:
 
 func _on_gather_pressed() -> void:
 	simulation.gather_wood(10)
+
+func _on_trade_wood_pressed() -> void:
+	if not simulation.trade_wood_for_gold():
+		hud_label.text += "\nبرای معامله ۲۰ چوب لازم است."
+
+func _on_trade_food_pressed() -> void:
+	if not simulation.trade_food_for_gold():
+		hud_label.text += "\nبرای معامله ۲۰ غذا لازم است."
 
 func _on_farm_pressed() -> void:
 	if not simulation.build_farm():
