@@ -15,6 +15,7 @@ var last_pointer := Vector2.ZERO
 var hud_label: Label
 var simulation
 var unit_nodes: Array[Node3D] = []
+var animals_nodes: Array[Node3D] = []
 var unit_legs: Array[Array] = []
 var unit_targets: Array[Vector3] = []
 var unit_speeds: Array[float] = []
@@ -532,21 +533,60 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 		"تنظیمات":
 			_toggle_settings_panel()
 			message += "پنل تنظیمات باز شد."
-		"شهروند", "دهقان", "چوب‌بُر", "سنگ‌بُر", "کشاورز", "نانوا", "آهنگر", "تاجر", "کشیش", "نیزه‌دار", "کماندار", "کماندار پولادی", "شمشیرزن", "گرزدار", "نیزه‌دار عرب", "کماندار عرب", "سواره‌نظام", "شوالیه", "مهندس محاصره", "آتش‌انداز", "فرمانده", "ملوان":
-			var soldier := active_catalog == "ارتش"
-			var unit := _make_humanoid(camera_pivot + Vector3(3.0 + float(unit_nodes.size()%4)*1.5, 0.08, 3.0 + float(unit_nodes.size()/4)*1.5), soldier)
-			unit_nodes.append(unit)
-			unit_targets.append(_next_unit_waypoint(unit_nodes.size()-1))
-			unit_speeds.append(0.65 if soldier else 0.48)
-			unit_legs.append(_make_limb_animation_rig(unit))
-			unit_animation_players.append(null)
-			message += "نمونهٔ نمایشی به نقشه افزوده شد؛ شغل و رفتار تخصصی هنوز پیاده‌سازی نشده."
+		"شهروند", "دهقان", "چوب‌بُر", "سنگ‌بُر", "کشاورز", "نانوا", "آهنگر", "تاجر", "کشیش", "ملوان":
+			if simulation.hire_worker(item_name):
+				_spawn_hired_unit(item_name, false)
+				message += "استخدام شد و جمعیت افزایش یافت."
+			else:
+				message += "غذا یا ظرفیت/شرایط استخدام کافی نیست."
+		"نیزه‌دار", "کماندار", "کماندار پولادی", "شمشیرزن", "گرزدار", "نیزه‌دار عرب", "کماندار عرب", "سواره‌نظام", "شوالیه", "مهندس محاصره", "آتش‌انداز", "فرمانده":
+			if simulation.recruit_unit(item_name):
+				_spawn_hired_unit(item_name, true)
+				message += "نیرو جذب شد و هزینه از خزانه پرداخت شد."
+			else:
+				message += "پادگان یا منابع کافی برای جذب این نیرو وجود ندارد."
+		"گوسفند", "گاو", "خوک", "اسب", "مرغ":
+			if simulation.buy_animal(item_name):
+				_spawn_catalog_animal(item_name)
+				message += "به دامداری اضافه شد."
+			else:
+				message += "طلا یا غذا کافی نیست."
 		"نمای کلی قلمرو":
 			message += "جمعیت: %d | مزرعه: %d | گوسفند: %d | گاو: %d | کشتی: %d" % [unit_nodes.size(), simulation.farms, simulation.sheep, simulation.cows, simulation.ships]
 		_:
 			message += "در فهرست شاهنشاه ثبت شد؛ عملکرد کامل این مورد هنوز باید توسعه یابد."
 	catalog_status.text = message
 	_refresh_hud()
+
+func _spawn_hired_unit(role: String, soldier: bool) -> void:
+	var index := unit_nodes.size()
+	var pos := camera_pivot + Vector3(4.0 + float(index % 5) * 1.5, 0.08, 4.0 + float(index / 5) * 1.5)
+	var unit := _make_humanoid(pos, soldier)
+	unit_nodes.append(unit)
+	unit_targets.append(_next_unit_waypoint(index))
+	unit_speeds.append(0.72 if soldier else 0.5)
+	unit_legs.append(_make_limb_animation_rig(unit))
+	unit_animation_players.append(null)
+	unit.name = role
+
+func _spawn_catalog_animal(kind: String) -> void:
+	var root := Node3D.new()
+	root.name = kind
+	root.position = camera_pivot + Vector3(-5.0 - float(animals_nodes.size() % 4) * 1.4, 0.0, 4.0 + float(animals_nodes.size() / 4) * 1.4)
+	add_child(root)
+	var body_color := Color(0.88,0.84,0.72)
+	if kind == "گاو": body_color = Color(0.68,0.65,0.58)
+	elif kind == "خوک": body_color = Color(0.82,0.49,0.48)
+	elif kind == "اسب": body_color = Color(0.42,0.25,0.14)
+	elif kind == "مرغ": body_color = Color(0.92,0.88,0.72)
+	var body_size := Vector3(1.35,0.85,0.65)
+	if kind == "مرغ": body_size = Vector3(0.5,0.48,0.42)
+	_box(root,body_size,Vector3(0,0.65,0),body_color)
+	_box(root,Vector3(0.48,0.55,0.5),Vector3(0.55,1.05,0),body_color)
+	for x in [-0.38,0.38]:
+		for z in [-0.2,0.2]:
+			_box(root,Vector3(0.13,0.48,0.13),Vector3(x,0.24,z),Color(0.25,0.21,0.17))
+	animals_nodes.append(root)
 
 func _build_settings_panel() -> void:
 	settings_panel = PanelContainer.new()
@@ -588,15 +628,31 @@ func _select_building(item: String) -> void:
 	selected_building = item
 
 func _place_selected_building() -> void:
+	if not simulation.build_structure(selected_building):
+		catalog_status.text = "ساخت انجام نشد: منابع کافی نیست یا این ساختمان هنوز در سیستم ساخت تعریف نشده."
+		return
 	build_count += 1
-	var pos := camera_pivot + Vector3(5.0 + float(build_count%3)*3.5, 0, 5.0 + float(build_count/3)*3.5)
-	var colors := {"خانه":Color(0.73,0.53,0.34),"مزرعه":Color(0.35,0.58,0.25),"بازار":Color(0.76,0.65,0.42),"آسیاب":Color(0.68,0.57,0.40),"پادگان":Color(0.42,0.45,0.49),"کارگاه آهنگری":Color(0.38,0.39,0.42),"برج نگهبانی":Color(0.60,0.58,0.53)}
-	var root := Node3D.new()
-	root.position = pos
-	add_child(root)
-	_box(root, Vector3(4.0,2.8,4.0), Vector3(0,1.4,0), colors.get(selected_building,Color.SANDY_BROWN))
-	_box(root, Vector3(4.6,0.45,4.6), Vector3(0,2.95,0), Color(0.35,0.19,0.12))
+	var pos := camera_pivot + Vector3(5.0 + float(build_count%3)*5.0, 0, 5.0 + float(build_count/3)*5.0)
+	var asset_paths := {
+		"خانه":KAYKIT+"buildings/green/building_home_A_green.gltf",
+		"بازار":KAYKIT+"buildings/green/building_market_green.gltf",
+		"آسیاب":KAYKIT+"buildings/green/building_windmill_green.gltf",
+		"پادگان":KAYKIT+"buildings/green/building_barracks_green.gltf",
+		"کارگاه آهنگری":KAYKIT+"buildings/green/building_blacksmith_green.gltf"
+	}
+	var placed: Node3D
+	if asset_paths.has(selected_building):
+		placed = _add_asset(asset_paths[selected_building],pos,1.8)
+	if placed == null:
+		var colors := {"مزرعه":Color(0.35,0.58,0.25),"برج نگهبانی":Color(0.60,0.58,0.53),"کلبه چوب‌بُر":Color(0.48,0.34,0.21)}
+		var root := Node3D.new()
+		root.position = pos
+		add_child(root)
+		_box(root,Vector3(4.0,2.8,4.0),Vector3(0,1.4,0),colors.get(selected_building,Color(0.62,0.49,0.34)))
+		_box(root,Vector3(4.6,0.45,4.6),Vector3(0,2.95,0),Color(0.35,0.19,0.12))
+	catalog_status.text = selected_building + " ساخته شد و منابع کسر شد."
 	catalog_panel.visible = false
+	_refresh_hud()
 
 func _set_zoom(value: float) -> void:
 	camera_distance = clampf(value, CAMERA_MIN_ZOOM, CAMERA_MAX_ZOOM)
@@ -637,7 +693,7 @@ func _center_camera() -> void:
 func _refresh_hud() -> void:
 	if hud_label == null or simulation == null: return
 	var r: Dictionary = simulation.resources
-	hud_label.text = "چوب %d  غذا %d  سنگ %d  طلا %d\nجمعیت %d  مزرعه %d  کشتی %d" % [int(r.get("wood",0)),int(r.get("food",0)),int(r.get("stone",0)),int(r.get("gold",0)),unit_nodes.size(),simulation.farms,simulation.ships]
+	hud_label.text = "چوب %d  غذا %d  سنگ %d  طلا %d\nجمعیت %d  محبوبیت %d  روز %d" % [int(r.get("wood",0)),int(r.get("food",0)),int(r.get("stone",0)),int(r.get("gold",0)),simulation.population,simulation.popularity,simulation.game_day]
 
 func _on_save_pressed() -> void:
 	if simulation.save_game(): hud_label.text += "\nذخیره شد."
