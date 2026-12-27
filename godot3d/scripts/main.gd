@@ -14,6 +14,11 @@ var camera_pivot := Vector3.ZERO
 var camera_distance := 34.0
 var dragging := false
 var last_pointer := Vector2.ZERO
+# Touch points are tracked by finger index so Android pinch gestures do not
+# depend on the optional built-in pan/scale gesture recognizer.
+var touch_points: Dictionary = {}
+var last_pinch_distance := 0.0
+var last_pinch_center := Vector2.ZERO
 var hud_label: Label
 var simulation
 var farm_system: Node
@@ -1229,7 +1234,7 @@ func _sync_livestock_visuals() -> void:
 func _build_settings_panel() -> void:
 	settings_panel = PanelContainer.new()
 	settings_panel.position = Vector2(12, 116)
-	settings_panel.custom_minimum_size = Vector2(280, 220)
+	settings_panel.custom_minimum_size = Vector2(280, 150)
 	settings_panel.add_theme_stylebox_override("panel", _ui_panel_style())
 	main_layer.add_child(settings_panel)
 	var v := VBoxContainer.new()
@@ -1239,15 +1244,13 @@ func _build_settings_panel() -> void:
 	heading.add_theme_color_override("font_color", Color(0.96, 0.79, 0.40))
 	heading.add_theme_font_size_override("font_size", 18)
 	v.add_child(heading)
-	var zoom_label := Label.new()
-	zoom_label.text = "میزان زوم دوربین"
-	v.add_child(zoom_label)
-	var zoom := HSlider.new()
-	zoom.min_value = CAMERA_MIN_ZOOM
-	zoom.max_value = CAMERA_MAX_ZOOM
-	zoom.value = camera_distance
-	zoom.value_changed.connect(_set_zoom)
-	v.add_child(zoom)
+	var zoom_hint := Label.new()
+	zoom_hint.text = "زوم و بازگشت: دو انگشت را روی صفحه باز یا جمع کن."
+	zoom_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(zoom_hint)
+	var pan_hint := Label.new()
+	pan_hint.text = "حرکت نقشه: با یک انگشت صفحه را بکش."
+	v.add_child(pan_hint)
 	var close := Button.new()
 	close.text = "بستن"
 	_style_button(close)
@@ -1942,31 +1945,71 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed and placement_mode:
 			_try_place_building_at(event.position)
 			return
-		if event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
-			dragging=false
-		elif event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
-			dragging=true
-			last_pointer=event.position
-		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_UP:
-			_set_zoom(camera_distance-3.0)
-		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
-			_set_zoom(camera_distance+3.0)
+		if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			dragging = false
+		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			dragging = true
+			last_pointer = event.position
+		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_set_zoom(camera_distance - 3.0)
+		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_set_zoom(camera_distance + 3.0)
 	elif event is InputEventMouseMotion:
 		if placement_mode:
 			_update_placement_preview(event.position)
 		elif dragging:
 			_pan_camera(event.position)
 	elif event is InputEventScreenTouch:
-		if event.pressed and placement_mode:
-			_try_place_building_at(event.position)
-			return
-		dragging=event.pressed
-		last_pointer=event.position
-	elif event is InputEventScreenDrag:
-		if placement_mode:
-			_update_placement_preview(event.position)
+		if event.pressed and not event.canceled:
+			touch_points[event.index] = event.position
+			if placement_mode and touch_points.size() == 1:
+				_try_place_building_at(event.position)
+				return
+			if touch_points.size() == 1:
+				dragging = true
+				last_pointer = event.position
+				last_pinch_distance = 0.0
+			elif touch_points.size() == 2:
+				var touch_keys: Array = touch_points.keys()
+				var first_pos: Vector2 = touch_points[int(touch_keys[0])]
+				var second_pos: Vector2 = touch_points[int(touch_keys[1])]
+				last_pinch_distance = first_pos.distance_to(second_pos)
+				last_pinch_center = (first_pos + second_pos) * 0.5
 		else:
-			_pan_camera(event.position)
+			touch_points.erase(event.index)
+			last_pinch_distance = 0.0
+			if touch_points.size() == 1:
+				var remaining_key: int = int(touch_points.keys()[0])
+				last_pointer = touch_points[remaining_key]
+				dragging = true
+			else:
+				dragging = false
+	elif event is InputEventScreenDrag:
+		if not touch_points.has(event.index):
+			return
+		var previous_position: Vector2 = touch_points[event.index]
+		touch_points[event.index] = event.position
+		if placement_mode:
+			if touch_points.size() == 1:
+				_update_placement_preview(event.position)
+			return
+		if touch_points.size() == 1:
+			last_pointer = event.position
+			_pan_camera_by_delta(event.position - previous_position)
+		elif touch_points.size() == 2:
+			var touch_keys: Array = touch_points.keys()
+			var first_pos: Vector2 = touch_points[int(touch_keys[0])]
+			var second_pos: Vector2 = touch_points[int(touch_keys[1])]
+			var current_distance: float = first_pos.distance_to(second_pos)
+			var current_center: Vector2 = (first_pos + second_pos) * 0.5
+			if last_pinch_distance > 1.0 and current_distance > 1.0:
+				# Spreading fingers zooms in; bringing them together zooms out.
+				var zoom_factor: float = clampf(last_pinch_distance / current_distance, 0.90, 1.10)
+				camera_distance = clampf(camera_distance * zoom_factor, CAMERA_MIN_ZOOM, CAMERA_MAX_ZOOM)
+				_pan_camera_by_delta(current_center - last_pinch_center)
+				_update_camera()
+			last_pinch_distance = current_distance
+			last_pinch_center = current_center
 
 func _update_placement_preview(screen_position: Vector2) -> void:
 	if placement_preview == null:
@@ -1982,11 +2025,14 @@ func _update_placement_preview(screen_position: Vector2) -> void:
 
 
 func _pan_camera(pointer: Vector2) -> void:
-	var delta := pointer-last_pointer
-	last_pointer=pointer
-	var scale_value := camera_distance*0.0025
-	camera_pivot.x -= delta.x*scale_value
-	camera_pivot.z -= delta.y*scale_value
-	camera_pivot.x=clampf(camera_pivot.x,-80,80)
-	camera_pivot.z=clampf(camera_pivot.z,-80,80)
+	var delta := pointer - last_pointer
+	last_pointer = pointer
+	_pan_camera_by_delta(delta)
+
+func _pan_camera_by_delta(delta: Vector2) -> void:
+	var scale_value := camera_distance * 0.0025
+	camera_pivot.x -= delta.x * scale_value
+	camera_pivot.z -= delta.y * scale_value
+	camera_pivot.x = clampf(camera_pivot.x, -80.0, 80.0)
+	camera_pivot.z = clampf(camera_pivot.z, -80.0, 80.0)
 	_update_camera()
