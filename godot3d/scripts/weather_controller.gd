@@ -68,7 +68,7 @@ func _build_particles() -> void:
 	particles.process_material = process
 	var drop := BoxMesh.new()
 	drop.size = Vector3(0.035,0.42,0.035)
-	particles.mesh = drop
+	particles.draw_pass_1 = drop
 	add_child(particles)
 
 func _apply_weather(kind: String) -> void:
@@ -93,7 +93,7 @@ func _apply_weather(kind: String) -> void:
 			process.color = Color(0.55,0.72,0.88,0.75)
 			var rain_mesh := BoxMesh.new()
 			rain_mesh.size = Vector3(0.025,0.55,0.025)
-			particles.mesh = rain_mesh
+			particles.draw_pass_1 = rain_mesh
 		"fog":
 			label = "مه غلیظ"
 			particles.emitting = false
@@ -109,7 +109,7 @@ func _apply_weather(kind: String) -> void:
 			var snow_mesh := SphereMesh.new()
 			snow_mesh.radius = 0.08
 			snow_mesh.height = 0.16
-			particles.mesh = snow_mesh
+			particles.draw_pass_1 = snow_mesh
 		"ash":
 			label = "بارش خاکستر آتشفشانی"
 			process.gravity = Vector3(0.0,-1.4,0.0)
@@ -122,7 +122,7 @@ func _apply_weather(kind: String) -> void:
 			var ash_mesh := SphereMesh.new()
 			ash_mesh.radius = 0.07
 			ash_mesh.height = 0.14
-			particles.mesh = ash_mesh
+			particles.draw_pass_1 = ash_mesh
 		_:
 			process.gravity = Vector3(0.0,-18.0,0.0)
 			process.spread = 4.0
