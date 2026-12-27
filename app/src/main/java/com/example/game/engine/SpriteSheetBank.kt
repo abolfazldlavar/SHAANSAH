@@ -536,6 +536,14 @@ class SpriteSheetBank {
                 px(c, p, 11, 8, 1, 10, outline)
                 px(c, p, 6, 12, 8, 1, 0xFF8C99AD.toInt())
             }
+            BuildingType.SHIPYARD -> {
+                // Coastal shipwright yard with timber slipway, gantry and moored hull.
+                px(c,p,2,18,28,12,0xFF6D5134.toInt()); px(c,p,4,15,24,4,woodDark)
+                px(c,p,7,9,17,7,stoneBase); px(c,p,9,6,13,4,woodMid)
+                px(c,p,12,2,2,14,woodDark); px(c,p,18,3,2,12,woodDark)
+                px(c,p,13,3,8,2,bannerColor); px(c,p,10,21,17,5,0xFF8A5732.toInt())
+                px(c,p,12,20,13,2,trimGold); px(c,p,16,16,2,7,0xFF4A2E1B.toInt())
+            }
             BuildingType.PALACE -> {
                 // Monumental 48x48 Imperial Palace!
                 if (era == HistoricalEra.ACHAEMENID) {
@@ -731,6 +739,15 @@ class SpriteSheetBank {
                 // Spear/banner
                 px(c, p, 3, 2, 1, 10, trimGold)
                 px(c, p, 1, 2, 3, 4, mainColor)
+            }
+            UnitType.TRANSPORT_SHIP -> {
+                // Broad wooden hull, raised prow, mast, cream sail and Persian pennant.
+                px(c,p,3,16,22,6,0xFF56351F.toInt()); px(c,p,5,21,18,2,0xFF2E2119.toInt())
+                px(c,p,5,13,18,4,0xFF9A6336.toInt()); px(c,p,8,14,12,2,0xFFC28B4F.toInt())
+                px(c,p,14,2,2,13,0xFF4A3020.toInt()); px(c,p,16,4,8,9,0xFFE8D9B7.toInt())
+                px(c,p,17,5,6,7,0xFFD8C39A.toInt()); px(c,p,14,1,2,3,trimGold)
+                px(c,p,16,3,7,2,mainColor); px(c,p,23,4,3,3,trimGold)
+                px(c,p,2,15,3,3,0xFF6B4428.toInt())
             }
             UnitType.WAR_ELEPHANT -> {
                 // Majestic War Elephant with ornate golden howdah!
