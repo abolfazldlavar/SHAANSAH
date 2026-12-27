@@ -1685,6 +1685,12 @@ func _play_unit_animation(player: AnimationPlayer, moving: bool, action: String 
 				if player.current_animation != animation_name:
 					player.play(animation_name)
 				return
+	if wanted == "work":
+		for animation_name in player.get_animation_list():
+			if String(animation_name).to_lower().contains("idle"):
+				if player.current_animation != animation_name:
+					player.play(animation_name)
+				return
 
 func _play_pixel_unit_animation(unit: Node3D, moving: bool, action: String = "") -> void:
 	if not unit.has_meta("pixel_sprite"):
