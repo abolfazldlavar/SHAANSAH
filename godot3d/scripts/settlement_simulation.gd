@@ -81,7 +81,7 @@ const ANIMAL_COSTS := {
 }
 var resources: Dictionary = {"wood":120,"food":80,"stone":60,"gold":35,"wheat":0,"flour":0,"bread":0,"wool":0,"milk":0,"eggs":0,"leather":0,"iron":0,"tools":0,"weapons":0,"armor":0}
 var building_placements: Array[Dictionary] = []
-var buildings: Dictionary = {"قلعه و دژ":1,"خانه":2,"مزرعه":1,"بازار":1,"پادگان":1}
+var buildings: Dictionary = {"قلعه و دژ":1,"خانه":2,"کلبه چوب‌بُر":1,"مزرعه":1,"بازار":1,"پادگان":1}
 var workers: Dictionary = {"دهقان":2,"چوب‌بُر":1,"کشاورز":1}
 var army: Dictionary = {"شوالیه":2}
 var animals: Dictionary = {"گوسفند":2,"گاو":1}
@@ -282,7 +282,7 @@ func build_structure(name: String) -> bool:
 	return true
 
 func hire_worker(role: String) -> bool:
-	if role not in ["شهروند","دهقان","چوب‌بُر","سنگ‌بُر","کشاورز","آسیابان","نانوا","آهنگر","تاجر","کشیش","ملوان"]:
+	if role not in ["شهروند","دهقان","چوب‌بُر","سنگ‌بُر","معدن‌کار","کشاورز","آسیابان","نانوا","آهنگر","تاجر","کشیش","ملوان"]:
 		return false
 	if population >= housing_capacity:
 		return false
@@ -486,11 +486,8 @@ func load_game() -> bool:
 	animals = parsed.get("animals",animals)
 	farms = int(parsed.get("farms",buildings.get("مزرعه",farms)))
 	_sync_legacy_animals()
-	sheep = int(parsed.get("sheep",sheep))
-	cows = int(parsed.get("cows",cows))
-	pigs = int(parsed.get("pigs",pigs))
-	horses = int(parsed.get("horses",horses))
-	chickens = int(parsed.get("chickens",chickens))
+	# The animal dictionary is the canonical roster; rebuild legacy counters from it.
+	_sync_legacy_animals()
 	ships = int(parsed.get("ships",ships))
 	passengers = clampi(int(parsed.get("passengers",passengers)),0,ships*ship_capacity)
 	population = maxi(0,int(parsed.get("population",population)))

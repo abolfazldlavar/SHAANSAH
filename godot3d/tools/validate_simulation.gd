@@ -21,6 +21,7 @@ func _run() -> void:
 	_check(sim.build_structure("کلبه چوب‌بُر"), "lumber hut construction")
 	_check(not sim.hire_worker("سنگ‌بُر"), "stonecutter requires a quarry")
 	_check(sim.build_structure("معدن سنگ"), "quarry construction")
+	_check(not sim.hire_worker("معدن‌کار"), "miner cannot be hired before iron mine")
 	_check(sim.hire_worker("سنگ‌بُر"), "stonecutter hiring after quarry")
 	_check(sim.hire_worker("چوب‌بُر"), "worker hiring")
 	_check(int(sim.workers.get("چوب‌بُر", 0)) == 2, "worker roster increments")
@@ -68,10 +69,11 @@ func _run() -> void:
 	sim.resources["stone"] = 100
 	_check(sim.build_structure("معدن آهن"), "iron mine construction")
 	_check(sim.hire_worker("معدن‌کار"), "iron miner hiring")
+	_check(sim.hire_worker("آهنگر"), "blacksmith hiring after iron mine")
 	sim.resources["iron"] = 10
 	sim.resources["wood"] = 20
-	sim.workers["آهنگر"] = 1
 	sim._produce_resources()
+	_check(int(sim.resources.iron) < 10, "miner and smith consume iron through production chain")
 	_check(int(sim.resources.tools) > 0 or int(sim.resources.weapons) > 0, "blacksmith crafting chain")
 	var raid_result: Dictionary = sim.resolve_raid(1)
 	_check(bool(raid_result.get("success",false)), "garrison repels weak raid")
