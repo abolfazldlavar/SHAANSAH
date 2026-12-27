@@ -28,6 +28,8 @@ func _run() -> void:
 	_check(int(sim.animals.get("خوک", 0)) == 1, "livestock roster increments")
 	_check(not sim.buy_animal("اژدها"), "unknown animal rejected")
 	_check(sim.trade_wood_for_gold(), "market wood trade")
+	sim.gather_wood(20)
+	_check(int(sim.resources.wood) >= 45, "wood reserve before shipyard")
 	_check(sim.build_structure("بندر و اسکله"), "harbor construction")
 	_check(sim.build_ship(), "ship requires and consumes resources with harbor")
 	_check(sim.board_passenger(), "passenger boarding")
