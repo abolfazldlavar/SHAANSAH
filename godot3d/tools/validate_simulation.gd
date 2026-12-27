@@ -19,6 +19,12 @@ func _run() -> void:
 	_check(int(sim.buildings.get("خانه", 0)) == 3, "house count increments")
 	_check(not sim.build_structure("قلعه و دژ"), "unaffordable keep is rejected")
 	_check(sim.build_structure("کلبه چوب‌بُر"), "lumber hut construction")
+	_check(not sim.hire_worker("سنگ‌بُر"), "stonecutter requires a quarry")
+	_check(sim.build_structure("معدن سنگ"), "quarry construction")
+	_check(sim.hire_worker("سنگ‌بُر"), "stonecutter hiring after quarry")
+	_check(not sim.hire_worker("سنگ‌بُر"), "stonecutter requires a quarry")
+	_check(sim.build_structure("معدن سنگ"), "quarry construction")
+	_check(sim.hire_worker("سنگ‌بُر"), "stonecutter hiring after quarry")
 	_check(sim.hire_worker("چوب‌بُر"), "worker hiring")
 	_check(int(sim.workers.get("چوب‌بُر", 0)) == 2, "worker roster increments")
 	_check(sim.build_structure("میدان تیراندازی"), "archery range construction")
@@ -53,7 +59,35 @@ func _run() -> void:
 	_check(sim.building_placements.size() == 1, "placed buildings restored")
 	_check(sim.trade_route_active, "trade route state restored")
 	_check(int(sim.worker_priority.get("چوب‌بُر",0)) == 3, "worker priority restored")
+	_check(sim.storage_capacity("wood") == 250, "base warehouse capacity")
+	sim.resources["wood"] = 999
+	sim._clamp_resources_to_storage()
+	_check(int(sim.resources.wood) == 250, "resources clamp to base storage")
+	_check(sim.build_structure("انبار"), "warehouse construction")
+	_check(sim.storage_capacity("wood") == 470, "warehouse increases storage")
+	sim.resources["wood"] = 999
+	sim._clamp_resources_to_storage()
+	_check(int(sim.resources.wood) == 470, "warehouse storage limit enforced")
 	sim.queue_free()
+
+	var needs = SettlementSimulation.new()
+	root.add_child(needs)
+	needs.resources["food"] = 0
+	needs._advance_day()
+	needs._advance_day()
+	_check(needs.population == 6, "starvation warning period")
+	needs._advance_day()
+	_check(needs.population == 5, "population loss after prolonged starvation")
+	needs.popularity = 80
+	needs.resources["food"] = 100
+	needs._advance_day()
+	needs._advance_day()
+	needs._advance_day()
+	_check(needs.population == 6, "population grows after sustained prosperity")
+	_check(needs.storage_capacity("food") == 180, "base food storage capacity")
+	_check(needs.build_structure("انبار غذا"), "granary construction")
+	_check(needs.storage_capacity("food") == 400, "granary increases food storage")
+	needs.queue_free()
 	if failed:
 		push_error("Settlement simulation validation failed.")
 		quit(1)
