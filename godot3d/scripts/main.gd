@@ -1689,6 +1689,10 @@ func _play_pixel_unit_animation(unit: Node3D, moving: bool, action: String = "")
 	var action_key := action.to_lower()
 	if action_key.is_empty():
 		action_key = "walk" if moving else "idle"
+	if action_key == "run":
+		action_key = "walk"
+	elif action_key == "dead":
+		action_key = "death"
 	var direction_index := 0
 	if camera != null:
 		var relative_angle := wrapf(unit.rotation.y - camera.rotation.y, -PI, PI)
@@ -1916,6 +1920,12 @@ func _spawn_wildlife() -> void:
 		if animal == null:
 			push_warning("Wildlife asset could not be loaded: " + str(data.file))
 			continue
+		var pixel_animal: AnimatedSprite3D = PixelSpriteLibrary.create_animated_sprite(str(data.file).get_basename(), "walk")
+		if pixel_animal != null:
+			animal.add_child(pixel_animal)
+			pixel_animal.position = Vector3(0.0, 0.65, 0.0)
+			animal.set_meta("pixel_sprite", pixel_animal)
+			_set_model_meshes_visible(animal, false)
 		animal.name = str(data.name)
 		animal.set_meta("hunt_species", str(data.species))
 		animal.set_meta("huntable", not bool(data.predator))
@@ -2067,6 +2077,8 @@ func _apply_wildlife_herd_motion(animal: Node3D, target: Vector3) -> Vector3:
 	return target + cohesion + separation * 0.75
 
 func _play_wildlife_animation(animal: Node3D, action: String) -> void:
+	if animal.has_meta("pixel_sprite"):
+		_play_pixel_unit_animation(animal, action in ["walk", "run"], action)
 	var player := animal.get_meta("animation_player") as AnimationPlayer
 	if player == null:
 		return
