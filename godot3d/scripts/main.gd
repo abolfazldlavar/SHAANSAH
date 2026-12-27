@@ -117,9 +117,10 @@ func _process(delta: float) -> void:
 			unit_legs[i][2].rotation.x = -sin(phase) * 0.32
 			unit_legs[i][3].rotation.x = sin(phase) * 0.32
 		unit.position.y = 0.08 + (absf(sin(phase * 2.0)) * 0.045 if moving else 0.0)
+		var performing_task := bool(unit.get_meta("routine_waiting", false)) and not bool(unit.get_meta("is_soldier", false))
 		if i < unit_animation_players.size() and unit_animation_players[i] != null:
-			_play_unit_animation(unit_animation_players[i], moving)
-		_play_pixel_unit_animation(unit, moving)
+			_play_unit_animation(unit_animation_players[i], moving, "work" if performing_task else "")
+		_play_pixel_unit_animation(unit, moving, "idle" if performing_task else "")
 		if unit.has_meta("mount_animation_player"):
 			_play_mount_animation(unit.get_meta("mount_animation_player"), moving)
 	_process_wildlife_respawns()
@@ -1671,6 +1672,8 @@ func _play_unit_animation(player: AnimationPlayer, moving: bool, action: String 
 		aliases = ["hit", "block_hit"]
 	elif wanted == "death":
 		aliases = ["death"]
+	elif wanted == "work":
+		aliases = ["work", "chop", "harvest", "mine", "craft", "build"]
 	for alias in aliases:
 		for animation_name in player.get_animation_list():
 			if String(animation_name).to_lower().contains(alias):
