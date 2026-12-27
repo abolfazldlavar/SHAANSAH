@@ -74,6 +74,8 @@ def collect_assets(root):
         add(os.path.join(building_dir, name), "buildings", 8)
     buildings = sorted(glob.glob(os.path.join(building_dir, "*.gltf")))
     for path in buildings:
+        if any(item["path"] == path for item in assets):
+            continue
         if sum(1 for item in assets if item["group"] == "buildings") >= 24:
             break
         add(path, "buildings", 8)
@@ -84,6 +86,8 @@ def collect_assets(root):
         add(os.path.join(nature_dir, name), "nature", 8)
     nature = sorted(glob.glob(os.path.join(nature_dir, "*.gltf")))
     for path in nature:
+        if any(item["path"] == path for item in assets):
+            continue
         if sum(1 for item in assets if item["group"] == "nature") >= 16:
             break
         add(path, "nature", 8)
