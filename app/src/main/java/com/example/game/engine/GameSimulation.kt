@@ -1214,9 +1214,19 @@ class GameSimulation(
 
     private fun updateAnimals(dt: Float) {
         for (i in world.animals.indices) {
-            val a = world.animals[i]
+            var a = world.animals[i]
+            // Wildlife reacts to nearby people instead of wandering through the settlement.
+            val nearbyThreat = world.units.filter { it.faction == Faction.PLAYER }
+                .minByOrNull { hypot(it.x - a.x, it.y - a.y) }
+            if (nearbyThreat != null && a.kind != 3 && hypot(nearbyThreat.x - a.x, nearbyThreat.y - a.y) < 4.2f) {
+                val awayX = a.x - nearbyThreat.x
+                val awayY = a.y - nearbyThreat.y
+                val length = hypot(awayX, awayY).coerceAtLeast(0.1f)
+                a = a.copy(targetX = (a.x + awayX / length * 7f).coerceIn(3f, world.width - 3f),
+                    targetY = (a.y + awayY / length * 7f).coerceIn(3f, world.height - 3f), waitTimer = 0f)
+            }
             if (a.waitTimer > 0f) {
-                world.animals[i] = a.copy(waitTimer = a.waitTimer - dt)
+                world.animals[i] = a.copy(waitTimer = (a.waitTimer - dt).coerceAtLeast(0f))
                 continue
             }
             val dx = a.targetX - a.x
@@ -1231,12 +1241,12 @@ class GameSimulation(
                     waitTimer = 1.5f + rng.nextFloat() * 3f
                 )
             } else {
-                val step = 0.8f * dt
+                val animalSpeed = when (a.kind) { 3 -> 1.15f; 5 -> 0.52f; 2 -> 0.95f; else -> 0.78f }\n                val step = animalSpeed * dt
                 world.animals[i] = a.copy(
                     x = a.x + (dx / d) * step,
                     y = a.y + (dy / d) * step,
                     facingLeft = dx < 0,
-                    animPhase = a.animPhase + dt * 4f
+                    animPhase = a.animPhase + dt * (if (a.kind == 3 || a.kind == 2) 6.2f else 3.8f)
                 )
             }
         }
