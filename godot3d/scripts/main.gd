@@ -9,8 +9,10 @@ const SettlementSimulation = preload("res://scripts/settlement_simulation.gd")
 const FarmAndHarbor = preload("res://scripts/farm_and_harbor.gd")
 const KingdomSystems = preload("res://scripts/kingdom_systems.gd")
 const PixelSpriteLibrary = preload("res://scripts/pixel_sprite_library.gd")
+const WorldGenerator = preload("res://scripts/world_generator.gd")
 
 var camera: Camera3D
+var world_generator: Node3D
 var camera_pivot := Vector3.ZERO
 var camera_distance := 34.0
 var dragging := false
@@ -230,13 +232,11 @@ void fragment() {
 	return material
 
 func _build_world() -> void:
-	# Expanded 180x180 island and broad surrounding water.
-	var terrain := _box(self, Vector3(180, 1.0, 180), Vector3(0, -0.55, 0), Color(0.25, 0.43, 0.24))
-	terrain.material_override = _terrain_material()
-	var water := _box(self, Vector3(260, 0.35, 260), Vector3(0, -1.2, 0), Color(0.13, 0.39, 0.59))
+	world_generator = WorldGenerator.new()
+	world_generator.name = "OpenWorldContinent"
+	add_child(world_generator)
 	var water_material := _mat(Color(0.08, 0.30, 0.48, 0.94))
 	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water.material_override = water_material
 	var castle := _add_asset(KAYKIT + "buildings/green/building_castle_green.gltf", Vector3.ZERO, 2.2)
 	placed_building_positions.append(Vector3.ZERO)
 	if castle == null:
@@ -247,9 +247,6 @@ func _build_world() -> void:
 		placed_building_positions.append(positions[i])
 		if _add_asset(KAYKIT + "buildings/green/" + paths[i], positions[i], 1.8) == null:
 			_box(self, Vector3(3.5,2.5,3.5), positions[i] + Vector3(0,1.25,0), Color(0.7,0.54,0.35))
-	_build_river()
-	_build_forest()
-	_build_perimeter_landscape()
 	_build_paths_and_props()
 
 func _build_river() -> void:
@@ -1618,6 +1615,8 @@ func _spawn_demo_units() -> void:
 	]
 	for i in range(demo_roles.size()):
 		var pos := Vector3(-15.0 + float(i % 5) * 3.0, 0.08, 7.0 + float(i / 5) * 3.0)
+		if world_generator != null and world_generator.has_method("get_height_at"):
+			pos.y = float(world_generator.call("get_height_at", pos.x, pos.z)) + 0.08
 		var is_soldier := i < 7
 		var role := str(demo_roles[i])
 		var unit: Node3D
@@ -1930,7 +1929,10 @@ func _spawn_wildlife() -> void:
 		{"file":"tiger.glb","name":"ببر","species":"","position":Vector3(57,0.1,43),"scale":1.35,"predator":true}
 	]
 	for data in wildlife:
-		var animal := _add_asset("res://assets/wildlife/" + str(data.file), data.position, float(data.scale) * 0.46)
+		var wildlife_position: Vector3 = data.position
+		if world_generator != null and world_generator.has_method("get_height_at"):
+			wildlife_position.y = float(world_generator.call("get_height_at", wildlife_position.x, wildlife_position.z)) + 0.08
+		var animal := _add_asset("res://assets/wildlife/" + str(data.file), wildlife_position, float(data.scale) * 0.46)
 		if animal == null:
 			push_warning("Wildlife asset could not be loaded: " + str(data.file))
 			continue

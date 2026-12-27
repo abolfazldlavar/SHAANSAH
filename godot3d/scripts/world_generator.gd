@@ -1,0 +1,422 @@
+extends Node3D
+## Deterministic, gameplay-aware island continent for SHAANSAH.
+## Heightfield, biome masks, collision, river, waterfall, volcano, caves and POIs
+## are generated from one seed so visuals and world queries stay consistent.
+
+const WORLD_SEED := 14052026
+const GRID_CELLS := 128
+const WORLD_SIZE := 224.0
+const HALF_SIZE := WORLD_SIZE * 0.5
+const SEA_LEVEL := -1.25
+
+var _noise := FastNoiseLite.new()
+var _heights := PackedFloat32Array()
+var _river_points: Array[Vector2] = [
+	Vector2(-96.0, -42.0), Vector2(-72.0, -34.0), Vector2(-48.0, -21.0),
+	Vector2(-22.0, -7.0), Vector2(4.0, 9.0), Vector2(29.0, 24.0),
+	Vector2(54.0, 40.0), Vector2(82.0, 55.0)
+]
+var points_of_interest: Array[Dictionary] = []
+var biome_counts: Dictionary = {}
+
+func _ready() -> void:
+	_noise.seed = WORLD_SEED
+	_noise.frequency = 0.026
+	_noise.fractal_octaves = 5
+	_noise.fractal_lacunarity = 2.0
+	_noise.fractal_gain = 0.48
+	_build_heightfield()
+	_build_ocean()
+	_build_river()
+	_build_mountain_landmarks()
+	_build_forest_belts()
+	_build_rock_fields()
+	_build_points_of_interest()
+
+func get_height_at(x: float, z: float) -> float:
+	if _heights.is_empty():
+		return _height_formula(x, z)
+	var gx := clampi(roundi((x + HALF_SIZE) / WORLD_SIZE * GRID_CELLS), 0, GRID_CELLS)
+	var gz := clampi(roundi((z + HALF_SIZE) / WORLD_SIZE * GRID_CELLS), 0, GRID_CELLS)
+	return _heights[gz * (GRID_CELLS + 1) + gx]
+
+func get_biome_at(x: float, z: float) -> String:
+	var h := get_height_at(x, z)
+	var radius := Vector2(x, z).length()
+	if radius > 98.0:
+		return "ساحل"
+	if Vector2(x - 68.0, z + 62.0).length() < 25.0:
+		return "آتشفشانی"
+	if h > 15.0:
+		return "قله‌های برفی"
+	if h > 8.0:
+		return "کوهستان"
+	if x < -28.0 and z < 22.0:
+		return "جنگل کهن"
+	if x > 44.0 and z > 18.0:
+		return "باتلاق"
+	if z > 60.0:
+		return "دشت مرتفع"
+	return "چمنزار"
+
+func get_region_at(x: float, z: float) -> String:
+	var biome := get_biome_at(x, z)
+	match biome:
+		"آتشفشانی": return "قلب آتش"
+		"قله‌های برفی", "کوهستان": return "تاج یخ"
+		"جنگل کهن": return "جنگل‌های شاهی"
+		"باتلاق": return "مرداب خاموش"
+		"دشت مرتفع": return "دشت‌های دوردست"
+		"ساحل": return "سواحل جنوبی"
+		_: return "دره پادشاهی"
+
+func _height_formula(x: float, z: float) -> float:
+	var broad := _noise.get_noise_2d(x, z) * 2.1
+	var detail := _noise.get_noise_2d(x * 2.7 + 31.0, z * 2.7 - 17.0) * 0.55
+	var h := 0.35 + broad + detail
+	h += _peak(x, z, -70.0, -66.0, 23.0, 18.0)
+	h += _peak(x, z, -78.0, 35.0, 18.0, 22.0)
+	h += _peak(x, z, 35.0, 79.0, 13.0, 24.0)
+	var volcano_distance := Vector2(x - 68.0, z + 62.0).length()
+	h += 17.0 * exp(-volcano_distance / 17.0) - 5.0 * exp(-volcano_distance / 4.5)
+	var river_distance := _distance_to_river(Vector2(x, z))
+	h -= 2.2 * (1.0 - smoothstep(2.0, 9.0, river_distance))
+	var coast := 1.0 - smoothstep(82.0, 110.0, Vector2(x * 0.98, z * 1.02).length())
+	return lerpf(SEA_LEVEL - 0.8, h, coast)
+
+func _peak(x: float, z: float, px: float, pz: float, height: float, spread: float) -> float:
+	var d := Vector2(x - px, z - pz).length()
+	return height * exp(-(d * d) / (2.0 * spread * spread))
+
+func _distance_to_river(point: Vector2) -> float:
+	var best := 10000.0
+	for i in range(_river_points.size() - 1):
+		var a := _river_points[i]
+		var b := _river_points[i + 1]
+		var ab := b - a
+		var t := clampf((point - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+		best = minf(best, point.distance_to(a + ab * t))
+	return best
+
+func _build_heightfield() -> void:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	vertices.resize((GRID_CELLS + 1) * (GRID_CELLS + 1))
+	normals.resize(vertices.size())
+	colors.resize(vertices.size())
+	_heights.resize(vertices.size())
+	var step := WORLD_SIZE / float(GRID_CELLS)
+	for z in range(GRID_CELLS + 1):
+		for x in range(GRID_CELLS + 1):
+			var wx := -HALF_SIZE + float(x) * step
+			var wz := -HALF_SIZE + float(z) * step
+			var index := z * (GRID_CELLS + 1) + x
+			var h := _height_formula(wx, wz)
+			_heights[index] = h
+			vertices[index] = Vector3(wx, h, wz)
+			var left_h := _height_formula(wx - step, wz)
+			var right_h := _height_formula(wx + step, wz)
+			var back_h := _height_formula(wx, wz - step)
+			var front_h := _height_formula(wx, wz + step)
+			normals[index] = Vector3(left_h - right_h, step * 2.0, back_h - front_h).normalized()
+			colors[index] = _terrain_color(wx, wz, h)
+	for z in range(GRID_CELLS):
+		for x in range(GRID_CELLS):
+			var a := z * (GRID_CELLS + 1) + x
+			var b := a + 1
+			var c := a + GRID_CELLS + 1
+			var d := c + 1
+			indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var terrain_mesh := ArrayMesh.new()
+	terrain_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var terrain_material := StandardMaterial3D.new()
+	terrain_material.vertex_color_use_as_albedo = true
+	terrain_material.roughness = 1.0
+	terrain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var terrain := MeshInstance3D.new()
+	terrain.mesh = terrain_mesh
+	terrain.material_override = terrain_material
+	terrain.name = "ContinentHeightfield"
+	add_child(terrain)
+	var body := StaticBody3D.new()
+	body.name = "TerrainCollision"
+	var collision := CollisionShape3D.new()
+	var shape := HeightMapShape3D.new()
+	shape.map_width = GRID_CELLS + 1
+	shape.map_depth = GRID_CELLS + 1
+	shape.map_data = _heights
+	collision.shape = shape
+	body.add_child(collision)
+	add_child(body)
+
+func _terrain_color(x: float, z: float, height: float) -> Color:
+	var variation := _noise.get_noise_2d(x * 0.42, z * 0.42) * 0.055
+	if Vector2(x - 68.0, z + 62.0).length() < 25.0:
+		return Color(0.20 + variation, 0.19 + variation, 0.17 + variation)
+	if height > 17.0:
+		return Color(0.78, 0.81, 0.79)
+	if height > 10.0:
+		return Color(0.39 + variation, 0.40 + variation, 0.38 + variation)
+	if height > 6.0:
+		return Color(0.34 + variation, 0.36 + variation, 0.30 + variation)
+	if x > 44.0 and z > 18.0:
+		return Color(0.24 + variation, 0.31 + variation, 0.21 + variation)
+	if x < -28.0 and z < 22.0:
+		return Color(0.16 + variation, 0.28 + variation, 0.15 + variation)
+	if height < SEA_LEVEL + 1.0:
+		return Color(0.58, 0.51, 0.36)
+	return Color(0.25 + variation, 0.39 + variation, 0.18 + variation)
+
+func _build_ocean() -> void:
+	var water := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(330.0, 330.0)
+	water.mesh = plane
+	water.position.y = SEA_LEVEL
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.035, 0.22, 0.36, 0.92)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.roughness = 0.22
+	material.metallic = 0.08
+	water.material_override = material
+	water.name = "SurroundingOcean"
+	add_child(water)
+
+func _build_river() -> void:
+	for i in range(_river_points.size() - 1):
+		var a := _river_points[i]
+		var b := _river_points[i + 1]
+		var mid := (a + b) * 0.5
+		var length := a.distance_to(b) + 1.0
+		var angle := atan2(b.y - a.y, b.x - a.x)
+		var segment := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(length, 0.18, 5.8)
+		segment.mesh = mesh
+		segment.position = Vector3(mid.x, get_height_at(mid.x, mid.y) + 0.22, mid.y)
+		segment.rotation.y = -angle
+		segment.material_override = _water_material()
+		add_child(segment)
+	_build_waterfall(Vector3(38.0, 0.0, 25.0))
+
+func _water_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.12, 0.48, 0.72, 0.88)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.roughness = 0.18
+	material.metallic = 0.05
+	return material
+
+func _build_waterfall(base: Vector3) -> void:
+	var top := get_height_at(base.x, base.z) + 8.0
+	var sheet := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(9.0, 15.0)
+	sheet.mesh = plane
+	sheet.position = Vector3(base.x, top - 7.5, base.z)
+	sheet.rotation_degrees.x = 90.0
+	sheet.material_override = _water_material()
+	sheet.name = "GreatWaterfall"
+	add_child(sheet)
+	var pool := MeshInstance3D.new()
+	var pool_mesh := CylinderMesh.new()
+	pool_mesh.top_radius = 8.0
+	pool_mesh.bottom_radius = 8.0
+	pool_mesh.height = 0.22
+	pool.mesh = pool_mesh
+	pool.position = Vector3(base.x, get_height_at(base.x, base.z) + 0.2, base.z + 7.0)
+	pool.material_override = _water_material()
+	add_child(pool)
+
+func _build_mountain_landmarks() -> void:
+	_add_volcano(Vector3(68.0, get_height_at(68.0, -62.0), -62.0))
+	_add_peak(Vector3(-70.0, get_height_at(-70.0, -66.0), -66.0), 23.0, 13.0, Color(0.66, 0.69, 0.72))
+	_add_peak(Vector3(-78.0, get_height_at(-78.0, 35.0), 35.0), 19.0, 11.0, Color(0.47, 0.49, 0.47))
+	_add_peak(Vector3(35.0, get_height_at(35.0, 79.0), 79.0), 14.0, 9.0, Color(0.49, 0.46, 0.39))
+
+func _add_peak(pos: Vector3, height: float, radius: float, color: Color) -> void:
+	var peak := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.8
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 8
+	peak.mesh = mesh
+	peak.position = pos + Vector3(0.0, height * 0.5, 0.0)
+	peak.material_override = _material(color)
+	add_child(peak)
+	var snow := MeshInstance3D.new()
+	var cap := ConeMesh.new()
+	cap.bottom_radius = radius * 0.46
+	cap.height = height * 0.38
+	snow.mesh = cap
+	snow.position = pos + Vector3(0.0, height * 0.82, 0.0)
+	snow.material_override = _material(Color(0.82, 0.86, 0.86))
+	add_child(snow)
+
+func _add_volcano(pos: Vector3) -> void:
+	var cone := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 2.8
+	mesh.bottom_radius = 17.0
+	mesh.height = 22.0
+	mesh.radial_segments = 12
+	cone.mesh = mesh
+	cone.position = pos + Vector3(0.0, 10.0, 0.0)
+	cone.material_override = _material(Color(0.19, 0.18, 0.17))
+	add_child(cone)
+	var crater := MeshInstance3D.new()
+	var crater_mesh := CylinderMesh.new()
+	crater_mesh.top_radius = 4.2
+	crater_mesh.bottom_radius = 4.2
+	crater_mesh.height = 0.28
+	crater.mesh = crater_mesh
+	crater.position = pos + Vector3(0.0, 20.7, 0.0)
+	crater.material_override = _material(Color(0.94, 0.22, 0.035))
+	add_child(crater)
+	var lava := MeshInstance3D.new()
+	var lava_mesh := BoxMesh.new()
+	lava_mesh.size = Vector3(1.3, 0.32, 12.0)
+	lava.mesh = lava_mesh
+	lava.position = pos + Vector3(-8.0, 8.0, 4.0)
+	lava.rotation_degrees.y = 35.0
+	lava.material_override = _material(Color(0.94, 0.20, 0.025))
+	add_child(lava)
+
+func _build_forest_belts() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = WORLD_SEED + 99
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.22
+	trunk_mesh.bottom_radius = 0.38
+	trunk_mesh.height = 3.2
+	var crown_mesh := ConeMesh.new()
+	crown_mesh.bottom_radius = 2.0
+	crown_mesh.height = 4.8
+	var trunk_mm := MultiMesh.new()
+	trunk_mm.transform_format = MultiMesh.TRANSFORM_3D
+	trunk_mm.mesh = trunk_mesh
+	var crown_mm := MultiMesh.new()
+	crown_mm.transform_format = MultiMesh.TRANSFORM_3D
+	crown_mm.mesh = crown_mesh
+	var count := 0
+	for i in range(520):
+		var x := rng.randf_range(-100.0, 100.0)
+		var z := rng.randf_range(-100.0, 100.0)
+		var pos := Vector2(x, z)
+		var in_forest := (x < -22.0 and z < 28.0) or (x > 42.0 and z < -8.0)
+		if not in_forest or pos.length() > 99.0 or pos.length() < 34.0:
+			continue
+		if _distance_to_river(pos) < 8.0 or Vector2(x - 68.0, z + 62.0).length() < 26.0:
+			continue
+		var h := get_height_at(x, z)
+		if h < SEA_LEVEL + 1.0 or h > 11.0:
+			continue
+		var scale_value := rng.randf_range(0.72, 1.42)
+		var base := Vector3(x, h, z)
+		trunk_mm.instance_count = count + 1
+		trunk_mm.set_instance_transform(count, Transform3D(Basis.IDENTITY.scaled(Vector3(scale_value, scale_value, scale_value)), base + Vector3(0.0, 1.6 * scale_value, 0.0)))
+		crown_mm.instance_count = count + 1
+		crown_mm.set_instance_transform(count, Transform3D(Basis.IDENTITY.scaled(Vector3(scale_value, scale_value, scale_value)), base + Vector3(0.0, 4.3 * scale_value, 0.0)))
+		count += 1
+	if count > 0:
+		var trunks := MultiMeshInstance3D.new()
+		trunks.multimesh = trunk_mm
+		trunks.material_override = _material(Color(0.25, 0.16, 0.09))
+		add_child(trunks)
+		var crowns := MultiMeshInstance3D.new()
+		crowns.multimesh = crown_mm
+		crowns.material_override = _material(Color(0.13, 0.31, 0.12))
+		add_child(crowns)
+		biome_counts["forest_trees"] = count
+
+func _build_rock_fields() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = WORLD_SEED + 202
+	var mesh := SphereMesh.new()
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = mesh
+	var count := 0
+	for i in range(180):
+		var x := rng.randf_range(-102.0, 102.0)
+		var z := rng.randf_range(-102.0, 102.0)
+		var h := get_height_at(x, z)
+		if h < 0.0 or _distance_to_river(Vector2(x, z)) < 5.5:
+			continue
+		var size := rng.randf_range(0.45, 1.65)
+		multi.instance_count = count + 1
+		multi.set_instance_transform(count, Transform3D(Basis.IDENTITY.scaled(Vector3(size * 1.3, size * 0.8, size)), Vector3(x, h + size * 0.35, z)))
+		count += 1
+	if count > 0:
+		var rocks := MultiMeshInstance3D.new()
+		rocks.multimesh = multi
+		rocks.material_override = _material(Color(0.40, 0.41, 0.39))
+		add_child(rocks)
+	biome_counts["rocks"] = count
+
+func _build_points_of_interest() -> void:
+	_add_cave(Vector3(-48.0, get_height_at(-48.0, -8.0), -8.0), "غار بلور")
+	_add_cave(Vector3(-82.0, get_height_at(-82.0, 47.0), 47.0), "غار آهن")
+	_add_ruins(Vector3(22.0, get_height_at(22.0, 62.0), 62.0))
+	_add_marker("قلب آتش", Vector3(68.0, get_height_at(68.0, -62.0) + 22.0, -62.0), "آتشفشان", Color(1.0, 0.25, 0.04))
+	_add_marker("تاج یخ", Vector3(-70.0, get_height_at(-70.0, -66.0) + 20.0, -66.0), "قله برفی", Color(0.78, 0.9, 1.0))
+	_add_marker("مرداب خاموش", Vector3(70.0, get_height_at(70.0, 50.0) + 1.0, 50.0), "مرداب", Color(0.32, 0.62, 0.42))
+
+func _add_cave(pos: Vector3, cave_name: String) -> void:
+	var rock := MeshInstance3D.new()
+	var rock_mesh := SphereMesh.new()
+	rock.mesh = rock_mesh
+	rock.scale = Vector3(5.5, 4.5, 2.5)
+	rock.position = pos + Vector3(0.0, 2.5, 0.0)
+	rock.material_override = _material(Color(0.28, 0.29, 0.28))
+	add_child(rock)
+	var mouth := MeshInstance3D.new()
+	var mouth_mesh := SphereMesh.new()
+	mouth.mesh = mouth_mesh
+	mouth.scale = Vector3(2.4, 2.4, 0.28)
+	mouth.position = pos + Vector3(0.0, 1.8, 2.0)
+	mouth.material_override = _material(Color(0.025, 0.025, 0.03))
+	add_child(mouth)
+	_add_marker(cave_name, pos + Vector3(0.0, 1.0, 0.0), "غار", Color(0.55, 0.62, 0.72))
+
+func _add_ruins(pos: Vector3) -> void:
+	for i in range(7):
+		var pillar := MeshInstance3D.new()
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 0.45
+		mesh.bottom_radius = 0.62
+		mesh.height = 3.8 if i % 2 == 0 else 2.0
+		pillar.mesh = mesh
+		pillar.position = pos + Vector3(cos(float(i) * TAU / 7.0) * 5.0, mesh.height * 0.5, sin(float(i) * TAU / 7.0) * 5.0)
+		pillar.material_override = _material(Color(0.48, 0.47, 0.41))
+		add_child(pillar)
+	_add_marker("ویرانه‌های نخستین شاه", pos + Vector3(0.0, 1.0, 0.0), "ویرانه داستانی", Color(0.9, 0.72, 0.36))
+
+func _add_marker(region: String, pos: Vector3, kind: String, color: Color) -> void:
+	var beacon := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.6
+	mesh.height = 1.2
+	beacon.mesh = mesh
+	beacon.position = pos
+	beacon.material_override = _material(color)
+	beacon.name = "POI_" + kind
+	beacon.set_meta("world_region", region)
+	beacon.set_meta("poi_type", kind)
+	add_child(beacon)
+	points_of_interest.append({"region": region, "type": kind, "position": pos})
+
+func _material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.88
+	return material
