@@ -743,13 +743,22 @@ func _process_combat(delta: float) -> void:
 					target_enemy.visible = false
 			else:
 				soldier.set_meta("attack_clock",cooldown)
-	if enemies_alive == 0:
+	var living_defenders := 0
+	for friendly_index in friendly_indices:
+		var defender := unit_nodes[friendly_index]
+		if is_instance_valid(defender) and not bool(defender.get_meta("dead", false)):
+			living_defenders += 1
+	if enemies_alive == 0 or living_defenders == 0:
 		battle_active = false
-		var result: Dictionary = simulation.resolve_raid(6 + battle_wave * 2)
-		combat_message = "موج دشمن دفع شد؛ %s" % str(result.get("message",""))
+		if enemies_alive == 0:
+			var result: Dictionary = simulation.resolve_raid(6 + battle_wave * 2)
+			combat_message = "موج دشمن دفع شد؛ %s" % str(result.get("message",""))
+		else:
+			var defeat_result: Dictionary = simulation.resolve_raid(30 + battle_wave * 5)
+			combat_message = "نیروهای مدافع شکست خوردند؛ %s" % str(defeat_result.get("message",""))
 		if catalog_status != null:
 			catalog_status.text = combat_message
-		_refresh_hud()
+	_refresh_hud()
 
 func _spawn_hired_unit(role: String, soldier: bool) -> void:
 	var index := unit_nodes.size()
