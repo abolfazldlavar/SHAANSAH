@@ -1887,9 +1887,11 @@ func _deploy_expedition_camp() -> Dictionary:
 	if bool(result.get("tent",false)):
 		var tent: Variant = world_generator.call("spawn_external_prop","tent",party_position,1.0)
 		if tent == null:
-			var tent_mesh := ConeMesh.new()
+			var tent_mesh: CylinderMesh = CylinderMesh.new()
+			tent_mesh.top_radius = 0.05
 			tent_mesh.bottom_radius = 2.2
 			tent_mesh.height = 3.2
+			tent_mesh.radial_segments = 6
 			_add_mesh(world_generator,tent_mesh,party_position+Vector3(0,1.6,0),Color(0.39,0.19,0.13))
 	if bool(result.get("fire",false)):
 		var fire: Variant = world_generator.call("spawn_external_prop","bonfire",party_position+Vector3(3.0,0.0,0.0),0.8)
