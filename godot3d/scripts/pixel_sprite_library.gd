@@ -67,7 +67,7 @@ static func create_animated_sprite(asset_stem: String, preferred_action: String 
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sprite.alpha_scissor_threshold = 0.45
-	sprite.shaded = true
+	sprite.shaded = false
 	var preferred_key := _action_key(preferred_action) + "_0"
 	sprite.play(preferred_key if frames.has_animation(preferred_key) else names[0])
 	return sprite
@@ -107,7 +107,7 @@ static func create_static_sprite(asset_stem: String) -> Sprite3D:
 	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sprite.alpha_scissor_threshold = 0.45
 	sprite.position.y = float(matched.get("world_height", 2.0)) * 0.5
-	sprite.shaded = true
+	sprite.shaded = false
 	return sprite
 
 static func _action_key(value: String) -> String:
