@@ -465,6 +465,22 @@ class GameSimulation(
         val targetNode = world.resourceNodes.firstOrNull {
             hypot(it.tileX + 0.5f - worldX, it.tileY + 0.5f - worldY) < 1.1f
         }
+        // Workers can hunt nearby wild animals for emergency food supplies.
+        val targetAnimalIndex = world.animals.indexOfFirst {
+            hypot(it.x - worldX, it.y - worldY) < 1.35f
+        }
+        val selectedWorkers = selectedIndices.filter { world.units[it].type == UnitType.WORKER }
+        if (targetAnimalIndex >= 0 && selectedWorkers.isNotEmpty()) {
+            val animal = world.animals.removeAt(targetAnimalIndex)
+            val meat = if (animal.kind == 1) 55 else 35
+            resources = resources.addResource(ResourceType.FOOD, meat)
+            spawnFloatingText(animal.x, animal.y - 0.7f, "+$meat غذا", Color.rgb(245, 190, 90))
+            spawnParticles(animal.x, animal.y, 7, ParticleKind.GOLD_PLUS, Color.rgb(245, 190, 90))
+            showStatus(if (animal.kind == 1) "شتر شکار شد؛ $meat واحد غذا به انبار افزوده شد." else "آهو شکار شد؛ $meat واحد غذا به انبار افزوده شد.", 3f)
+            onSoundEvent?.invoke(SoundEvent.UI_CLICK)
+            activeOrderMode = null
+            return
+        }
 
         val resolvedOrder = orderOverride ?: when {
             targetEnemyUnit != null || targetEnemyBuilding != null -> OrderType.ATTACK
