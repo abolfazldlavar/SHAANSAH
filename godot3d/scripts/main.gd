@@ -2168,9 +2168,9 @@ func _next_unit_waypoint(index: int) -> Vector3:
 		"چوب‌بُر":
 			worksite = Vector3(-54.0, 0.08, -30.0)
 		"سنگ‌بُر":
-			worksite = Vector3(-76.0, 0.08, 42.0)
+			worksite = Vector3(-60.0, 0.08, 34.0)
 		"معدن‌کار":
-			worksite = Vector3(-74.0, 0.08, -58.0)
+			worksite = Vector3(-58.0, 0.08, -48.0)
 		"آسیابان":
 			worksite = Vector3(22.0, 0.08, 8.0)
 		"نانوا":
