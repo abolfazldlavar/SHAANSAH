@@ -135,11 +135,13 @@ func _build_world() -> void:
 	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	water.material_override = water_material
 	var castle := _add_asset(KAYKIT + "buildings/green/building_castle_green.gltf", Vector3.ZERO, 2.2)
+	placed_building_positions.append(Vector3.ZERO)
 	if castle == null:
 		_box(self, Vector3(8, 6, 8), Vector3(0, 3, 0), Color(0.66, 0.63, 0.56))
 	var paths := ["building_home_A_green.gltf","building_home_B_green.gltf","building_lumbermill_green.gltf","building_market_green.gltf","building_windmill_green.gltf","building_barracks_green.gltf","building_blacksmith_green.gltf","building_archeryrange_green.gltf"]
 	var positions := [Vector3(-16,0,-13),Vector3(-8,0,-14),Vector3(10,0,-16),Vector3(18,0,-9),Vector3(17,0,5),Vector3(-17,0,12),Vector3(-8,0,17),Vector3(10,0,16)]
 	for i in range(paths.size()):
+		placed_building_positions.append(positions[i])
 		if _add_asset(KAYKIT + "buildings/green/" + paths[i], positions[i], 1.8) == null:
 			_box(self, Vector3(3.5,2.5,3.5), positions[i] + Vector3(0,1.25,0), Color(0.7,0.54,0.35))
 	_build_river()
