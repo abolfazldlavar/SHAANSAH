@@ -7,11 +7,21 @@ All asset dependencies below are pinned to immutable upstream commits. Both sour
 | Medieval buildings (castle, homes, lumbermill, market, windmill, barracks, blacksmith, archery range) | [KayKit Medieval Hexagon Pack](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0) | Connected as pinned submodule; referenced by the 3D scene |
 | Walls, gates, bridges, modular medieval environment | KayKit Medieval Hexagon Pack | Connected; not all pieces placed in gameplay yet |
 | Trees and nature | KayKit Medieval Hexagon Pack | Connected; current scene still uses some procedural trees |
-| Knight character starter model | [Vuena CC0 Mega Starter](https://github.com/Vuena/free-game-assets-mega-starter-cc0) | Connected; knight path referenced by the scene |
-| Farm animals (cow, sheep, pig, chicken, horse) | — | Not yet integrated |
-| Ships and boats | — | Not yet integrated |
+| Knight character starter model | [Vuena CC0 Mega Starter](https://github.com/Vuena/free-game-assets-mega-starter-cc0) | Connected; knight model referenced by the scene |
+| Wildlife (fox, cat, owl) | Vuena CC0 Mega Starter | Connected; three GLB models placed in the scene |
+| Farm animals (cow, sheep, pig, chicken, horse) | — | Not yet integrated as 3D models; basic livestock economy counters and food production are implemented in GDScript |
+| Ships and boats | [3DAssets.dev medieval rowing boat](https://3dassets.dev/assets/medieval-mmo-starter-realm-rowing-boat-4dd8c04d), [fishing boat](https://3dassets.dev/assets/medieval-mmo-starter-realm-fishing-boat-9714358d) | CC0 models identified and documented; binary models are not yet imported into the repository or scene. Ship capacity/boarding counters are implemented in GDScript |
 | Character locomotion/combat animation sets | — | Not yet integrated |
 | Sound effects and music | — | Not yet integrated |
+
+## Gameplay systems currently present
+- Resource counters for wood, food, stone and gold.
+- Periodic food production from farms, sheep and cows.
+- Build-farm and buy-sheep actions with resource costs.
+- Ship construction, passenger capacity, boarding/disembarking state.
+- JSON save/load data under `user://shahanshah_settlement.json`.
+
+These are an initial gameplay foundation, not a complete economy, livestock simulation, naval movement system or finished save-game implementation.
 
 ## Exact pinned revisions
 - KayKit: `84fa4e91af6a88989be7c99e0891cede11f2ca38`
