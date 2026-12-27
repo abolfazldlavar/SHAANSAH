@@ -93,11 +93,19 @@ var tax_rate: int = 0
 var popularity: int = 50
 var production_clock: float = 0.0
 var day_clock: float = 0.0
+var trade_route_clock: float = 0.0
+var trade_route_active: bool = false
+var worker_priority: Dictionary = {"کشاورز":1,"چوب‌بُر":1,"سنگ‌بُر":1,"آسیابان":1,"نانوا":1}
 var game_day: int = 1
 
 func _process(delta: float) -> void:
 	production_clock += delta
 	day_clock += delta
+	if trade_route_active:
+		trade_route_clock += delta
+		if trade_route_clock >= 30.0:
+			trade_route_clock = fmod(trade_route_clock,30.0)
+			process_trade_route()
 	if production_clock >= 10.0:
 		production_clock = fmod(production_clock, 10.0)
 		_produce_resources()
@@ -108,7 +116,7 @@ func _process(delta: float) -> void:
 func _produce_resources() -> void:
 	var farms_count := int(buildings.get("مزرعه", farms))
 	var farmer_count := int(workers.get("کشاورز", 0))
-	var wheat_gain := farms_count + farmer_count
+	var wheat_gain := farms_count + _prioritized_workers("کشاورز", farmer_count)
 	resources["wheat"] = int(resources.get("wheat",0)) + wheat_gain
 	var food_gain := farmer_count + int(animals.get("گوسفند", sheep)) + int(animals.get("گاو", cows)) * 2 + int(animals.get("مرغ", chickens))
 	var miller_count := int(workers.get("آسیابان",0))
@@ -125,14 +133,20 @@ func _produce_resources() -> void:
 	resources["wool"] = int(resources.get("wool",0)) + int(animals.get("گوسفند",sheep))
 	resources["milk"] = int(resources.get("milk",0)) + int(animals.get("گاو",cows))
 	resources["eggs"] = int(resources.get("eggs",0)) + int(animals.get("مرغ",chickens))
-	var wood_gain := int(workers.get("چوب‌بُر", 0))
-	var stone_gain := int(workers.get("سنگ‌بُر", 0))
+	var wood_gain := _prioritized_workers("چوب‌بُر", int(workers.get("چوب‌بُر", 0)))
+	var stone_gain := _prioritized_workers("سنگ‌بُر", int(workers.get("سنگ‌بُر", 0)))
 	var gold_gain := int(workers.get("تاجر", 0))
 	resources["stone"] = int(resources.get("stone",0)) + stone_gain
 	resources["gold"] = int(resources.get("gold",0)) + gold_gain
 	resources["food"] = int(resources.get("food",0)) + food_gain
 	resources["wood"] = int(resources.get("wood",0)) + wood_gain
 	state_changed.emit()
+
+func _prioritized_workers(role: String, count: int) -> int:
+	var priority := clampi(int(worker_priority.get(role,1)),0,3)
+	if priority == 0:
+		return 0
+	return int(round(float(count) * (0.5 + float(priority) * 0.5)))
 
 func _advance_day() -> void:
 	game_day += 1
@@ -144,6 +158,9 @@ func _advance_day() -> void:
 		popularity = mini(100, popularity + 1)
 	if tax_rate > 0:
 		resources["gold"] = int(resources.get("gold",0)) + tax_rate * maxi(1, int(population / 10))
+		popularity = maxi(0, popularity - maxi(0, tax_rate - 1))
+	elif popularity < 100:
+		popularity = mini(100, popularity + 1)
 	state_changed.emit()
 
 func _can_pay(cost: Dictionary) -> bool:
@@ -241,6 +258,33 @@ func set_tax_rate(value: int) -> void:
 	tax_rate = clampi(value,0,5)
 	state_changed.emit()
 
+func set_worker_priority(role: String, priority: int) -> bool:
+	if role not in ["کشاورز","چوب‌بُر","سنگ‌بُر","آسیابان","نانوا"]:
+		return false
+	worker_priority[role] = clampi(priority,0,3)
+	state_changed.emit()
+	return true
+
+func set_trade_route_active(active: bool) -> bool:
+	if active and (ships <= 0 or int(buildings.get("بندر و اسکله",0)) <= 0):
+		return false
+	trade_route_active = active
+	trade_route_clock = 0.0
+	state_changed.emit()
+	return true
+
+func process_trade_route() -> bool:
+	if not trade_route_active or ships <= 0 or int(buildings.get("بندر و اسکله",0)) <= 0:
+		return false
+	if int(resources.get("food",0)) < 2:
+		trade_route_active = false
+		state_changed.emit()
+		return false
+	resources["food"] = int(resources.get("food",0)) - 2
+	resources["gold"] = int(resources.get("gold",0)) + 8
+	state_changed.emit()
+	return true
+
 func gather_wood(amount: int = 10) -> void:
 	resources["wood"] = int(resources.get("wood",0)) + maxi(1,amount)
 	state_changed.emit()
@@ -288,10 +332,10 @@ func disembark_passenger() -> bool:
 func save_game() -> bool:
 	var payload := {
 		"version":SAVE_VERSION,"resources":resources,"buildings":buildings,"building_placements":building_placements,
-		"workers":workers,"army":army,"animals":animals,"farms":farms,
+		"workers":workers,"worker_priority":worker_priority,"army":army,"animals":animals,"farms":farms,
 		"sheep":sheep,"cows":cows,"pigs":pigs,"horses":horses,
 		"chickens":chickens,"ships":ships,"passengers":passengers,
-		"population":population,"housing_capacity":housing_capacity,"tax_rate":tax_rate,"popularity":popularity,"game_day":game_day
+		"population":population,"housing_capacity":housing_capacity,"tax_rate":tax_rate,"popularity":popularity,"game_day":game_day,"trade_route_active":trade_route_active
 	}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file == null: return false
@@ -311,6 +355,8 @@ func load_game() -> bool:
 		if typeof(saved_placement) == TYPE_DICTIONARY:
 			building_placements.append(saved_placement)
 	workers = parsed.get("workers",workers)
+	worker_priority = parsed.get("worker_priority",worker_priority)
+	trade_route_active = bool(parsed.get("trade_route_active",false))
 	army = parsed.get("army",army)
 	animals = parsed.get("animals",animals)
 	farms = int(parsed.get("farms",buildings.get("مزرعه",farms)))
