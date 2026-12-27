@@ -17,7 +17,9 @@ The playable land is the Crownfall Reach: a single island-continent around the V
 - Biome query API shared by AI, gathering, survival and story progression.
 - River valley, waterfall, ocean shelf, mountain ranges, volcanic landmark, caves and ancient ruins.
 - Instanced forest and rock fields to avoid one scene node per tree.
-- Named points of interest for exploration and campaign progression.
+- Named points of interest, resource deposits, enemy camps, roads, a bridge and a final guardian encounter.
+- Dynamic weather states: rain, fog, snow and volcanic ash.
+- Optional external Quaternius meshes for tents, bonfires, logs, rocks, trees and survival props; procedural fallbacks remain available.
 - Expedition needs: health, hunger, thirst, stamina and warmth; climate and swamp hazards.
 - Resource gathering, recipes, field medicine, camping, water storage and warm clothing.
 - Six linked story chapters from the first royal ruins to the final oath.

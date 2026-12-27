@@ -256,8 +256,6 @@ func _build_world() -> void:
 	world_generator = WorldGenerator.new()
 	world_generator.name = "OpenWorldContinent"
 	add_child(world_generator)
-	var water_material := _mat(Color(0.08, 0.30, 0.48, 0.94))
-	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var castle_position := Vector3(0.0, float(world_generator.call("get_height_at", 0.0, 0.0)), 0.0)
 	var castle := _add_asset(KAYKIT + "buildings/green/building_castle_green.gltf", castle_position, 2.2)
 	placed_building_positions.append(castle_position)

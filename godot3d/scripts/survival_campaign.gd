@@ -144,7 +144,7 @@ func record_encounter_cleared(camp_name: String, is_boss: bool) -> void:
 	state_changed.emit()
 
 func receive_hunt_loot(species: String) -> void:
-	var loot := {"گوزن":{"hide":3,"food":2},"خرگوش":{"hide":1,"food":1},"گراز وحشی":{"hide":4,"food":3},"روباه":{"hide":2,"food":1}}
+	var loot := {"گوزن":{"hide":3,"leather":3,"food":2},"خرگوش":{"hide":1,"leather":1,"food":1},"گراز وحشی":{"hide":4,"leather":4,"food":3},"روباه":{"hide":2,"leather":2,"food":1}}
 	if not loot.has(species):
 		return
 	for key in loot[species]:

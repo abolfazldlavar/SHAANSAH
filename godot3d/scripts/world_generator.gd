@@ -522,7 +522,9 @@ func _build_biome_flora() -> void:
 		if count > 0:
 			var flowers := MultiMeshInstance3D.new()
 			flowers.multimesh = flower_multi
-			flowers.material_override = _material(Color.WHITE)
+			var flower_material := _material(Color.WHITE)
+			flower_material.vertex_color_use_as_albedo = true
+			flowers.material_override = flower_material
 			flowers.name = "Wildflowers_%d" % flower_type
 			add_child(flowers)
 	biome_counts["wildflowers"] = 3
