@@ -246,7 +246,7 @@ func _build_hud() -> void:
 	add_child(main_layer)
 	var top := PanelContainer.new()
 	top.position = Vector2(12, 10)
-	top.custom_minimum_size = Vector2(430, 92)
+	top.custom_minimum_size = Vector2(430, 122)
 	top.add_theme_stylebox_override("panel", _ui_panel_style())
 	main_layer.add_child(top)
 	var v := VBoxContainer.new()
@@ -362,6 +362,7 @@ func _catalog_items(tab: String) -> Array:
 				{"name":"چوب‌بُر", "detail":"کار در جنگل و تولید چوب", "cost":"ابزار"},
 				{"name":"سنگ‌بُر", "detail":"استخراج سنگ", "cost":"ابزار"},
 				{"name":"کشاورز", "detail":"کشت و برداشت محصول", "cost":"غذا"},
+				{"name":"آسیابان", "detail":"تبدیل گندم به آرد", "cost":"آسیاب + غذا"},
 				{"name":"نانوا", "detail":"تولید نان", "cost":"آرد"},
 				{"name":"آهنگر", "detail":"ساخت ابزار و سلاح", "cost":"مواد اولیه"},
 				{"name":"تاجر", "detail":"مبادله و حمل کالا", "cost":"طلا"},
@@ -539,7 +540,7 @@ func _on_catalog_item_pressed(item: Dictionary) -> void:
 		"تنظیمات":
 			_toggle_settings_panel()
 			message += "پنل تنظیمات باز شد."
-		"شهروند", "دهقان", "چوب‌بُر", "سنگ‌بُر", "کشاورز", "نانوا", "آهنگر", "تاجر", "کشیش", "ملوان":
+		"شهروند", "دهقان", "چوب‌بُر", "سنگ‌بُر", "کشاورز", "آسیابان", "نانوا", "آهنگر", "تاجر", "کشیش", "ملوان":
 			if simulation.hire_worker(item_name):
 				_spawn_hired_unit(item_name, false)
 				message += "استخدام شد و جمعیت افزایش یافت."
@@ -747,7 +748,7 @@ func _center_camera() -> void:
 func _refresh_hud() -> void:
 	if hud_label == null or simulation == null: return
 	var r: Dictionary = simulation.resources
-	hud_label.text = "چوب %d  غذا %d  سنگ %d  طلا %d\nجمعیت %d  محبوبیت %d  روز %d" % [int(r.get("wood",0)),int(r.get("food",0)),int(r.get("stone",0)),int(r.get("gold",0)),simulation.population,simulation.popularity,simulation.game_day]
+	hud_label.text = "چوب %d  غذا %d  سنگ %d  طلا %d\nجمعیت %d/%d  محبوبیت %d  روز %d\nگندم %d  آرد %d  نان %d  پشم %d  شیر %d  تخم‌مرغ %d" % [int(r.get("wood",0)),int(r.get("food",0)),int(r.get("stone",0)),int(r.get("gold",0)),simulation.population,simulation.housing_capacity,simulation.popularity,simulation.game_day,int(r.get("wheat",0)),int(r.get("flour",0)),int(r.get("bread",0)),int(r.get("wool",0)),int(r.get("milk",0)),int(r.get("eggs",0))]
 
 func _on_save_pressed() -> void:
 	if simulation.save_game(): hud_label.text += "\nذخیره شد."
