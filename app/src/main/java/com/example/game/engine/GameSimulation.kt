@@ -1241,7 +1241,8 @@ class GameSimulation(
                     waitTimer = 1.5f + rng.nextFloat() * 3f
                 )
             } else {
-                val animalSpeed = when (a.kind) { 3 -> 1.15f; 5 -> 0.52f; 2 -> 0.95f; else -> 0.78f }\n                val step = animalSpeed * dt
+                val animalSpeed = when (a.kind) { 3 -> 1.15f; 5 -> 0.52f; 2 -> 0.95f; else -> 0.78f }
+                val step = animalSpeed * dt
                 world.animals[i] = a.copy(
                     x = a.x + (dx / d) * step,
                     y = a.y + (dy / d) * step,
